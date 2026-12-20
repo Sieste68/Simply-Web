@@ -455,3 +455,11 @@ model XTentatives {
 
   @@index([Derniere])
 }
+
+// Table propre à Simply Web : code de réinitialisation du mot de passe, un au plus par utilisateur
+model XCodes {
+  UtilisateurUUID String @id @db.Char(32) // XUtilisateurs.PK_UUID, sans relation
+  Hash String @db.VarChar(255) // hash argon2 du code
+  ExpireLe DateTime @db.Timestamptz(3)
+  Essais Int @default(0)
+}

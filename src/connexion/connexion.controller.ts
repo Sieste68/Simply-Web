@@ -10,6 +10,11 @@ import { CreerUtilisateurDto } from '../utilisateurs/dto/creer-utilisateur.dto';
 import type { UtilisateurPublic } from '../utilisateurs/utilisateurs.service';
 import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
 import { ConnexionDto } from './dto/connexion.dto';
+import {
+  DemanderCodeDto,
+  ReinitialiserMotDePasseDto,
+} from './dto/mot-de-passe-oublie.dto';
+import { MotDePasseOublieService } from './mot-de-passe-oublie.service';
 import { TentativesService } from './tentatives.service';
 
 @Controller()
@@ -18,6 +23,7 @@ export class ConnexionController {
     private readonly utilisateurs: UtilisateursService,
     private readonly signIn: SignInService,
     private readonly tentatives: TentativesService,
+    private readonly motDePasseOublie: MotDePasseOublieService,
   ) {}
 
   /** Indique à l'interface si elle doit imposer la création du premier utilisateur. */
@@ -62,6 +68,21 @@ export class ConnexionController {
   @HttpCode(204)
   async deconnecter(): Promise<void> {
     await this.signIn.signOut();
+  }
+
+  /** Réponse identique (202) que les initiales existent ou non. */
+  @Public()
+  @Post('mot-de-passe-oublie')
+  @HttpCode(202)
+  demanderCode(@Body() dto: DemanderCodeDto): Promise<void> {
+    return this.motDePasseOublie.demander(dto.Initiales);
+  }
+
+  @Public()
+  @Post('mot-de-passe-oublie/valider')
+  @HttpCode(204)
+  reinitialiser(@Body() dto: ReinitialiserMotDePasseDto): Promise<void> {
+    return this.motDePasseOublie.reinitialiser(dto);
   }
 
   @Get('utilisateur-courant')

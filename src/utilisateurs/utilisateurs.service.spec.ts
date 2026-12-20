@@ -16,6 +16,7 @@ function prismaSimule() {
     $executeRaw: jest.fn(),
     $transaction: jest.fn(),
     xSessions: { deleteMany: jest.fn() },
+    xCodes: { deleteMany: jest.fn() },
     xUtilisateurs: {
       findMany: jest.fn(),
       findUnique: jest.fn(),

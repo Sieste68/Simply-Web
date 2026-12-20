@@ -77,10 +77,23 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   avant cela, 401 avec `essaisRestants`. Initiales inconnues traitées à l'identique. Les sessions ouvertes restent
   valables. Levé par un changement de mot de passe. Table `XTentatives` (web), `Initiales` en `fr_ci_ai`.
 - Durée maximale d'une session : 7 jours, même active (valeur par défaut du paquet).
-- Tables `XSessions` et `XTentatives` : propres au web, **à conserver si le schéma est régénéré** depuis le catalogue 4D.
+- Tables `XSessions`, `XTentatives` et `XCodes` : propres au web, **à conserver si le schéma est régénéré** depuis le catalogue 4D.
 - `COOKIE_SECURE=false` dans `.env` : seulement pour un serveur en HTTP sur le réseau local
   (mot de passe en clair sur le réseau). À traiter avec la distribution Docker.
+- **Mot de passe oublié** : `POST /mot-de-passe-oublie` (202, réponse identique si les initiales sont inconnues),
+  puis `POST /mot-de-passe-oublie/valider` (204). Code à 6 chiffres, 10 minutes, usage unique, 3 essais ;
+  un seul code par période de 10 minutes. Ferme toutes les sessions et lève le blocage.
 - Tests e2e : `DATABASE_URL_TEST` obligatoire, base dont le nom finit par `_test` (**tables vidées**).
+
+## Module Messagerie (fait, `src/messagerie`)
+- Réglages SMTP dans une fiche XData **séparée** : `XNom` « Messagerie », `XType` « Configuration », dans `XObjet`
+  (Hote, Port, Utilisateur, MotDePasse chiffré, Expediteur, NomExpediteur). Un seul compte (plusieurs dans 4D).
+- Routes : `GET` et `PUT /parametres/messagerie`, `POST /parametres/messagerie/test` (envoi à l'utilisateur connecté).
+- Mot de passe jamais renvoyé ; à ressaisir si le serveur, le port ou l'utilisateur change.
+- TLS direct sur le port 465, STARTTLS obligatoire ailleurs ; pas d'option « connexion non sécurisée ».
+- **`CLE_CHIFFREMENT`** (`.env`, 32 octets en base64, `openssl rand -base64 32`) : AES-256-GCM, une clé par
+  installation. **À sauvegarder à part** : perdue, les données chiffrées sont illisibles.
+- Reprise 4D : reporter le compte principal de la fiche Configuration dans cette fiche.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
@@ -92,5 +105,4 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 
 ## Questions en suspens
 - **MotsClefs** (XUtilisateurs) : recalculer (en 4D : initiales, Mec/Nana, noms, fonctions, localisations, Soundex) ou abandonner ?
-- **Réinitialisation du mot de passe par code envoyé par e-mail** : demandée, à faire ; dépend du choix du réglage SMTP.
 - `npm audit` : 27 vulnérabilités signalées (outils de dev surtout) ; **ne pas lancer `npm audit fix --force`**.

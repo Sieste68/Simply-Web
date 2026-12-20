@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MailModule } from '@nestjs/mail';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConnexionModule } from './connexion/connexion.module';
+import { MessagerieModule } from './messagerie/messagerie.module';
+import { TransportMessagerie } from './messagerie/transport-messagerie';
 import { PrismaModule } from './prisma/prisma.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 
@@ -25,6 +28,11 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
         },
       }),
     }),
+    MailModule.forRoot({
+      imports: [MessagerieModule],
+      transport: TransportMessagerie,
+    }),
+    MessagerieModule,
     UtilisateursModule,
     ConnexionModule,
   ],

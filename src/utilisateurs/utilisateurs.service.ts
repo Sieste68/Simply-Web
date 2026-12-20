@@ -202,6 +202,7 @@ export class UtilisateursService {
 
         await tx.xUtilisateurs.delete({ where: { PK_UUID: id } });
         await tx.xSessions.deleteMany({ where: { UtilisateurUUID: id } });
+        await tx.xCodes.deleteMany({ where: { UtilisateurUUID: id } });
       });
     } catch (erreur) {
       // Relation Restrict : l'utilisateur a encore des localisations (XLocalisations)
@@ -241,7 +242,7 @@ export class UtilisateursService {
     };
   }
 
-  private verifierConfirmation(motDePasse: string, confirmation: string): void {
+  verifierConfirmation(motDePasse: string, confirmation: string): void {
     if (motDePasse !== confirmation) {
       throw new BadRequestException(
         'Le mot de passe et sa confirmation sont différents',
