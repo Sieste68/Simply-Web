@@ -1,0 +1,50 @@
+import { randomUUID } from 'node:crypto';
+
+/**
+ * Règles de saisie reprises de Simply Asso 4D
+ * (ZCapitaliseChamp, ZfCheck_Email corrigée le 15/12/2026, ZLoginControleMdP).
+ */
+
+/** Expression de ZfCheck_Email : extension de 2 lettres ou plus, « + » accepté avant @. */
+export const EMAIL_REGEX =
+  /^([-a-zA-Z0-9_+]+(?:\.[-a-zA-Z0-9_+]+)*)@((?:[a-zA-Z0-9](?:[-a-zA-Z0-9]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})$/;
+
+/** Retire les espaces en début et fin, et réduit les espaces multiples (ZCapitaliseChaine). */
+export function nettoyer(valeur: string): string {
+  return valeur.trim().replace(/\s+/g, ' ');
+}
+
+/** Nom : tout en majuscules. */
+export function normaliserNom(valeur: string): string {
+  return nettoyer(valeur).toLocaleUpperCase('fr-FR');
+}
+
+/** Prénom : première lettre de chaque partie (séparée par espace ou tiret) en majuscule, reste inchangé. */
+export function normaliserPrenom(valeur: string): string {
+  return nettoyer(valeur).replace(
+    /(^|[\s-])(\p{L})/gu,
+    (_tout: string, separateur: string, lettre: string) =>
+      separateur + lettre.toLocaleUpperCase('fr-FR'),
+  );
+}
+
+/** Anniversaire au format JJMM (lu ainsi par ZLoginControleMdP) ; vide accepté. */
+export function anniversaireValide(valeur: string): boolean {
+  if (valeur === '') {
+    return true;
+  }
+
+  if (!/^\d{4}$/.test(valeur)) {
+    return false;
+  }
+
+  const jour = Number(valeur.slice(0, 2));
+  const mois = Number(valeur.slice(2, 4));
+  const joursParMois = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return mois >= 1 && mois <= 12 && jour >= 1 && jour <= joursParMois[mois - 1];
+}
+
+/** UUID au format 4D : 32 caractères hexadécimaux majuscules, sans tirets. */
+export function nouvelUuid(): string {
+  return randomUUID().replace(/-/g, '').toUpperCase();
+}

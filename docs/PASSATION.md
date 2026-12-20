@@ -1,0 +1,96 @@
+# Simply Web — passation (état au 20/12/2026)
+
+Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
+installée chez chaque association. Ce fichier reprend les décisions prises et l'état du projet.
+
+## Règles de travail (à respecter)
+- Répondre en français, de façon concise.
+- **Annoncer les risques d'une modification AVANT de la faire**, et laisser l'utilisateur décider.
+- **Tester les commandes avant de les donner.** Si un test est impossible, le dire.
+- Avancer **par petites étapes**, un module à la fois ; ne rien inventer, demander en cas de doute.
+- Commandes npm et Prisma : **toujours depuis `backend`**.
+
+## Emplacements
+- Projet web : `~/Documents/Simply Web` (`docker-compose.yaml`, `.env` racine, `backend/`).
+- Projet 4D source (lecture) : `~/SynologyDrive/Simply Assov20/Project` (structure : `Sources/catalog.4DCatalog`).
+
+## Modèle de distribution
+- Une base par association, **hébergée par l'association** (poste ou serveur), jamais par l'éditeur.
+- Installation par **Docker** (poste et serveur). Vente par **licence** (modèle inchangé).
+
+## Pile technique
+| Élément | Choix | Remarque |
+|---|---|---|
+| Base | PostgreSQL 18 (image `postgres:18`, volume `simplyasso-pgdata`) | MySQL abandonné : Prisma 8 ne le gère qu'en aperçu |
+| ORM | **Prisma 7.10** | Prisma 8 encore en version candidate. `npm install prisma` installe le 8 : **toujours `@7`** |
+| Serveur | NestJS 12, **CommonJS** | `@nestjs/observe` retiré (envoi de télémétrie externe) |
+| Interface | React + Ant Design | pas encore commencée |
+| Mots de passe | argon2 | |
+| Session | session serveur, cookie `httpOnly` (`@nestjs/authentication` 1.0) | JWT abandonné : non révocable |
+
+### Points d'attention Prisma 7
+- Connexion dans `prisma.config.ts` (pas d'`url` dans le schéma), adaptateur `@prisma/adapter-pg`.
+- Générateur `prisma-client`, sortie `src/generated/prisma`, `moduleFormat = "cjs"`.
+- `npx prisma migrate dev` **ne génère pas** le client : lancer ensuite `npx prisma generate`.
+- `relationMode = "prisma"` (pas de clés étrangères en base, comme en 4D) ; règles `onDelete/onUpdate: Restrict`
+  (seule valeur acceptée avec les auto-relations de Membres).
+
+## Schéma (`prisma/schema.prisma`)
+- Généré depuis `catalog.4DCatalog` ; **noms 4D conservés** ; UUID en `CHAR(32)` (32 hex majuscules, généré par l'application).
+- Tables abandonnées : XDroits, XProfils, XAttributions, XFonctions, (SETUP).
+- `MembreUUID` (Adresses, Factures, Devis, Interactions) relié à `Membres.PK_UUID` (membre payeur).
+- `InfoBancaire.Infos` : `bytea`, chiffré par l'application (AES-GCM). IBAN déchiffrés dans 4D à l'export.
+- `XUtilisateurs.Passoire` : hash argon2 (jamais en clair, jamais renvoyé par l'API).
+- Montants : `numeric(12,2)` ; taux de TVA : `numeric(7,4)` ; `XData.XValeur` reste réel.
+- Images et BLOB : chemin relatif d'un fichier (dossier monté), sauf `InfoBancaire.Infos`.
+- Dates nulles 4D → `NULL` ; heures 4D → secondes.
+- **Interclassement `fr_ci_ai`** (ICU, insensible casse et accents) sur 94 colonnes texte : migration `collation_fr`.
+  PostgreSQL 18 accepte `LIKE` sur ces colonnes mais **refuse `ILIKE`** : ne jamais utiliser `mode: 'insensitive'`.
+  Une future migration qui recrée une de ces colonnes doit remettre l'interclassement.
+
+## Décisions fonctionnelles
+- **Membres** : pas de suppression physique ; **anonymisation** (factures et devis gardent leur lien).
+- **XData.XBlob** : conservé ; converti par des méthodes 4D d'export (Export_XData*, déjà écrites, non encore
+  compilées par l'utilisateur). Clé RSA « mes données privées » non exportée. XTachesDeFond.BlobTdF non repris.
+- Reprise des données 4D : **à la fin** ; le développement part d'une base vide.
+
+## Module Utilisateurs (fait, `src/utilisateurs`)
+- Routes : `GET /utilisateurs`, `GET /:id`, `POST`, `PATCH /:id`, `PATCH /:id/mot-de-passe` (204), `DELETE /:id` (204).
+- Champs : Initiales (identifiant de connexion, **non modifiables**), Nom (majuscules), Prenom (majuscule à
+  **chaque partie**, reste inchangé), Email (regex de `ZfCheck_Email`), Anniversaire (`JJMM`), Mec, NomJeuneFille.
+- Mot de passe + confirmation obligatoires ; aucune longueur minimale décidée.
+- Suppression refusée pour le dernier utilisateur et pour l'utilisateur connecté.
+- Changer un mot de passe ferme les autres sessions de l'utilisateur.
+- Validation globale (`ValidationPipe` : whitelist, champs inconnus refusés) dans `src/configurer-application.ts`.
+- Tests : `utilisateurs.regles.spec.ts`, `utilisateurs.service.spec.ts`.
+
+## Module Connexion (fait, `src/connexion`)
+- Toutes les routes exigent une connexion, sauf celles marquées `@Public()`.
+- Routes : `GET` et `POST /premier-utilisateur` (publiques), `POST /connexion`, `POST /deconnexion` (204),
+  `GET /utilisateur-courant`.
+- **Premier utilisateur** : `GET` renvoie `necessaire` ; si vrai, l'interface impose la création.
+  `POST` refusé (409) dès qu'un utilisateur existe ; table verrouillée contre les demandes simultanées.
+- **Inactivité** : fiche XData « Temps max identification » (type « Temps », `XEntier` en minutes), lue à chaque
+  requête ; 15 minutes si la fiche est absente (5 dans 4D) ; 0 = pas de déconnexion. Contrôle dans `SessionsStore`.
+  L'interface devra signaler l'activité pendant une longue saisie.
+- **Blocage** : 3 échecs par initiales → 10 minutes (429, `secondesRestantes`), même avec le bon mot de passe ;
+  avant cela, 401 avec `essaisRestants`. Initiales inconnues traitées à l'identique. Les sessions ouvertes restent
+  valables. Levé par un changement de mot de passe. Table `XTentatives` (web), `Initiales` en `fr_ci_ai`.
+- Durée maximale d'une session : 7 jours, même active (valeur par défaut du paquet).
+- Tables `XSessions` et `XTentatives` : propres au web, **à conserver si le schéma est régénéré** depuis le catalogue 4D.
+- `COOKIE_SECURE=false` dans `.env` : seulement pour un serveur en HTTP sur le réseau local
+  (mot de passe en clair sur le réseau). À traiter avec la distribution Docker.
+- Tests e2e : `DATABASE_URL_TEST` obligatoire, base dont le nom finit par `_test` (**tables vidées**).
+
+## Ordre de travail prévu
+1. ~~Base, Prisma, Utilisateurs~~
+2. ~~Connexion + déconnexion après inactivité~~
+3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + Paramètres (fiche XData Configuration).
+4. Membres → Activités/Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
+5. Interface React + Ant Design, en parallèle à partir de la connexion.
+6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
+
+## Questions en suspens
+- **MotsClefs** (XUtilisateurs) : recalculer (en 4D : initiales, Mec/Nana, noms, fonctions, localisations, Soundex) ou abandonner ?
+- **Réinitialisation du mot de passe par code envoyé par e-mail** : demandée, à faire ; dépend du choix du réglage SMTP.
+- `npm audit` : 27 vulnérabilités signalées (outils de dev surtout) ; **ne pas lancer `npm audit fix --force`**.

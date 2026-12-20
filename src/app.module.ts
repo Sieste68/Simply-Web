@@ -1,11 +1,33 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { ConnexionModule } from './connexion/connexion.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    // Protège toutes les routes, sauf celles marquées @Public()
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        session: {
+          absoluteTtl: '7d',
+          // Inactivité contrôlée par SessionsStore (délai modifiable dans XData)
+          idleTtl: 0,
+          touchInterval: '10s',
+          // COOKIE_SECURE=false : seulement pour un serveur en HTTP simple sur le réseau local
+          cookie: { secure: config.get<string>('COOKIE_SECURE') !== 'false' },
+        },
+      }),
+    }),
+    UtilisateursModule,
+    ConnexionModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

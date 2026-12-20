@@ -432,3 +432,26 @@ model Interactions {
 
   @@index([MembreUUID])
 }
+
+// Table propre à Simply Web (absente du catalogue 4D) : à conserver si le schéma est régénéré
+model XSessions {
+  Id String @id @db.VarChar(255) // SHA-256 du jeton du cookie (le jeton lui-même n'est jamais stocké)
+  UtilisateurUUID String @db.VarChar(255) // XUtilisateurs.PK_UUID, sans relation : sessions supprimées avec l'utilisateur
+  CreeeLe DateTime @db.Timestamptz(3)
+  ExpireLe DateTime @db.Timestamptz(3)
+  DerniereActivite DateTime @db.Timestamptz(3)
+  Mfa String? @db.VarChar(16)
+  Metadonnees Json?
+
+  @@index([UtilisateurUUID])
+  @@index([ExpireLe])
+}
+
+// Table propre à Simply Web : échecs de connexion récents, par initiales (existantes ou non)
+model XTentatives {
+  Initiales String @id @db.VarChar(5) // interclassement fr_ci_ai posé par la migration
+  Nombre Int
+  Derniere DateTime @db.Timestamptz(3)
+
+  @@index([Derniere])
+}
