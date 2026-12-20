@@ -87,7 +87,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 
 ## Module Messagerie (fait, `src/messagerie`)
 - Réglages SMTP dans une fiche XData **séparée** : `XNom` « Messagerie », `XType` « Configuration », dans `XObjet`
-  (Hote, Port, Utilisateur, MotDePasse chiffré, Expediteur, NomExpediteur). Un seul compte (plusieurs dans 4D).
+  (Hote, Port, Utilisateur, MotDePasse chiffré, Expediteur, NomExpediteur). Un seul compte, celui de l’association (décidé ; plusieurs dans 4D).
 - Routes : `GET` et `PUT /parametres/messagerie`, `POST /parametres/messagerie/test` (envoi à l'utilisateur connecté).
 - Mot de passe jamais renvoyé ; à ressaisir si le serveur, le port ou l'utilisateur change.
 - TLS direct sur le port 465, STARTTLS obligatoire ailleurs ; pas d'option « connexion non sécurisée ».
