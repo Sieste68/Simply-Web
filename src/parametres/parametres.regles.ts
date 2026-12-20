@@ -1,4 +1,4 @@
-/** Contrôles repris de 4D (composant QualiSoft), IBAN corrigé. */
+/** Contrôles repris de 4D (composant QualiSoft). */
 
 /** Moyens de paiement des factures (BT-81) : Facture_moyensPaiement et facturX.json. */
 export const MOYENS_PAIEMENT = [
@@ -18,6 +18,9 @@ export const MOYENS_PAIEMENT = [
 
 /** aucune = soumise à la TVA ; 293B = franchise en base ; 261 = exonération, art. 261, 7-1°-a du CGI. */
 export const EXONERATIONS_TVA = ['aucune', '293B', '261'] as const;
+
+/** BIC de 8 ou 11 caractères, ou vide. */
+export const BIC_REGEX = /^$|^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 
 export function sansEspaces(valeur: string): string {
   return valeur.replace(/\s+/g, '');
@@ -80,7 +83,7 @@ export function problemeNumTVA(numero: string, siren: string): string | null {
     : null;
 }
 
-/** Longueurs officielles ; celles de IBAN_Valider (4D) sont fausses, dont FR = 24 au lieu de 27. */
+/** Longueurs officielles, identiques à celles de IBAN_Valider (4D). */
 const LONGUEURS_IBAN: Record<string, number> = {
   AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20,
   ES: 24, FI: 18, FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IT: 27,

@@ -105,17 +105,38 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - À contrôler **à l'émission de la facture** (comme Facture_controleCoherence) : IBAN obligatoire pour un virement (30, 58),
   SIRET, adresse et e-mail présents, n° de TVA obligatoire sans exonération et non imprimé si `261`.
 - Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire).
-- Différences voulues avec 4D : vraies longueurs d'IBAN (4D attend 24 caractères pour la France au lieu de 27) ;
-  majuscule à chaque mot sans passer le reste en minuscules.
+- Longueurs d'IBAN et majuscule à chaque mot (reste inchangé) : mêmes règles que le composant 4D QualiSoft, corrigé le
+  20/12/2026 (`IBAN_Valider`, `ZCapitaliseChaine` ; **non testé dans 4D**).
 - **Abandonnés** : téléphone, site web, fax, pays, adresse du dossier de constitution, rappel automatique des impayés,
   sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
 - À faire : Logo et RIB (images), lettres types (mail de facture et conditions spécifiques seulement).
+
+## Module Membres (étapes 1 et 2 faites, `src/membres`)
+- Routes : `GET /membres` (`filtre` = `tous`, `membres`, `entreprises`, `anciens`, `inactifs` ; `recherche` dans nom, prénom,
+  entreprise), `GET` et `PATCH /membres/:id`, `POST /membres`, `GET /membres/types-prospect`, `GET /membres/natures-contact`,
+  `POST`, `PUT`, `DELETE` sur `/membres/:id/adresses` et `/membres/:id/contacts`.
+- Dates au format `AAAA-MM-JJ` ; naissance et inscription jamais dans le futur. `Actif` obligatoire à la création.
+- Nom ou entreprise obligatoire. `Civilite` : vrai = Monsieur (défaut), faux = Madame.
+- **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. On se rattache à la
+  tête du groupe du membre choisi ; refusé (409) si d'autres membres sont déjà rattachés à celui que l'on rattache.
+- **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D).
+- E-mail de contact invalide : refusé (simple alerte dans 4D).
+- **RIB** : `GET`, `PUT` (204), `DELETE /membres/:id/rib`. Un seul par membre ; banque, IBAN et BIC chiffrés ensemble
+  (`CLE_CHIFFREMENT`) dans `InfoBancaire.Infos`. La fiche ne donne que `RibEnregistre` ; `PUT` remplace sans demander :
+  la confirmation est à faire par l'interface. Reprise 4D : chiffrer un JSON `{Banque, IBAN, BIC}`.
+- **Interactions** : `GET`, `POST /membres/:id/interactions`, `PUT`, `DELETE .../:idInteraction`,
+  `GET /membres/natures-interaction` (propositions, saisie libre). Date jamais future ; sujet ou commentaire obligatoire.
+  Supprimer une interaction supprime ses lignes `Documents` (les fichiers joints restent à traiter avec les pièces jointes).
+- **Suppression (décidée, à faire)** : fiche vidée et gardée ; contacts, RIB et interactions effacés ; brouillons de
+  factures et devis supprimés comme dans 4D ; factures et devis émis conservés avec leur PDF. Archive réduite au nom,
+  à la date et à la liste des factures et devis (4D archive tout en clair). Sans retour en arrière.
+- À faire : suppression, photo, pièces jointes des interactions, import, filtre « factures non payées », ville selon le code postal.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~ (reste Logo, RIB, lettres types).
-4. Membres → Activités/Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
+4. Membres (en cours) → Activités/Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
 

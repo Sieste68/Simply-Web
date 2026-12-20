@@ -17,6 +17,7 @@ import {
   nettoyer,
 } from '../../utilisateurs/utilisateurs.regles';
 import {
+  BIC_REGEX,
   EXONERATIONS_TVA,
   MOYENS_PAIEMENT,
   sansEspaces,
@@ -95,7 +96,7 @@ export class ModifierFacturationDto {
 
   @Transformer(compacter)
   @IsString()
-  @Matches(/^$|^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/, {
+  @Matches(BIC_REGEX, {
     message: 'Le BIC est incorrect (8 ou 11 caractères)',
   })
   BIC: string;

@@ -1,0 +1,122 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import {
+  AdresseDto,
+  ContactDto,
+  CreerMembreDto,
+  ListerMembresDto,
+  ModifierMembreDto,
+} from './dto/membres.dto';
+import { NATURES_CONTACT, NATURES_INTERACTION } from './membres.regles';
+import type {
+  Adresse,
+  Contact,
+  FicheMembre,
+  MembreListe,
+} from './membres.service';
+import { MembresService } from './membres.service';
+
+@Controller('membres')
+export class MembresController {
+  constructor(private readonly service: MembresService) {}
+
+  @Get()
+  lister(@Query() dto: ListerMembresDto): Promise<MembreListe[]> {
+    return this.service.lister(dto);
+  }
+
+  @Get('types-prospect')
+  typesProspect(): Promise<string[]> {
+    return this.service.typesProspect();
+  }
+
+  @Get('natures-contact')
+  naturesContact(): string[] {
+    return NATURES_CONTACT;
+  }
+
+  @Get('natures-interaction')
+  naturesInteraction(): string[] {
+    return NATURES_INTERACTION;
+  }
+
+  @Get(':id')
+  lire(@Param('id') id: string): Promise<FicheMembre> {
+    return this.service.lire(id);
+  }
+
+  @Post()
+  creer(@Body() dto: CreerMembreDto): Promise<FicheMembre> {
+    return this.service.creer(dto);
+  }
+
+  @Patch(':id')
+  modifier(
+    @Param('id') id: string,
+    @Body() dto: ModifierMembreDto,
+  ): Promise<FicheMembre> {
+    return this.service.modifier(id, dto);
+  }
+
+  @Post(':id/adresses')
+  ajouterAdresse(
+    @Param('id') id: string,
+    @Body() dto: AdresseDto,
+  ): Promise<Adresse> {
+    return this.service.ajouterAdresse(id, dto);
+  }
+
+  @Put(':id/adresses/:idAdresse')
+  modifierAdresse(
+    @Param('id') id: string,
+    @Param('idAdresse') idAdresse: string,
+    @Body() dto: AdresseDto,
+  ): Promise<Adresse> {
+    return this.service.modifierAdresse(id, idAdresse, dto);
+  }
+
+  @Delete(':id/adresses/:idAdresse')
+  @HttpCode(204)
+  supprimerAdresse(
+    @Param('id') id: string,
+    @Param('idAdresse') idAdresse: string,
+  ): Promise<void> {
+    return this.service.supprimerAdresse(id, idAdresse);
+  }
+
+  @Post(':id/contacts')
+  ajouterContact(
+    @Param('id') id: string,
+    @Body() dto: ContactDto,
+  ): Promise<Contact> {
+    return this.service.ajouterContact(id, dto);
+  }
+
+  @Put(':id/contacts/:idContact')
+  modifierContact(
+    @Param('id') id: string,
+    @Param('idContact') idContact: string,
+    @Body() dto: ContactDto,
+  ): Promise<Contact> {
+    return this.service.modifierContact(id, idContact, dto);
+  }
+
+  @Delete(':id/contacts/:idContact')
+  @HttpCode(204)
+  supprimerContact(
+    @Param('id') id: string,
+    @Param('idContact') idContact: string,
+  ): Promise<void> {
+    return this.service.supprimerContact(id, idContact);
+  }
+}

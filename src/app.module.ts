@@ -5,6 +5,7 @@ import { MailModule } from '@nestjs/mail';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConnexionModule } from './connexion/connexion.module';
+import { MembresModule } from './membres/membres.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
 import { TransportMessagerie } from './messagerie/transport-messagerie';
 import { ParametresModule } from './parametres/parametres.module';
@@ -37,6 +38,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     UtilisateursModule,
     ConnexionModule,
     ParametresModule,
+    MembresModule,
   ],
   controllers: [AppController],
   providers: [AppService],
