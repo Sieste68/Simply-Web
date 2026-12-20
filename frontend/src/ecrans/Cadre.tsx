@@ -1,14 +1,16 @@
-import { LogoutOutlined } from '@ant-design/icons';
 import { Button, Flex, Grid, Layout, Menu, Typography } from 'antd';
 import { useCallback, useState } from 'react';
+import { ICONES } from '../icones';
 import { useInactivite } from '../inactivite';
+import { Parametres } from '../parametres/Parametres';
 import type { Utilisateur } from '../types';
 import { ListeMembres } from './ListeMembres';
 import { ListeUtilisateurs } from './ListeUtilisateurs';
 
 const MENU = [
-  { key: 'membres', label: 'Membres' },
-  { key: 'utilisateurs', label: 'Utilisateurs' },
+  { key: 'membres', label: 'Membres', icon: ICONES.membres },
+  { key: 'utilisateurs', label: 'Utilisateurs', icon: ICONES.utilisateurs },
+  { key: 'parametres', label: 'Paramètres', icon: ICONES.parametres },
 ];
 
 /** Cadre commun aux écrans, une fois connecté. */
@@ -37,13 +39,13 @@ export function Cadre({
         style={{
           background: '#fff',
           borderBottom: '1px solid #f0f0f0',
-          paddingInline: 24,
+          paddingInline: large ? 24 : 4,
         }}
       >
         <Flex
           align="center"
           justify="space-between"
-          gap={16}
+          gap={large ? 16 : 0}
           style={{ height: '100%' }}
         >
           {large && (
@@ -56,7 +58,9 @@ export function Cadre({
           )}
           <Menu
             mode="horizontal"
-            items={MENU}
+            items={
+              large ? MENU : MENU.map(({ key, label }) => ({ key, label }))
+            }
             selectedKeys={[rubrique]}
             onClick={({ key }) => setRubrique(key)}
             style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
@@ -69,7 +73,7 @@ export function Cadre({
             )}
             <Button
               type="text"
-              icon={<LogoutOutlined aria-hidden />}
+              icon={ICONES.deconnexion}
               aria-label="Se déconnecter"
               title="Se déconnecter"
               onClick={() => surSortie()}
@@ -80,7 +84,9 @@ export function Cadre({
         </Flex>
       </Layout.Header>
       <Layout.Content style={{ padding: 24 }}>
-        {rubrique === 'utilisateurs' ? <ListeUtilisateurs /> : <ListeMembres />}
+        {rubrique === 'membres' && <ListeMembres />}
+        {rubrique === 'utilisateurs' && <ListeUtilisateurs />}
+        {rubrique === 'parametres' && <Parametres utilisateur={utilisateur} />}
       </Layout.Content>
     </Layout>
   );

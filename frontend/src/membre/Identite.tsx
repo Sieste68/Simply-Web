@@ -12,6 +12,7 @@ import {
   Switch,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import { ChampDate } from '../dates';
 import type { FicheMembre, MembreListe } from '../types';
@@ -293,7 +294,12 @@ export function Identite({
           style={{ marginBottom: 16 }}
         />
       )}
-      <Button type="primary" htmlType="submit" loading={envoi}>
+      <Button
+        icon={ICONES.enregistrer}
+        type="primary"
+        htmlType="submit"
+        loading={envoi}
+      >
         {membre ? 'Enregistrer' : 'Créer la fiche'}
       </Button>
     </Form>

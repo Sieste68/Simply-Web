@@ -1,6 +1,7 @@
 import { UserOutlined } from '@ant-design/icons';
 import { App, Avatar, Button, Flex, Popconfirm, Upload } from 'antd';
 import { useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, envoyerFichier, messageErreur } from '../api';
 import type { FicheMembre } from '../types';
 
@@ -49,7 +50,7 @@ export function Photo({
             return false;
           }}
         >
-          <Button type="link" size="small" loading={envoi}>
+          <Button icon={ICONES.photo} type="link" size="small" loading={envoi}>
             {membre.PhotoEnregistree ? 'Changer la photo' : 'Ajouter une photo'}
           </Button>
         </Upload>
@@ -59,7 +60,7 @@ export function Photo({
             okText="Supprimer"
             onConfirm={() => agir(() => appeler('DELETE', chemin))}
           >
-            <Button type="link" size="small" danger>
+            <Button icon={ICONES.supprimer} type="link" size="small" danger>
               Supprimer la photo
             </Button>
           </Popconfirm>

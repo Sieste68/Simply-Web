@@ -1,4 +1,3 @@
-import { PlusOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -11,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import type { MembreListe } from '../types';
 import { dateFr } from '../dates';
@@ -81,7 +81,7 @@ export function ListeMembres() {
         </Typography.Title>
         <Button
           type="primary"
-          icon={<PlusOutlined aria-hidden />}
+          icon={ICONES.ajouter}
           onClick={() => setOuvert('nouveau')}
         >
           Nouveau membre

@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, envoyerFichier, ErreurApi, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
 import type { DocumentJoint, Interaction } from '../types';
@@ -48,7 +49,11 @@ export function Suivi({ idMembre }: { idMembre: string }) {
 
   return (
     <Flex vertical gap={12}>
-      <Button style={{ alignSelf: 'end' }} onClick={() => setEdition({})}>
+      <Button
+        icon={ICONES.ajouter}
+        style={{ alignSelf: 'end' }}
+        onClick={() => setEdition({})}
+      >
         Ajouter une interaction
       </Button>
       {!interactions && <Spin />}
@@ -65,7 +70,12 @@ export function Suivi({ idMembre }: { idMembre: string }) {
           title={[dateFr(i.Quand), i.Nature].filter(Boolean).join(' · ')}
           extra={
             <>
-              <Button type="link" size="small" onClick={() => setEdition(i)}>
+              <Button
+                icon={ICONES.modifier}
+                type="link"
+                size="small"
+                onClick={() => setEdition(i)}
+              >
                 Modifier
               </Button>
               <Popconfirm
@@ -73,7 +83,7 @@ export function Suivi({ idMembre }: { idMembre: string }) {
                 okText="Supprimer"
                 onConfirm={() => supprimer(i.PK_UUID)}
               >
-                <Button type="link" size="small" danger>
+                <Button icon={ICONES.supprimer} type="link" size="small" danger>
                   Supprimer
                 </Button>
               </Popconfirm>
@@ -197,6 +207,7 @@ function Documents({ chemin }: { chemin: string }) {
             onConfirm={() => supprimer(d.PK_UUID)}
           >
             <Button
+              icon={ICONES.supprimer}
               type="link"
               size="small"
               danger
@@ -214,7 +225,7 @@ function Documents({ chemin }: { chemin: string }) {
           return false;
         }}
       >
-        <Button size="small" loading={envoi}>
+        <Button icon={ICONES.joindre} size="small" loading={envoi}>
           Joindre un document
         </Button>
       </Upload>

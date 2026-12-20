@@ -1,0 +1,55 @@
+import { Card, Grid, Tabs, Typography } from 'antd';
+import { ICONES } from '../icones';
+import type { Utilisateur } from '../types';
+import { Association } from './Association';
+import { Facturation } from './Facturation';
+import { Messagerie } from './Messagerie';
+import { Options } from './Options';
+import { Securite } from './Securite';
+
+export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
+  const large = Grid.useBreakpoint().md;
+
+  return (
+    <Card>
+      <Typography.Title level={1} style={{ fontSize: 24, marginTop: 0 }}>
+        Paramètres
+      </Typography.Title>
+      <Tabs
+        tabPlacement={large ? 'start' : 'top'}
+        items={[
+          {
+            key: 'association',
+            label: 'Association',
+            icon: ICONES.association,
+            children: <Association />,
+          },
+          {
+            key: 'facturation',
+            label: 'Facturation',
+            icon: ICONES.facturation,
+            children: <Facturation />,
+          },
+          {
+            key: 'messagerie',
+            label: 'Messagerie',
+            icon: ICONES.messagerie,
+            children: <Messagerie email={utilisateur.Email} />,
+          },
+          {
+            key: 'options',
+            label: 'Options',
+            icon: ICONES.options,
+            children: <Options />,
+          },
+          {
+            key: 'securite',
+            label: 'Sécurité',
+            icon: ICONES.securite,
+            children: <Securite />,
+          },
+        ]}
+      />
+    </Card>
+  );
+}

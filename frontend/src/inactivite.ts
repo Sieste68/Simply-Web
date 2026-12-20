@@ -4,6 +4,12 @@ import { appeler } from './api';
 const CLE = 'simplyweb.derniereActivite';
 const EVENEMENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 const MINUTE = 60_000;
+const DELAI_MODIFIE = 'simplyweb:delai-modifie';
+
+/** À appeler quand le délai vient d'être changé dans les paramètres. */
+export function relireDelai(): void {
+  window.dispatchEvent(new Event(DELAI_MODIFIE));
+}
 
 /**
  * Ferme la session après le délai d'inactivité réglé sur le serveur (0 = jamais),
@@ -39,11 +45,15 @@ export function useInactivite(surExpiration: () => void): void {
     };
 
     localStorage.setItem(CLE, String(dernierSignal));
-    appeler<{ Minutes: number }>('GET', '/parametres/inactivite')
-      .then(({ Minutes }) => {
-        delai = Minutes * MINUTE;
-      })
-      .catch(() => undefined); // Le serveur ferme de toute façon la session
+    const lireDelai = () => {
+      appeler<{ Minutes: number }>('GET', '/parametres/inactivite')
+        .then(({ Minutes }) => {
+          delai = Minutes * MINUTE;
+        })
+        .catch(() => undefined); // Le serveur ferme de toute façon la session
+    };
+    lireDelai();
+    window.addEventListener(DELAI_MODIFIE, lireDelai);
 
     EVENEMENTS.forEach((e) =>
       window.addEventListener(e, noter, { passive: true }),
@@ -55,6 +65,7 @@ export function useInactivite(surExpiration: () => void): void {
       termine = true;
       EVENEMENTS.forEach((e) => window.removeEventListener(e, noter));
       document.removeEventListener('visibilitychange', controler);
+      window.removeEventListener(DELAI_MODIFIE, lireDelai);
       window.clearInterval(minuterie);
     };
   }, [surExpiration]);

@@ -1,5 +1,6 @@
 import { Alert, Button, Form, Input } from 'antd';
 import { useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, ErreurApi, messageErreur } from '../api';
 import type { Utilisateur } from '../types';
 import { MotDePasseOublie } from './MotDePasseOublie';
@@ -107,10 +108,17 @@ export function Connexion({
             style={{ marginBottom: 16 }}
           />
         )}
-        <Button type="primary" htmlType="submit" block loading={envoi}>
+        <Button
+          icon={ICONES.connexion}
+          type="primary"
+          htmlType="submit"
+          block
+          loading={envoi}
+        >
           Se connecter
         </Button>
         <Button
+          icon={ICONES.motDePasse}
           type="link"
           block
           style={{ marginTop: 8 }}

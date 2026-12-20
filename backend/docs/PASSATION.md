@@ -12,7 +12,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 
 ## Emplacements
 - Projet web : `~/Documents/Simply Web` (`docker-compose.yaml`, `.env` racine, `backend/`, `frontend/`).
-- Dépôt Git : un seul, à la racine de `Simply Web` (déplacé depuis `backend` le 20/12/2026), branche `main`, sans dépôt distant.
+- Dépôt Git : un seul, à la racine de `Simply Web` (déplacé depuis `backend` le 20/12/2026), branche `main`,
+  dépôt distant **privé** `https://github.com/Sieste68/Simply-Web` (à garder privé).
   Avant ce déplacement, les chemins de l'historique sont sans `backend/`.
 - Projet 4D source (lecture) : `~/SynologyDrive/Simply Assov20/Project` (structure : `Sources/catalog.4DCatalog`).
 
@@ -126,7 +127,9 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   Carte affichée à la demande ou après le choix d'une proposition. Sans connexion : saisie à la main, rien n'est bloqué.
 - Filtre `inactifs` nommé « Cohérence », comme dans 4D.
 - `inactivite.ts` : ferme la session après le délai du serveur, la garde ouverte pendant une saisie, commun aux onglets.
-- À faire : paramètres, participations et factures dans la fiche membre, modification, mot de passe et suppression des utilisateurs.
+- **Paramètres** (`src/parametres`) : association, facturation, messagerie (+ message d'essai), options, sécurité (inactivité).
+  Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
+- À faire : logo, RIB et lettres types dans les paramètres, participations et factures dans la fiche membre, modification, mot de passe et suppression des utilisateurs.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
 ## Fichiers (`src/fichiers`)

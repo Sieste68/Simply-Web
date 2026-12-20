@@ -1,5 +1,6 @@
 import { Alert, Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import { ChampsMotDePasse } from './ChampsMotDePasse';
 import { PageAccueil } from './PageAccueil';
@@ -105,10 +106,17 @@ export function MotDePasseOublie({
             style={{ marginBottom: 16 }}
           />
         )}
-        <Button type="primary" htmlType="submit" block loading={envoi}>
+        <Button
+          icon={codeDemande ? ICONES.motDePasse : ICONES.messagerie}
+          type="primary"
+          htmlType="submit"
+          block
+          loading={envoi}
+        >
           {codeDemande ? 'Changer le mot de passe' : 'Recevoir un code'}
         </Button>
         <Button
+          icon={ICONES.retour}
           type="link"
           block
           style={{ marginTop: 8 }}

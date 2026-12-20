@@ -1,6 +1,7 @@
 import { Alert, Form, Modal } from 'antd';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { ICONES } from '../icones';
 import { messageErreur } from '../api';
 
 /**
@@ -43,6 +44,7 @@ export function FenetreSaisie<T extends object>({
       open
       title={titre}
       okText="Enregistrer"
+      okButtonProps={{ icon: ICONES.enregistrer }}
       confirmLoading={envoi}
       onOk={() => form.submit()}
       onCancel={surFermeture}

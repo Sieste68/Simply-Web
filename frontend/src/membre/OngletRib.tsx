@@ -10,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import type { FicheMembre, Rib } from '../types';
 import { FenetreSaisie } from './FenetreSaisie';
@@ -71,23 +72,32 @@ export function OngletRib({
             ]}
           />
           <Flex gap={8} wrap style={{ marginTop: 16 }}>
-            <Button onClick={rib ? () => setRib(undefined) : afficher}>
+            <Button
+              icon={rib ? ICONES.masquer : ICONES.afficher}
+              onClick={rib ? () => setRib(undefined) : afficher}
+            >
               {rib ? 'Masquer' : 'Afficher le RIB'}
             </Button>
-            <Button onClick={() => setSaisie(true)}>Remplacer</Button>
+            <Button icon={ICONES.remplacer} onClick={() => setSaisie(true)}>
+              Remplacer
+            </Button>
             <Popconfirm
               title="Supprimer le RIB ?"
               okText="Supprimer"
               onConfirm={supprimer}
             >
-              <Button danger>Supprimer le RIB</Button>
+              <Button icon={ICONES.supprimer} danger>
+                Supprimer le RIB
+              </Button>
             </Popconfirm>
           </Flex>
         </>
       ) : (
         <Flex vertical align="start" gap={16}>
           <Typography.Text>Aucun RIB enregistré.</Typography.Text>
-          <Button onClick={() => setSaisie(true)}>Saisir un RIB</Button>
+          <Button icon={ICONES.ajouter} onClick={() => setSaisie(true)}>
+            Saisir un RIB
+          </Button>
         </Flex>
       )}
       {saisie && (

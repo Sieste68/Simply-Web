@@ -1,5 +1,6 @@
 import { Button, Result, Spin } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
+import { ICONES } from './icones';
 import { appeler, definirSessionPerdue, ErreurApi, messageErreur } from './api';
 import { Cadre } from './ecrans/Cadre';
 import { Connexion } from './ecrans/Connexion';
@@ -72,7 +73,11 @@ export function App() {
           status="warning"
           title={etat.message}
           subTitle="Vérifiez que le serveur est démarré."
-          extra={<Button onClick={demarrer}>Réessayer</Button>}
+          extra={
+            <Button icon={ICONES.reessayer} onClick={demarrer}>
+              Réessayer
+            </Button>
+          }
         />
       );
     case 'premier':

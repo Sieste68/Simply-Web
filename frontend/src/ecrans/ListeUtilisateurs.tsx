@@ -1,4 +1,3 @@
-import { PlusOutlined } from '@ant-design/icons';
 import {
   Alert,
   App,
@@ -11,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import type { Utilisateur } from '../types';
 import { ChampsUtilisateur } from './ChampsUtilisateur';
@@ -46,7 +46,7 @@ export function ListeUtilisateurs() {
         </Typography.Title>
         <Button
           type="primary"
-          icon={<PlusOutlined aria-hidden />}
+          icon={ICONES.ajouter}
           onClick={() => setCreation(true)}
         >
           Nouvel utilisateur

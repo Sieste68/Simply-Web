@@ -1,5 +1,6 @@
 import { Alert, Button, Form, Typography } from 'antd';
 import { useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, ErreurApi, messageErreur } from '../api';
 import type { Utilisateur } from '../types';
 import { ChampsUtilisateur } from './ChampsUtilisateur';
@@ -59,7 +60,13 @@ export function PremierUtilisateur({
             style={{ marginBottom: 16 }}
           />
         )}
-        <Button type="primary" htmlType="submit" block loading={envoi}>
+        <Button
+          icon={ICONES.utilisateur}
+          type="primary"
+          htmlType="submit"
+          block
+          loading={envoi}
+        >
           Créer l'utilisateur
         </Button>
       </Form>

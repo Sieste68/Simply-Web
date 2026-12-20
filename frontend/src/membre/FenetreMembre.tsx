@@ -1,5 +1,6 @@
 import { Alert, App, Button, Drawer, Flex, Spin, Tabs, Tag } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import type { FicheMembre } from '../types';
 import { Coordonnees } from './Coordonnees';
@@ -112,7 +113,12 @@ export function FenetreMembre({
       onClose={fermer}
       extra={
         membre && (
-          <Button danger type="text" onClick={supprimer}>
+          <Button
+            icon={ICONES.supprimer}
+            danger
+            type="text"
+            onClick={supprimer}
+          >
             Supprimer
           </Button>
         )
@@ -137,10 +143,16 @@ export function FenetreMembre({
           </Flex>
           <Tabs
             items={[
-              { key: 'identite', label: 'Fiche', children: identite },
+              {
+                key: 'identite',
+                label: 'Fiche',
+                icon: ICONES.fiche,
+                children: identite,
+              },
               {
                 key: 'coordonnees',
                 label: 'Coordonnées',
+                icon: ICONES.adresse,
                 children: (
                   <Coordonnees membre={membre} surChangement={recharger} />
                 ),
@@ -148,11 +160,13 @@ export function FenetreMembre({
               {
                 key: 'suivi',
                 label: 'Suivi contact',
+                icon: ICONES.suivi,
                 children: <Suivi idMembre={membre.PK_UUID} />,
               },
               {
                 key: 'rib',
                 label: 'RIB',
+                icon: ICONES.rib,
                 children: (
                   <OngletRib membre={membre} surChangement={recharger} />
                 ),

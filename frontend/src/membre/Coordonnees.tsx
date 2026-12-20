@@ -14,6 +14,7 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import type { Adresse, Contact, FicheMembre } from '../types';
 import { Carte } from './Carte';
@@ -63,7 +64,12 @@ export function Coordonnees({
   };
   const actions = (modifier: () => void, effacer: () => Promise<void>) => (
     <Flex gap={8} justify="end">
-      <Button type="link" size="small" onClick={modifier}>
+      <Button
+        icon={ICONES.modifier}
+        type="link"
+        size="small"
+        onClick={modifier}
+      >
         Modifier
       </Button>
       <Popconfirm
@@ -71,7 +77,7 @@ export function Coordonnees({
         okText="Supprimer"
         onConfirm={effacer}
       >
-        <Button type="link" size="small" danger>
+        <Button icon={ICONES.supprimer} type="link" size="small" danger>
           Supprimer
         </Button>
       </Popconfirm>
@@ -151,7 +157,12 @@ export function Coordonnees({
                   ))}
                 {a.DefautCourrier && <Tag color="blue">Courrier</Tag>}
                 {a.DefautFacturation && <Tag color="purple">Facturation</Tag>}
-                <Button type="link" size="small" onClick={() => setCarte(a)}>
+                <Button
+                  icon={ICONES.carte}
+                  type="link"
+                  size="small"
+                  onClick={() => setCarte(a)}
+                >
                   Voir sur la carte
                 </Button>
               </>
@@ -270,7 +281,9 @@ function Entete({
       <Typography.Title level={2} style={{ fontSize: 16, margin: 0 }}>
         {titre}
       </Typography.Title>
-      <Button onClick={surAjout}>{action}</Button>
+      <Button icon={ICONES.ajouter} onClick={surAjout}>
+        {action}
+      </Button>
     </Flex>
   );
 }

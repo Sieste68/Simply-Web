@@ -6,7 +6,14 @@ import { estEnFrance, proposerAdresses, villesDuCodePostal } from './geo';
 import type { Proposition } from './geo';
 
 /** Zones d'une adresse, avec l'aide à la saisie si Internet est disponible. */
-export function ChampsAdresse({ adresse }: { adresse: Partial<Adresse> }) {
+export function ChampsAdresse({
+  adresse,
+  association = false,
+}: {
+  adresse: Partial<Adresse>;
+  /** Adresse de l'association : en France, sans rôle par défaut. */
+  association?: boolean;
+}) {
   const form = Form.useFormInstance<Adresse>();
   const Adresse1 = Form.useWatch('Adresse1', form);
   const CP = Form.useWatch('CP', form);
@@ -82,7 +89,7 @@ export function ChampsAdresse({ adresse }: { adresse: Partial<Adresse> }) {
         }
       >
         <AutoComplete
-          autoFocus
+          autoFocus={!association}
           maxLength={255}
           showSearch={{ filterOption: false, onSearch: setRecherche }}
           options={propositions.map((p) => ({ value: p.libelle }))}
@@ -114,27 +121,35 @@ export function ChampsAdresse({ adresse }: { adresse: Partial<Adresse> }) {
           </Form.Item>
         </Col>
       </Row>
-      <Form.Item name="Pays" label="Pays">
-        <Input maxLength={30} />
-      </Form.Item>
-      <Form.Item label="Adresse par défaut pour">
-        {(['DefautCourrier', 'DefautFacturation'] as const).map((role) => (
-          <Form.Item key={role} name={role} valuePropName="checked" noStyle>
-            {/* Il en faut toujours une : on change en cochant une autre adresse */}
-            <Checkbox
-              disabled={adresse[role]}
-              title={
-                adresse[role]
-                  ? 'Pour changer, cochez cette case sur une autre adresse'
-                  : undefined
-              }
-            >
-              {role === 'DefautCourrier' ? 'le courrier' : 'la facturation'}
-            </Checkbox>
+      {!association && (
+        <>
+          <Form.Item name="Pays" label="Pays">
+            <Input maxLength={30} />
           </Form.Item>
-        ))}
-      </Form.Item>
-      {position && <CartePosition {...position} />}
+          <Form.Item label="Adresse par défaut pour">
+            {(['DefautCourrier', 'DefautFacturation'] as const).map((role) => (
+              <Form.Item key={role} name={role} valuePropName="checked" noStyle>
+                {/* Il en faut toujours une : on change en cochant une autre adresse */}
+                <Checkbox
+                  disabled={adresse[role]}
+                  title={
+                    adresse[role]
+                      ? 'Pour changer, cochez cette case sur une autre adresse'
+                      : undefined
+                  }
+                >
+                  {role === 'DefautCourrier' ? 'le courrier' : 'la facturation'}
+                </Checkbox>
+              </Form.Item>
+            ))}
+          </Form.Item>
+        </>
+      )}
+      {position && (
+        <div style={{ marginBottom: 24 }}>
+          <CartePosition {...position} />
+        </div>
+      )}
     </>
   );
 }
