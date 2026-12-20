@@ -108,6 +108,7 @@ export class MembresService {
     const contient = { contains: dto.recherche };
     const lignes = await this.prisma.membres.findMany({
       where: {
+        DateSuppression: null,
         ...this.condition(filtre),
         ...(dto.recherche && {
           OR: [
@@ -212,10 +213,15 @@ export class MembresService {
 
     await this.prisma.$transaction(async (tx) => {
       const liens = await this.resoudreLiens(tx, id, dto);
-      await tx.membres.update({
-        where: { PK_UUID: id },
+      const { count } = await tx.membres.updateMany({
+        where: { PK_UUID: id, DateSuppression: null },
         data: { ...champs, ...liens },
       });
+
+      // Supprimé entre-temps : ne pas remettre de données dans la fiche vidée
+      if (count === 0) {
+        throw new NotFoundException('Membre introuvable');
+      }
     });
     return this.lire(id);
   }
@@ -295,7 +301,7 @@ export class MembresService {
   /** Renvoie la ligne du membre, ou une erreur 404. */
   async exiger(id: string): Promise<LigneFiche> {
     const membre = await this.prisma.membres.findUnique({
-      where: { PK_UUID: id },
+      where: { PK_UUID: id, DateSuppression: null },
       select: CHAMPS_FICHE,
     });
 
@@ -409,7 +415,7 @@ export class MembresService {
       }
 
       const membre = await tx.membres.findUnique({
-        where: { PK_UUID: cible },
+        where: { PK_UUID: cible, DateSuppression: null },
         select: { Regroupement: true, Famille: true },
       });
 

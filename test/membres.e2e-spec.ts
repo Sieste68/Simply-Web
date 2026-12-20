@@ -51,6 +51,14 @@ describe('Membres (e2e)', () => {
     await prisma.infoBancaire.deleteMany();
     await prisma.interactions.deleteMany();
     await prisma.documents.deleteMany();
+    await prisma.reglements.deleteMany();
+    await prisma.lignesFacture.deleteMany();
+    await prisma.lignesDevis.deleteMany();
+    await prisma.factures.deleteMany();
+    await prisma.devis.deleteMany();
+    await prisma.participations.deleteMany();
+    await prisma.associations.deleteMany();
+    await prisma.destinataires.deleteMany();
     // Les membres se référencent entre eux : liens retirés avant la suppression
     await prisma.membres.updateMany({
       data: { Regroupement: null, Famille: null },
@@ -408,5 +416,226 @@ describe('Membres (e2e)', () => {
       await supprimer(autre).expect(404);
       expect((await get('/membres/natures-interaction')).body).toContain('RDV');
     });
+  });
+
+  describe('suppression', () => {
+    it('vide la fiche, efface le reste et garde les adresses du payeur', async () => {
+      const payeur = await creer({ Nom: 'Payeur' });
+      const { PK_UUID } = await creer({
+        Nom: 'Parti',
+        Prenom: 'Jean',
+        Notes: 'privé',
+        DatedeNaissance: '1980-01-01',
+        TypeProspect: 'Sponsor',
+      });
+      const chemin = `/membres/${PK_UUID}`;
+      await post(`${chemin}/adresses`, adresse).expect(201);
+      await patch(PK_UUID, { Regroupement: payeur.PK_UUID }).expect(200);
+      await post(`${chemin}/adresses`, adresse).expect(201); // chez le payeur
+      await post(`${chemin}/contacts`, {
+        Nature: 'Autre',
+        Coordonnee: 'x',
+        Principal: true,
+      }).expect(201);
+      await put(`${chemin}/rib`, {
+        Banque: '',
+        IBAN: 'FR1420041010050500013M02606',
+        BIC: '',
+      }).expect(204);
+      const { body: interaction } = await post(`${chemin}/interactions`, {
+        Quand: '2024-01-01',
+        Nature: '',
+        Sujet: 'S',
+        Commentaire: '',
+      }).expect(201);
+      const lie = { PK_UUID: 'A'.repeat(32), MembreUUID: PK_UUID };
+      await prisma.documents.create({
+        data: { PK_UUID: 'A'.repeat(32), RefUUID: interaction.PK_UUID },
+      });
+      await prisma.participations.createMany({ data: lie });
+      await prisma.associations.createMany({ data: lie });
+      await prisma.destinataires.createMany({ data: lie });
+
+      await supprimer(chemin).expect(204);
+
+      const ligne = await prisma.membres.findUniqueOrThrow({
+        where: { PK_UUID },
+      });
+      expect(ligne).toMatchObject({
+        Nom: '',
+        Prenom: '',
+        Notes: null,
+        DatedeNaissance: null,
+        TypeProspect: null,
+        Regroupement: null,
+        Famille: null,
+      });
+      expect(ligne.DateSuppression).not.toBeNull();
+      expect(
+        await Promise.all([
+          prisma.contacts.count(),
+          prisma.infoBancaire.count(),
+          prisma.interactions.count(),
+          prisma.documents.count(),
+          prisma.participations.count(),
+          prisma.associations.count(),
+          prisma.destinataires.count(),
+        ]),
+      ).toEqual([0, 0, 0, 0, 0, 0, 0]);
+      expect(
+        (await prisma.adresses.findMany()).map((a) => a.MembreUUID),
+      ).toEqual([payeur.PK_UUID]);
+
+      const archives = await prisma.xData.findMany({
+        where: { XNom: 'Archivage Suppression' },
+      });
+      expect(archives.map((a) => a.XObjet)).toEqual([
+        {
+          MembreUUID: PK_UUID,
+          NomComplet: 'PARTI Jean',
+          Factures: [],
+          Devis: [],
+        },
+      ]);
+
+      // Le membre n'existe plus pour l'application
+      expect(await noms()).toEqual(['PAYEUR']);
+      await get(chemin).expect(404);
+      await patch(PK_UUID, { Nom: 'Retour' }).expect(404);
+      await patch(payeur.PK_UUID, { Famille: PK_UUID }).expect(400);
+      await supprimer(chemin).expect(404);
+    });
+
+    describe('avec des factures et devis', () => {
+      const cle = (lettre: string) => lettre.repeat(32);
+      let id: string;
+
+      beforeEach(async () => {
+        id = (await creer({ Nom: 'Client', Notes: 'privé' })).PK_UUID;
+        await prisma.factures.createMany({
+          data: [
+            {
+              PK_UUID: cle('A'),
+              MembreUUID: id,
+              Statut: 2,
+              IDFacture: 'F-1',
+              DateEmission: new Date('2024-03-01'),
+              TotalHT: 100,
+              TotalTVA: 20,
+            },
+            { PK_UUID: cle('B'), MembreUUID: id, Statut: 1 },
+            {
+              PK_UUID: cle('C'),
+              MembreUUID: id,
+              Statut: 2,
+              IDFacture: 'Brouillon 3',
+            },
+          ],
+        });
+        await prisma.devis.createMany({
+          data: [
+            { PK_UUID: cle('D'), MembreUUID: id, Statut: 2, IDDevis: 'D-1' },
+            { PK_UUID: cle('E'), MembreUUID: id },
+          ],
+        });
+        await prisma.lignesFacture.createMany({
+          data: [
+            { PK_UUID: cle('1'), FactureUUID: cle('A') },
+            { PK_UUID: cle('2'), FactureUUID: cle('B') },
+          ],
+        });
+        await prisma.lignesDevis.createMany({
+          data: [
+            { PK_UUID: cle('3'), DevisUUID: cle('D') },
+            { PK_UUID: cle('4'), DevisUUID: cle('E') },
+          ],
+        });
+        await prisma.documents.createMany({
+          data: [
+            { PK_UUID: cle('5'), RefUUID: cle('A'), Nom: 'F-1' },
+            { PK_UUID: cle('6'), RefUUID: cle('D'), Nom: 'D-1' },
+          ],
+        });
+      });
+
+      const refusee = async (message: RegExp) => {
+        const { body } = await supprimer(`/membres/${id}`).expect(409);
+        expect(body.message).toMatch(message);
+        expect((await get(`/membres/${id}`)).body.Notes).toBe('privé');
+        expect(await prisma.factures.count()).toBe(3);
+        expect(await prisma.devis.count()).toBe(2);
+      };
+
+      it('garde les documents émis, archive leurs références et efface les brouillons', async () => {
+        await supprimer(`/membres/${id}`).expect(204);
+        const triees = (lignes: { PK_UUID: string }[]) =>
+          lignes.map((l) => l.PK_UUID[0]).sort();
+        expect(triees(await prisma.factures.findMany())).toEqual(['A']);
+        expect(triees(await prisma.devis.findMany())).toEqual(['D']);
+        expect(triees(await prisma.lignesFacture.findMany())).toEqual(['1']);
+        expect(triees(await prisma.lignesDevis.findMany())).toEqual(['3']);
+        expect(triees(await prisma.documents.findMany())).toEqual(['5', '6']);
+        expect(
+          (await prisma.membres.findFirstOrThrow({ where: { PK_UUID: id } }))
+            .Notes,
+        ).toBeNull();
+        const archive = await prisma.xData.findFirstOrThrow({
+          where: {
+            XNom: 'Archivage Suppression',
+            XObjet: { path: ['MembreUUID'], equals: id },
+          },
+        });
+        expect(archive.XObjet).toEqual({
+          MembreUUID: id,
+          NomComplet: 'CLIENT',
+          Factures: [
+            {
+              PK_UUID: cle('A'),
+              IDFacture: 'F-1',
+              DateEmission: '2024-03-01',
+              TotalHT: '100.00',
+              TotalTVA: '20.00',
+            },
+          ],
+          Devis: [
+            {
+              PK_UUID: cle('D'),
+              IDDevis: 'D-1',
+              DateEmission: null,
+              TotalHT: '0.00',
+              TotalTVA: '0.00',
+            },
+          ],
+        });
+      });
+
+      it('est refusée si le PDF fiable d’un document émis manque', async () => {
+        await prisma.documents.updateMany({
+          where: { PK_UUID: cle('5') },
+          data: { Nom: 'F-1_imp' },
+        });
+        await refusee(/facture F-1$/);
+        await prisma.documents.deleteMany();
+        await refusee(/facture F-1, devis D-1$/);
+      });
+
+      it('est refusée si un brouillon de facture a un règlement', async () => {
+        await prisma.reglements.createMany({
+          data: { PK_UUID: cle('7'), FactureUUID: cle('C') },
+        });
+        await refusee(/règlement en caisse \(Brouillon 3\)/);
+      });
+    });
+
+    it.each(['Regroupement', 'Famille'])(
+      'est refusée si une personne est rattachée par %s',
+      async (lien) => {
+        const tete = await creer({ Nom: 'Tete' });
+        const autre = await creer({ Nom: 'Autre', [lien]: tete.PK_UUID });
+        await supprimer(`/membres/${tete.PK_UUID}`).expect(409);
+        await supprimer(`/membres/${autre.PK_UUID}`).expect(204);
+        await supprimer(`/membres/${tete.PK_UUID}`).expect(204);
+      },
+    );
   });
 });

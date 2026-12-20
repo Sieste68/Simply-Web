@@ -25,10 +25,14 @@ import type {
   MembreListe,
 } from './membres.service';
 import { MembresService } from './membres.service';
+import { SuppressionMembreService } from './suppression-membre.service';
 
 @Controller('membres')
 export class MembresController {
-  constructor(private readonly service: MembresService) {}
+  constructor(
+    private readonly service: MembresService,
+    private readonly suppression: SuppressionMembreService,
+  ) {}
 
   @Get()
   lister(@Query() dto: ListerMembresDto): Promise<MembreListe[]> {
@@ -66,6 +70,13 @@ export class MembresController {
     @Body() dto: ModifierMembreDto,
   ): Promise<FicheMembre> {
     return this.service.modifier(id, dto);
+  }
+
+  /** Sans retour en arrière : la confirmation est demandée par l'interface. */
+  @Delete(':id')
+  @HttpCode(204)
+  supprimer(@Param('id') id: string): Promise<void> {
+    return this.suppression.supprimer(id);
   }
 
   @Post(':id/adresses')

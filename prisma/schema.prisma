@@ -150,6 +150,7 @@ model Membres {
   Assurance Boolean @default(false)
   CM Boolean @default(false)
   Famille String? @db.Char(32) // "" 4D -> NULL
+  DateSuppression DateTime? @db.Date // propre à Simply Web : membre supprimé, fiche vidée (à conserver si le schéma est régénéré)
   billTo Membres? @relation("Membres_Regroupement", fields: [Regroupement], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   FamilleToMembres Membres? @relation("Membres_Famille", fields: [Famille], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   allAdresses Adresses[] @relation("Adresses_MembreUUID")

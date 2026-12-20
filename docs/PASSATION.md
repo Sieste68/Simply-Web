@@ -49,7 +49,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   Une future migration qui recrée une de ces colonnes doit remettre l'interclassement.
 
 ## Décisions fonctionnelles
-- **Membres** : pas de suppression physique ; **anonymisation** (factures et devis gardent leur lien).
+- **Membres** : pas de suppression physique ; **anonymisation** ; factures et devis émis gardés, leur PDF porte seul le nom et l'adresse du client.
 - **XData.XBlob** : conservé ; converti par des méthodes 4D d'export (Export_XData*, déjà écrites, non encore
   compilées par l'utilisateur). Clé RSA « mes données privées » non exportée. XTachesDeFond.BlobTdF non repris.
 - Reprise des données 4D : **à la fin** ; le développement part d'une base vide.
@@ -111,7 +111,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
 - À faire : Logo et RIB (images), lettres types (mail de facture et conditions spécifiques seulement).
 
-## Module Membres (étapes 1 et 2 faites, `src/membres`)
+## Module Membres (étapes 1 à 3 faites, `src/membres`)
 - Routes : `GET /membres` (`filtre` = `tous`, `membres`, `entreprises`, `anciens`, `inactifs` ; `recherche` dans nom, prénom,
   entreprise), `GET` et `PATCH /membres/:id`, `POST /membres`, `GET /membres/types-prospect`, `GET /membres/natures-contact`,
   `POST`, `PUT`, `DELETE` sur `/membres/:id/adresses` et `/membres/:id/contacts`.
@@ -127,10 +127,22 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - **Interactions** : `GET`, `POST /membres/:id/interactions`, `PUT`, `DELETE .../:idInteraction`,
   `GET /membres/natures-interaction` (propositions, saisie libre). Date jamais future ; sujet ou commentaire obligatoire.
   Supprimer une interaction supprime ses lignes `Documents` (les fichiers joints restent à traiter avec les pièces jointes).
-- **Suppression (décidée, à faire)** : fiche vidée et gardée ; contacts, RIB et interactions effacés ; brouillons de
-  factures et devis supprimés comme dans 4D ; factures et devis émis conservés avec leur PDF. Archive réduite au nom,
-  à la date et à la liste des factures et devis (4D archive tout en clair). Sans retour en arrière.
-- À faire : suppression, photo, pièces jointes des interactions, import, filtre « factures non payées », ville selon le code postal.
+- **Suppression** : `DELETE /membres/:id` (204), sans retour en arrière ; la confirmation est à faire par l'interface.
+  **Refusée (409)** si : le PDF d'une facture ou d'un devis émis manque (`Documents`, hors « …_imp »), un brouillon de
+  facture a un règlement, ou des personnes sont rattachées (facturation ou famille). Émis = `Statut` ≥ 2 (et `IDFacture`
+  hors « Brouillon… ») : gardés. En préparation : supprimés avec leurs lignes. Fiche vidée et gardée, marquée par `DateSuppression` (colonne web, **à conserver si le schéma
+  est régénéré**) ; toute requête sur les membres doit filtrer `DateSuppression: null`. Effacés : contacts, adresses propres,
+  RIB, interactions et leurs documents, participations, groupes, envois de mails. Archive XData « Archivage Suppression »
+  (`XType` « Membre ») : identifiant, nom, date,
+  et référence, date et totaux des factures et devis gardés (justificatifs comptables). Les fiches du CA (`CA_Membres`) gardent leur copie du nom, comme dans 4D.
+- À faire : photo, pièces jointes des interactions, import, filtre « factures non payées », ville selon le code postal.
+
+## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
+- Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
+- Conséquence : la sauvegarde ne peut pas être chiffrée avec `CLE_CHIFFREMENT` elle-même (la clé serait enfermée dedans).
+  Il faut un secret distinct, gardé hors du serveur. Proposé, **à valider** : phrase secrète choisie par l'association.
+- À prévoir : les fichiers du dossier monté (photos, PDF, documents joints), la restauration et son test sur une autre machine.
+- À décider : secret, déclenchement (manuel ou planifié), destination, nombre de sauvegardes gardées.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
