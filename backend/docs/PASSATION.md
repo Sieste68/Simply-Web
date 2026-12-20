@@ -12,7 +12,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 
 ## Emplacements
 - Projet web : `~/Documents/Simply Web` (`docker-compose.yaml`, `.env` racine, `backend/`, `frontend/`).
-- Dépôt Git : `backend` seulement ; **`frontend` n'est pas encore versionné** (à décider).
+- Dépôt Git : un seul, à la racine de `Simply Web` (déplacé depuis `backend` le 20/12/2026), branche `main`, sans dépôt distant.
+  Avant ce déplacement, les chemins de l'historique sont sans `backend/`.
 - Projet 4D source (lecture) : `~/SynologyDrive/Simply Assov20/Project` (structure : `Sources/catalog.4DCatalog`).
 
 ## Modèle de distribution

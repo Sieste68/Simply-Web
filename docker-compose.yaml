@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:18
+    container_name: simplyasso-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: simplyasso
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: simplyasso
+    ports:
+      - "5432:5432"
+    volumes:
+      - simplyasso-pgdata:/var/lib/postgresql
+
+volumes:
+  simplyasso-pgdata:

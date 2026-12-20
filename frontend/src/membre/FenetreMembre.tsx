@@ -1,0 +1,166 @@
+import { Alert, App, Button, Drawer, Flex, Spin, Tabs, Tag } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { appeler, messageErreur } from '../api';
+import type { FicheMembre } from '../types';
+import { Coordonnees } from './Coordonnees';
+import { Identite } from './Identite';
+import { OngletRib } from './OngletRib';
+import { Photo } from './Photo';
+import { Suivi } from './Suivi';
+
+/** Fiche complète d'un membre ; sans `id`, création d'un nouveau membre. */
+export function FenetreMembre({
+  id,
+  surFermeture,
+  surChangement,
+  surCreation,
+}: {
+  id?: string;
+  surFermeture: () => void;
+  surChangement: () => void;
+  surCreation: (membre: FicheMembre) => void;
+}) {
+  const { message, modal } = App.useApp();
+  const [membre, setMembre] = useState<FicheMembre>();
+  const [erreur, setErreur] = useState<string>();
+  const modifie = useRef(false);
+  const noterModification = useCallback((valeur: boolean) => {
+    modifie.current = valeur;
+  }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    const annulation = new AbortController();
+    appeler<FicheMembre>('GET', `/membres/${id}`, undefined, annulation.signal)
+      .then(setMembre)
+      .catch((e: unknown) => {
+        if (!annulation.signal.aborted) setErreur(messageErreur(e));
+      });
+    return () => annulation.abort();
+  }, [id]);
+
+  /** Relit la fiche après un changement hors du formulaire principal. */
+  const recharger = async () => {
+    surChangement();
+    setMembre(await appeler<FicheMembre>('GET', `/membres/${id}`));
+  };
+
+  const fermer = () => {
+    if (!modifie.current) {
+      surFermeture();
+      return;
+    }
+
+    modal.confirm({
+      title: 'Abandonner les modifications ?',
+      content: 'Ce que vous avez saisi ne sera pas enregistré.',
+      okText: 'Abandonner',
+      cancelText: 'Continuer la saisie',
+      onOk: surFermeture,
+    });
+  };
+
+  const supprimer = () => {
+    if (!membre) return;
+    modal.confirm({
+      title: `Supprimer ${membre.NomComplet} ?`,
+      content:
+        'Ses informations, contacts, RIB, interactions, documents et participations seront effacés définitivement. ' +
+        'Ses factures et devis émis seront conservés avec leur PDF.',
+      okText: 'Supprimer définitivement',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await appeler('DELETE', `/membres/${membre.PK_UUID}`);
+          message.success(`${membre.NomComplet} : fiche supprimée`);
+          surChangement();
+          surFermeture();
+        } catch (e) {
+          modal.error({
+            title: 'La fiche n’a pas été supprimée',
+            content: messageErreur(e),
+          });
+        }
+      },
+    });
+  };
+
+  const identite = (
+    <Identite
+      membre={membre}
+      surModification={noterModification}
+      surEnregistrement={(enregistre) => {
+        message.success(
+          `${enregistre.NomComplet} : fiche ${membre ? 'enregistrée' : 'créée'}`,
+        );
+
+        if (membre) {
+          setMembre(enregistre);
+          surChangement();
+        } else {
+          surCreation(enregistre);
+        }
+      }}
+    />
+  );
+
+  return (
+    <Drawer
+      open
+      size={760}
+      title={id ? (membre?.NomComplet ?? 'Membre') : 'Nouveau membre'}
+      onClose={fermer}
+      extra={
+        membre && (
+          <Button danger type="text" onClick={supprimer}>
+            Supprimer
+          </Button>
+        )
+      }
+    >
+      {erreur && <Alert type="error" showIcon title={erreur} />}
+      {!id && identite}
+      {id && !membre && !erreur && <Spin />}
+      {membre && (
+        <>
+          <Flex align="center" gap={16} style={{ marginBottom: 8 }}>
+            <Photo membre={membre} surChangement={recharger} />
+            <div>
+              {membre.EstUnProspect && <Tag color="blue">Prospect</Tag>}
+              <Tag color={membre.Actif ? 'green' : 'orange'}>
+                {membre.Actif ? 'Actif' : 'Inactif'}
+              </Tag>
+              {membre.NbFamille > 1 && (
+                <Tag>Famille : {membre.NbFamille} personnes</Tag>
+              )}
+            </div>
+          </Flex>
+          <Tabs
+            items={[
+              { key: 'identite', label: 'Fiche', children: identite },
+              {
+                key: 'coordonnees',
+                label: 'Coordonnées',
+                children: (
+                  <Coordonnees membre={membre} surChangement={recharger} />
+                ),
+              },
+              {
+                key: 'suivi',
+                label: 'Suivi contact',
+                children: <Suivi idMembre={membre.PK_UUID} />,
+              },
+              {
+                key: 'rib',
+                label: 'RIB',
+                children: (
+                  <OngletRib membre={membre} surChangement={recharger} />
+                ),
+              },
+            ]}
+          />
+        </>
+      )}
+    </Drawer>
+  );
+}

@@ -1,0 +1,95 @@
+export interface Utilisateur {
+  PK_UUID: string;
+  Initiales: string;
+  Nom: string;
+  Prenom: string;
+  Email: string;
+}
+
+export interface MembreListe {
+  PK_UUID: string;
+  NomComplet: string;
+  Actif: boolean;
+  EstUnProspect: boolean;
+  DateSortie: string | null;
+  /** Téléphone principal, puis e-mail principal. */
+  Contacts: string[];
+  /** Nom du membre « Facturation à » quand les contacts sont les siens. */
+  ContactsDe: string | null;
+  Ville: string | null;
+  /** Noms des membres de rattachement ; null s'il n'est rattaché qu'à lui-même. */
+  FactureA: string | null;
+  AssocieA: string | null;
+}
+
+export interface Lien {
+  PK_UUID: string;
+  NomComplet: string;
+}
+
+export interface Adresse {
+  PK_UUID: string;
+  Adresse1: string;
+  Adresse2: string;
+  CP: string;
+  Ville: string;
+  Pays: string;
+  DefautCourrier: boolean;
+  DefautFacturation: boolean;
+}
+
+export interface Contact {
+  PK_UUID: string;
+  Nature: string;
+  Coordonnee: string;
+  Principal: boolean;
+}
+
+/** Dates au format AAAA-MM-JJ. */
+export interface FicheMembre {
+  PK_UUID: string;
+  NomComplet: string;
+  Nom: string;
+  Prenom: string;
+  Entreprise: string;
+  /** Vrai = Monsieur, faux = Madame. */
+  Civilite: boolean;
+  Actif: boolean;
+  EstUnProspect: boolean;
+  TypeProspect: string | null;
+  DatedeNaissance: string | null;
+  DateInscription: string | null;
+  DateSortie: string | null;
+  Notes: string | null;
+  Licence: string;
+  DroitImage: boolean;
+  Assurance: boolean;
+  CM: boolean;
+  FactureA: Lien | null;
+  AssocieA: Lien | null;
+  NbFamille: number;
+  RibEnregistre: boolean;
+  PhotoEnregistree: boolean;
+  Adresses: Adresse[];
+  Contacts: Contact[];
+}
+
+export interface Rib {
+  Banque: string;
+  IBAN: string;
+  BIC: string;
+}
+
+export interface Interaction {
+  PK_UUID: string;
+  Quand: string | null;
+  Nature: string;
+  Sujet: string;
+  Commentaire: string | null;
+}
+
+export interface DocumentJoint {
+  PK_UUID: string;
+  Nom: string;
+  Extension: string;
+}

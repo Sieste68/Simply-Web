@@ -1,0 +1,13 @@
+# Dépendances et compilation
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Client Prisma généré (recréé par npx prisma generate)
+src/generated/
+
+# Photos et documents (données personnelles)
+/fichiers/
+
+# Secrets
+.env

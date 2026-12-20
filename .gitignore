@@ -1,13 +1,11 @@
-# Dépendances et compilation
+# Dépendances et compilation (compléments dans backend et frontend)
 node_modules/
 dist/
-*.tsbuildinfo
-
-# Client Prisma généré (recréé par npx prisma generate)
-src/generated/
-
-# Photos et documents (données personnelles)
-/fichiers/
 
 # Secrets
 .env
+
+# Copies de sécurité et réglages de l'éditeur
+_backup/
+.vscode/
+.DS_Store

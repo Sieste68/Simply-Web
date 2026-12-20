@@ -1,0 +1,301 @@
+import {
+  Alert,
+  AutoComplete,
+  Button,
+  Checkbox,
+  Col,
+  Form,
+  Input,
+  Radio,
+  Row,
+  Select,
+  Switch,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import { appeler, messageErreur } from '../api';
+import { ChampDate } from '../dates';
+import type { FicheMembre, MembreListe } from '../types';
+
+type Saisie = Pick<
+  FicheMembre,
+  | 'EstUnProspect'
+  | 'Civilite'
+  | 'Nom'
+  | 'Prenom'
+  | 'Entreprise'
+  | 'TypeProspect'
+  | 'DatedeNaissance'
+  | 'DateInscription'
+  | 'DateSortie'
+  | 'Actif'
+  | 'Licence'
+  | 'DroitImage'
+  | 'Assurance'
+  | 'CM'
+  | 'Notes'
+> & { Regroupement: string | null; Famille: string | null };
+
+/** Mêmes valeurs que 4D pour un nouveau membre : Monsieur, membre, actif. */
+function valeurs(membre?: FicheMembre): Saisie {
+  // Un membre rattaché à lui-même n'est rattaché à personne : zone vide
+  const autre = (lien?: { PK_UUID: string } | null) =>
+    lien && lien.PK_UUID !== membre?.PK_UUID ? lien.PK_UUID : null;
+
+  return {
+    EstUnProspect: membre?.EstUnProspect ?? false,
+    Civilite: membre?.Civilite ?? true,
+    Nom: membre?.Nom ?? '',
+    Prenom: membre?.Prenom ?? '',
+    Entreprise: membre?.Entreprise ?? '',
+    TypeProspect: membre?.TypeProspect ?? null,
+    DatedeNaissance: membre?.DatedeNaissance ?? null,
+    DateInscription: membre?.DateInscription ?? null,
+    DateSortie: membre?.DateSortie ?? null,
+    Actif: membre?.Actif ?? true,
+    Licence: membre?.Licence ?? '',
+    DroitImage: membre?.DroitImage ?? false,
+    Assurance: membre?.Assurance ?? false,
+    CM: membre?.CM ?? false,
+    Notes: membre?.Notes ?? null,
+    Regroupement: autre(membre?.FactureA),
+    Famille: autre(membre?.AssocieA),
+  };
+}
+
+const sansAccent = (texte: string) =>
+  texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export function Identite({
+  membre,
+  surModification,
+  surEnregistrement,
+}: {
+  membre?: FicheMembre;
+  surModification: (modifie: boolean) => void;
+  surEnregistrement: (membre: FicheMembre) => void;
+}) {
+  const [form] = Form.useForm<Saisie>();
+  const estUnProspect = Form.useWatch('EstUnProspect', form) ?? false;
+  const [autres, setAutres] = useState<{ value: string; label: string }[]>([]);
+  const [types, setTypes] = useState<{ value: string }[]>([]);
+  const [erreur, setErreur] = useState<string>();
+  const [envoi, setEnvoi] = useState(false);
+  const id = membre?.PK_UUID;
+
+  useEffect(() => {
+    void Promise.all([
+      appeler<MembreListe[]>('GET', '/membres'),
+      appeler<string[]>('GET', '/membres/types-prospect'),
+    ])
+      .then(([membres, natures]) => {
+        setAutres(
+          membres
+            .filter((m) => m.PK_UUID !== id)
+            .map((m) => ({ value: m.PK_UUID, label: m.NomComplet })),
+        );
+        setTypes(natures.map((value) => ({ value })));
+      })
+      .catch((e: unknown) => setErreur(messageErreur(e)));
+  }, [id]);
+
+  const enregistrer = async (saisie: Saisie) => {
+    setEnvoi(true);
+    setErreur(undefined);
+
+    try {
+      const enregistre = await (membre
+        ? appeler<FicheMembre>('PATCH', `/membres/${id}`, saisie)
+        : appeler<FicheMembre>('POST', '/membres', saisie));
+      // Le serveur met en forme les noms et peut rattacher à la tête du groupe
+      form.setFieldsValue(valeurs(enregistre));
+      surModification(false);
+      surEnregistrement(enregistre);
+    } catch (e) {
+      setErreur(messageErreur(e));
+    }
+
+    setEnvoi(false);
+  };
+
+  const choixMembre = (
+    <Select
+      allowClear
+      placeholder="Personne"
+      options={autres}
+      showSearch={{
+        filterOption: (texte, option) =>
+          sansAccent(option?.label ?? '').includes(sansAccent(texte)),
+      }}
+    />
+  );
+
+  return (
+    <Form<Saisie>
+      form={form}
+      layout="vertical"
+      requiredMark={false}
+      initialValues={valeurs(membre)}
+      onValuesChange={() => surModification(true)}
+      onFinish={enregistrer}
+    >
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name="EstUnProspect" label="Type de fiche">
+            <Radio.Group
+              options={[
+                { value: false, label: 'Membre' },
+                { value: true, label: 'Prospect' },
+              ]}
+            />
+          </Form.Item>
+        </Col>
+        {!estUnProspect && (
+          <Col xs={24} sm={12}>
+            <Form.Item name="Civilite" label="Civilité">
+              <Radio.Group
+                options={[
+                  { value: true, label: 'Monsieur' },
+                  { value: false, label: 'Madame' },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        )}
+      </Row>
+      {(estUnProspect || membre?.Entreprise) && (
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item name="Entreprise" label="Entreprise">
+              <Input maxLength={255} />
+            </Form.Item>
+          </Col>
+          {estUnProspect && (
+            <Col xs={24} sm={12}>
+              <Form.Item name="TypeProspect" label="Type de prospect">
+                <AutoComplete options={types} maxLength={255} />
+              </Form.Item>
+            </Col>
+          )}
+        </Row>
+      )}
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name="Nom"
+            label="Nom"
+            dependencies={['Entreprise']}
+            rules={[
+              ({ getFieldValue }) => ({
+                validator: (_, valeur?: string) =>
+                  valeur?.trim() ||
+                  (getFieldValue('Entreprise') as string | undefined)?.trim()
+                    ? Promise.resolve()
+                    : Promise.reject(
+                        new Error(
+                          estUnProspect
+                            ? "Le nom ou l'entreprise est obligatoire"
+                            : 'Le nom est obligatoire',
+                        ),
+                      ),
+              }),
+            ]}
+          >
+            <Input maxLength={255} autoFocus={!membre} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item name="Prenom" label="Prénom">
+            <Input maxLength={255} />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        {!estUnProspect && (
+          <Col xs={24} sm={8}>
+            <ChampDate name="DatedeNaissance" label="Date de naissance" />
+          </Col>
+        )}
+        <Col xs={24} sm={8}>
+          <ChampDate name="DateInscription" label="Date d'inscription" />
+        </Col>
+        <Col xs={24} sm={8}>
+          <ChampDate name="DateSortie" label="Date de sortie" futurPermis />
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name="Famille"
+            label="Associé à (famille)"
+            extra="Membre de référence de la famille."
+          >
+            {choixMembre}
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name="Regroupement"
+            label="Facturation à"
+            extra="Cette personne est facturée, et ses adresses sont utilisées."
+          >
+            {choixMembre}
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name="Licence" label="N° de licence">
+            <Input maxLength={255} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item name="Actif" label="Actif" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} sm={8}>
+          <Form.Item name="DroitImage" valuePropName="checked">
+            <Checkbox>Droit à l'image</Checkbox>
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Form.Item name="Assurance" valuePropName="checked">
+            <Checkbox>Assurance</Checkbox>
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Form.Item name="CM" valuePropName="checked">
+            <Checkbox>Certificat médical</Checkbox>
+          </Form.Item>
+        </Col>
+      </Row>
+      <Form.Item name="Notes" label="Notes">
+        <Input.TextArea
+          autoSize={{ minRows: 3, maxRows: 12 }}
+          maxLength={50000}
+        />
+      </Form.Item>
+      {!membre && (
+        <Alert
+          type="info"
+          showIcon
+          title="Adresses, contacts, photo et RIB se saisissent une fois la fiche créée."
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {erreur && (
+        <Alert
+          type="error"
+          showIcon
+          title={erreur}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <Button type="primary" htmlType="submit" loading={envoi}>
+        {membre ? 'Enregistrer' : 'Créer la fiche'}
+      </Button>
+    </Form>
+  );
+}
