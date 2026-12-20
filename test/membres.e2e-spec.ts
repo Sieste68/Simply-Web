@@ -216,6 +216,19 @@ describe('Membres (e2e)', () => {
         AssocieA: { NomComplet: 'PERE' },
         FactureA: { NomComplet: 'PERE' },
       });
+      expect(
+        (await get('/membres')).body.map(
+          (m: { Nom: string; FactureA: string; AssocieA: string }) => [
+            m.Nom,
+            m.FactureA,
+            m.AssocieA,
+          ],
+        ),
+      ).toEqual([
+        ['FILS', 'PERE', 'PERE'],
+        ['MERE', null, 'PERE'],
+        ['PERE', null, null],
+      ]);
       const { body } = await patch(fils.PK_UUID, { Famille: null }).expect(200);
       expect(body).toMatchObject({ Famille: fils.PK_UUID, NbFamille: 1 });
     });
@@ -261,6 +274,60 @@ describe('Membres (e2e)', () => {
       await supprimer(`${chemin}/${body.PK_UUID}`).expect(404);
     });
 
+    it('garde une seule adresse par défaut pour le courrier et la facturation', async () => {
+      const { PK_UUID } = await creer({ Nom: 'A' });
+      const chemin = `/membres/${PK_UUID}/adresses`;
+      const ajouter = async (Ville: string, roles = {}) =>
+        (await post(chemin, { ...adresse, Ville, ...roles }).expect(201)).body;
+      /** « Ville:CF » : C = courrier, F = facturation. */
+      const roles = async () =>
+        (await get(`/membres/${PK_UUID}`)).body.Adresses.map(
+          (a: {
+            Ville: string;
+            DefautCourrier: boolean;
+            DefautFacturation: boolean;
+          }) =>
+            `${a.Ville}:${a.DefautCourrier ? 'C' : ''}${a.DefautFacturation ? 'F' : ''}`,
+        );
+
+      const b = await ajouter('B');
+      expect(b).toMatchObject({
+        DefautCourrier: true,
+        DefautFacturation: true,
+      });
+      const a = await ajouter('A');
+      const c = await ajouter('C', { DefautFacturation: true });
+      expect(await roles()).toEqual(['B:C', 'C:F', 'A:']);
+
+      // Rôle retiré : repris par une autre adresse ; zone absente : rôle inchangé
+      await put(`${chemin}/${b.PK_UUID}`, {
+        ...adresse,
+        Ville: 'B',
+        DefautCourrier: false,
+      }).expect(200);
+      expect(await roles()).toEqual(['A:C', 'C:F', 'B:']);
+      await put(`${chemin}/${a.PK_UUID}`, { ...adresse, Ville: 'A' }).expect(
+        200,
+      );
+      expect(await roles()).toEqual(['A:C', 'C:F', 'B:']);
+
+      await supprimer(`${chemin}/${c.PK_UUID}`).expect(204);
+      expect(await roles()).toEqual(['A:CF', 'B:']);
+
+      await Promise.all(
+        [a, b].map((x) =>
+          put(`${chemin}/${x.PK_UUID}`, {
+            ...adresse,
+            Ville: x.Ville,
+            DefautCourrier: true,
+          }).expect(200),
+        ),
+      );
+      expect(
+        await prisma.adresses.count({ where: { DefautCourrier: true } }),
+      ).toBe(1);
+    });
+
     it('partage les adresses du membre facturé', async () => {
       const payeur = await creer({ Nom: 'Payeur' });
       const enfant = await creer({
@@ -293,16 +360,21 @@ describe('Membres (e2e)', () => {
     });
   });
 
-  it('gère les contacts, e-mail contrôlé', async () => {
+  it('gère les contacts, e-mail et téléphone contrôlés', async () => {
     const a = await creer({ Nom: 'A' });
     const b = await creer({ Nom: 'B' });
     const chemin = `/membres/${a.PK_UUID}/contacts`;
     const tel = {
       Nature: 'Tél mobile',
-      Coordonnee: '06 01 02 03 04',
+      Coordonnee: '0601020304',
       Principal: false,
     };
-    await post(chemin, tel).expect(201);
+    const mobile = (await post(chemin, tel).expect(201)).body;
+    // Le premier téléphone est principal, même si ce n'est pas demandé
+    expect(mobile).toMatchObject({
+      Coordonnee: '06 01 02 03 04',
+      Principal: true,
+    });
     const { body } = await post(chemin, {
       Nature: 'Mail perso',
       Coordonnee: 'Jean@Exemple.FR',
@@ -316,11 +388,95 @@ describe('Membres (e2e)', () => {
     ).toEqual(['Mail perso', 'Tél mobile']);
     await post(chemin, { ...tel, Nature: 'Mail perso' }).expect(400);
     await post(chemin, { ...tel, Nature: 'Pigeon' }).expect(400);
+    await post(chemin, { ...tel, Coordonnee: '06 01 02' }).expect(400);
     await put(`/membres/${b.PK_UUID}/contacts/${body.PK_UUID}`, tel).expect(
       404,
     );
     await put(`${chemin}/${body.PK_UUID}`, tel).expect(200);
     await supprimer(`${chemin}/${body.PK_UUID}`).expect(204);
+  });
+
+  it('garde un seul téléphone principal et un seul e-mail principal', async () => {
+    const { PK_UUID } = await creer({ Nom: 'A' });
+    const chemin = `/membres/${PK_UUID}/contacts`;
+    const ajouter = async (
+      Nature: string,
+      Coordonnee: string,
+      Principal = false,
+    ) =>
+      (await post(chemin, { Nature, Coordonnee, Principal }).expect(201)).body;
+    const principaux = async () =>
+      (await get(`/membres/${PK_UUID}`)).body.Contacts.filter(
+        (c: { Principal: boolean }) => c.Principal,
+      )
+        .map((c: { Coordonnee: string }) => c.Coordonnee)
+        .sort();
+
+    const t1 = await ajouter('Tél mobile', '0601020304');
+    const m1 = await ajouter('Mail perso', 'a@exemple.fr');
+    const t2 = await ajouter('Tél travail', '0388123456', true);
+    expect(await principaux()).toEqual(['03 88 12 34 56', 'a@exemple.fr']);
+
+    // Demandes simultanées : toujours un seul
+    await Promise.all(
+      [t1, t2].map((t) =>
+        put(`${chemin}/${t.PK_UUID}`, {
+          Nature: t.Nature,
+          Coordonnee: t.Coordonnee,
+          Principal: true,
+        }).expect(200),
+      ),
+    );
+    expect(await principaux()).toHaveLength(2);
+
+    await supprimer(`${chemin}/${t1.PK_UUID}`).expect(204);
+    expect(await principaux()).toEqual(['03 88 12 34 56', 'a@exemple.fr']);
+
+    // L'e-mail devient un second téléphone : le principal en place le reste
+    await put(`${chemin}/${m1.PK_UUID}`, {
+      Nature: 'Tél perso',
+      Coordonnee: '0388000001',
+      Principal: false,
+    }).expect(200);
+    expect(await principaux()).toEqual(['03 88 12 34 56']);
+  });
+
+  it('affiche dans la liste les contacts et la ville, au besoin ceux du payeur', async () => {
+    const payeur = await creer({ Nom: 'Payeur' });
+    const enfant = await creer({ Nom: 'Enfant', Regroupement: payeur.PK_UUID });
+    const contact = (id: string, Nature: string, Coordonnee: string) =>
+      post(`/membres/${id}/contacts`, {
+        Nature,
+        Coordonnee,
+        Principal: true,
+      }).expect(201);
+    const ligne = async (Nom: string) =>
+      (await get('/membres')).body.find((m: { Nom: string }) => m.Nom === Nom);
+
+    expect(await ligne('ENFANT')).toMatchObject({
+      Contacts: [],
+      ContactsDe: null,
+      Ville: null,
+    });
+    await contact(payeur.PK_UUID, 'Mail perso', 'p@exemple.fr');
+    await contact(payeur.PK_UUID, 'Tél mobile', '0601020304');
+    await post(`/membres/${payeur.PK_UUID}/adresses`, adresse).expect(201);
+    const Contacts = ['06 01 02 03 04', 'p@exemple.fr'];
+    expect(await ligne('PAYEUR')).toMatchObject({
+      Contacts,
+      ContactsDe: null,
+      Ville: 'Strasbourg',
+    });
+    expect(await ligne('ENFANT')).toMatchObject({
+      Contacts,
+      ContactsDe: 'PAYEUR',
+      Ville: 'Strasbourg',
+    });
+    await contact(enfant.PK_UUID, 'Tél mobile', '0611223344');
+    expect(await ligne('ENFANT')).toMatchObject({
+      Contacts: ['06 11 22 33 44'],
+      ContactsDe: null,
+    });
   });
 
   describe('RIB', () => {

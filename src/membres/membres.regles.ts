@@ -1,3 +1,5 @@
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+
 /** Natures de contact proposées par 4D. La facturation électronique cherche celles contenant « mail ». */
 export const NATURES_CONTACT = [
   'Tél perso',
@@ -7,6 +9,34 @@ export const NATURES_CONTACT = [
   'Mail travail',
   'Autre',
 ];
+
+/** Un contact principal par type : téléphone, e-mail, autre (début de la nature). */
+export const TYPES_CONTACT = ['Tél', 'Mail', 'Autre'] as const;
+
+/** La France d'abord, puis l'outre-mer, dont les numéros se composent aussi en 0… */
+const PAYS_TELEPHONE = ['FR', 'GP', 'RE', 'MQ', 'GF', 'YT'] as const;
+
+/**
+ * Numéro vérifié et mis en forme : « 06 01 02 03 04 », ou « +32 2 555 12 12 » à l'étranger.
+ * null si le numéro n'existe pas ; un numéro étranger doit commencer par + ou 00.
+ */
+export function normaliserTelephone(saisie: string): string | null {
+  for (const pays of PAYS_TELEPHONE) {
+    const numero = parsePhoneNumberFromString(saisie, {
+      defaultCountry: pays,
+      extract: false,
+    });
+
+    if (numero?.isValid()) {
+      return PAYS_TELEPHONE.some((p) => p === numero.country)
+        ? // Toujours par paires : la bibliothèque écrirait « 0 800 12 34 56 »
+          `0${numero.nationalNumber}`.replace(/\d{2}(?=\d)/g, '$& ')
+        : numero.formatInternational();
+    }
+  }
+
+  return null;
+}
 
 /** Natures d'interaction proposées par 4D ; la saisie reste libre. */
 export const NATURES_INTERACTION = [

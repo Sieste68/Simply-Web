@@ -125,6 +125,8 @@ model Adresses {
   CP String @default("") @db.VarChar(10)
   Ville String @default("") @db.VarChar(50)
   Pays String @default("") @db.VarChar(30)
+  DefautCourrier Boolean @default(false) // propre à Simply Web (à conserver si le schéma est régénéré)
+  DefautFacturation Boolean @default(false) // propre à Simply Web (à conserver si le schéma est régénéré)
   oneRegroupement Membres? @relation("Adresses_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([MembreUUID])

@@ -167,6 +167,15 @@ export class AdresseDto {
   @IsString()
   @MaxLength(30)
   Pays: string;
+
+  /** Une seule par membre : la choisir retire ce rôle à l'ancienne. */
+  @Facultatif()
+  @IsBoolean()
+  DefautCourrier?: boolean;
+
+  @Facultatif()
+  @IsBoolean()
+  DefautFacturation?: boolean;
 }
 
 export class ContactDto {

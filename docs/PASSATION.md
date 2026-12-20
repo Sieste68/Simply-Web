@@ -11,7 +11,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Commandes npm et Prisma : **toujours depuis `backend`**.
 
 ## Emplacements
-- Projet web : `~/Documents/Simply Web` (`docker-compose.yaml`, `.env` racine, `backend/`).
+- Projet web : `~/Documents/Simply Web` (`docker-compose.yaml`, `.env` racine, `backend/`, `frontend/`).
+- Dépôt Git : `backend` seulement ; **`frontend` n'est pas encore versionné** (à décider).
 - Projet 4D source (lecture) : `~/SynologyDrive/Simply Assov20/Project` (structure : `Sources/catalog.4DCatalog`).
 
 ## Modèle de distribution
@@ -24,7 +25,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 | Base | PostgreSQL 18 (image `postgres:18`, volume `simplyasso-pgdata`) | MySQL abandonné : Prisma 8 ne le gère qu'en aperçu |
 | ORM | **Prisma 7.10** | Prisma 8 encore en version candidate. `npm install prisma` installe le 8 : **toujours `@7`** |
 | Serveur | NestJS 12, **CommonJS** | `@nestjs/observe` retiré (envoi de télémétrie externe) |
-| Interface | React + Ant Design | pas encore commencée |
+| Interface | React 19 + Ant Design 6, Vite 8 | commencée, dossier `frontend` |
 | Mots de passe | argon2 | |
 | Session | session serveur, cookie `httpOnly` (`@nestjs/authentication` 1.0) | JWT abandonné : non révocable |
 
@@ -111,6 +112,22 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
 - À faire : Logo et RIB (images), lettres types (mail de facture et conditions spécifiques seulement).
 
+## Interface (commencée, `frontend`)
+- Démarrage : base Docker, puis `npm run start:dev` dans `backend` et `npm run dev` dans `frontend` ; http://localhost:5173.
+- Le navigateur appelle `/api/…` ; Vite retire `/api` et transmet au serveur (port 3000, ou `SERVEUR_API`). Même origine,
+  donc cookie et CSRF inchangés. **À reproduire en production** avec la distribution Docker.
+- Écrans faits : premier utilisateur, connexion, mot de passe oublié, liste des membres (filtres, recherche),
+  fiche membre complète (`src/membre` : identité, famille, facturation, photo, contacts, adresses, suivi, documents, RIB, suppression),
+  liste et création des utilisateurs. **Utilisateurs et membres sont deux tables sans lien**, comme dans 4D.
+- **Services externes gratuits, sans clé, appelés par le navigateur** (`src/membre/geo.ts`) : IGN `data.geopf.fr` (Base Adresse
+  Nationale, France seulement, **une demande par seconde**) pour l'aide à la saisie et la position ;
+  `geo.api.gouv.fr` pour les villes d'un code postal ; OpenStreetMap (Nominatim) pour les adresses à l'étranger et la carte. L'adresse leur est envoyée, jamais le nom.
+  Carte affichée à la demande ou après le choix d'une proposition. Sans connexion : saisie à la main, rien n'est bloqué.
+- Filtre `inactifs` nommé « Cohérence », comme dans 4D.
+- `inactivite.ts` : ferme la session après le délai du serveur, la garde ouverte pendant une saisie, commun aux onglets.
+- À faire : paramètres, participations et factures dans la fiche membre, modification, mot de passe et suppression des utilisateurs.
+- Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
+
 ## Fichiers (`src/fichiers`)
 - Photos et documents hors de la base, dans `DOSSIER_FICHIERS` (`.env`, `backend/fichiers` par défaut, ignoré par Git) ;
   la base garde le chemin relatif (`photos/…`, `documents/…`), le nom sur disque est généré. **Non chiffrés sur le disque.**
@@ -125,8 +142,16 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Nom ou entreprise obligatoire. `Civilite` : vrai = Monsieur (défaut), faux = Madame.
 - **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. On se rattache à la
   tête du groupe du membre choisi ; refusé (409) si d'autres membres sont déjà rattachés à celui que l'on rattache.
-- **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D).
-- E-mail de contact invalide : refusé (simple alerte dans 4D).
+- **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D). `DefautCourrier` et
+  `DefautFacturation` (colonnes web, **à conserver si le schéma est régénéré**) : toujours une seule de chaque dès qu'il y a
+  une adresse ; si elle disparaît, la première des autres prend le relais. 4D prend la première adresse : les factures web
+  devront prendre `DefautFacturation`, les courriers `DefautCourrier`. À la reprise, marquer la première de chaque membre.
+- `GET /membres` : `Contacts` (téléphone puis e-mail principal ; à défaut ceux du payeur, nommé dans `ContactsDe`), `Ville` (courrier).
+- `GET /membres` renvoie aussi `FactureA` et `AssocieA` (noms, null si rattaché à lui-même).
+- **Contacts** : e-mail invalide refusé (simple alerte dans 4D). Téléphone vérifié et mis en forme (`libphonenumber-js`) :
+  France et outre-mer en `06 01 02 03 04`, étranger en `+32 …`. Toujours **un seul principal par type** (téléphone, e-mail,
+  autre) ; s'il disparaît, le premier des autres prend le relais. À la reprise 4D : numéros invalides à signaler sans bloquer
+  l'import, et principaux multiples à réduire.
 - **RIB** : `GET`, `PUT` (204), `DELETE /membres/:id/rib`. Un seul par membre ; banque, IBAN et BIC chiffrés ensemble
   (`CLE_CHIFFREMENT`) dans `InfoBancaire.Infos`. La fiche ne donne que `RibEnregistre` ; `PUT` remplace sans demander :
   la confirmation est à faire par l'interface. Reprise 4D : chiffrer un JSON `{Banque, IBAN, BIC}`.
@@ -145,7 +170,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   RIB, interactions et leurs documents, participations, groupes, envois de mails. Archive XData « Archivage Suppression »
   (`XType` « Membre ») : identifiant, nom, date,
   et référence, date et totaux des factures et devis gardés (justificatifs comptables). Les fiches du CA (`CA_Membres`) gardent leur copie du nom, comme dans 4D.
-- À faire : import, filtre « factures non payées », ville selon le code postal.
+- À faire : import, filtre « factures non payées ».
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.

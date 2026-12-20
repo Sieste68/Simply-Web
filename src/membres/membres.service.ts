@@ -14,7 +14,14 @@ import {
   ListerMembresDto,
   ModifierMembreDto,
 } from './dto/membres.dto';
-import { aujourdhui, ecrireDate, lireDate, nomComplet } from './membres.regles';
+import {
+  aujourdhui,
+  ecrireDate,
+  lireDate,
+  nomComplet,
+  normaliserTelephone,
+  TYPES_CONTACT,
+} from './membres.regles';
 import type { FiltreMembres } from './membres.regles';
 
 const CHAMPS_LISTE = {
@@ -35,7 +42,36 @@ const CHAMPS_ADRESSE = {
   CP: true,
   Ville: true,
   Pays: true,
+  DefautCourrier: true,
+  DefautFacturation: true,
 } satisfies Prisma.AdressesSelect;
+
+const CHAMPS_NOM = {
+  PK_UUID: true,
+  Nom: true,
+  Prenom: true,
+  Entreprise: true,
+} satisfies Prisma.MembresSelect;
+
+/** Ce que la liste affiche d'un membre, ou de celui à qui il est facturé. */
+const CHAMPS_JOINDRE = {
+  allContacts: {
+    where: { Principal: true },
+    select: { Nature: true, Coordonnee: true },
+  },
+  allAdresses: {
+    where: { DefautCourrier: true },
+    select: { Ville: true },
+    take: 1,
+  },
+} satisfies Prisma.MembresSelect;
+
+const ORDRE_ADRESSES = [
+  { Ville: 'asc' },
+  { PK_UUID: 'asc' },
+] satisfies Prisma.AdressesOrderByWithRelationInput[];
+
+const ROLES_ADRESSE = ['DefautCourrier', 'DefautFacturation'] as const;
 
 const CHAMPS_CONTACT = {
   PK_UUID: true,
@@ -73,7 +109,18 @@ type DatesEnTexte<T> = {
 
 export type MembreListe = DatesEnTexte<
   Prisma.MembresGetPayload<{ select: typeof CHAMPS_LISTE }>
-> & { NomComplet: string };
+> & {
+  NomComplet: string;
+  /** Téléphone principal, puis e-mail principal. */
+  Contacts: string[];
+  /** Nom du membre « Facturation à » si les contacts sont les siens, faute de contact propre. */
+  ContactsDe: string | null;
+  /** Ville de l'adresse de courrier. */
+  Ville: string | null;
+  /** Nom du membre de rattachement, ou null s'il n'est rattaché qu'à lui-même. */
+  FactureA: string | null;
+  AssocieA: string | null;
+};
 
 interface Lien {
   PK_UUID: string;
@@ -120,18 +167,39 @@ export class MembresService {
           ],
         }),
       },
-      select: CHAMPS_LISTE,
+      select: {
+        ...CHAMPS_LISTE,
+        ...CHAMPS_JOINDRE,
+        billTo: { select: { ...CHAMPS_NOM, ...CHAMPS_JOINDRE } },
+        FamilleToMembres: { select: CHAMPS_NOM },
+      },
       orderBy:
         filtre === 'entreprises'
           ? [{ Entreprise: 'asc' }, { Nom: 'asc' }]
           : [{ Nom: 'asc' }, { Prenom: 'asc' }],
     });
 
-    return lignes.map((ligne) => ({
-      ...ligne,
-      DateSortie: ligne.DateSortie && ecrireDate(ligne.DateSortie),
-      NomComplet: nomComplet(ligne),
-    }));
+    return lignes.map(
+      ({ allContacts, allAdresses, billTo, FamilleToMembres, ...ligne }) => {
+        const FactureA = nomAutre(billTo, ligne.PK_UUID);
+        const contacts = coordonnees(allContacts);
+        const empruntes = contacts.length
+          ? []
+          : coordonnees(billTo?.allContacts ?? []);
+
+        return {
+          ...ligne,
+          DateSortie: ligne.DateSortie && ecrireDate(ligne.DateSortie),
+          NomComplet: nomComplet(ligne),
+          Contacts: contacts.length ? contacts : empruntes,
+          ContactsDe: empruntes.length ? FactureA : null,
+          // Les adresses sont celles du membre « Facturation à »
+          Ville: (billTo?.allAdresses ?? allAdresses)[0]?.Ville || null,
+          FactureA,
+          AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
+        };
+      },
+    );
   }
 
   /** Types de prospect déjà saisis, proposés dans la fiche. */
@@ -161,7 +229,11 @@ export class MembresService {
         this.prisma.adresses.findMany({
           where: { MembreUUID: proprietaireAdresses(membre) },
           select: CHAMPS_ADRESSE,
-          orderBy: [{ Ville: 'asc' }, { PK_UUID: 'asc' }],
+          orderBy: [
+            { DefautCourrier: 'desc' },
+            { DefautFacturation: 'desc' },
+            ...ORDRE_ADRESSES,
+          ],
         }),
         this.prisma.contacts.findMany({
           where: { MembreUUID: id },
@@ -234,14 +306,19 @@ export class MembresService {
 
   /** Comme dans 4D, l'adresse est rattachée au membre « Facturation à ». */
   async ajouterAdresse(id: string, dto: AdresseDto): Promise<Adresse> {
-    const membre = await this.exiger(id);
-    return this.prisma.adresses.create({
-      data: {
-        ...champsAdresse(dto),
-        PK_UUID: nouvelUuid(),
-        MembreUUID: proprietaireAdresses(membre),
-      },
-      select: CHAMPS_ADRESSE,
+    const proprietaire = proprietaireAdresses(await this.exiger(id));
+    const champs = champsAdresse(dto);
+    const PK_UUID = nouvelUuid();
+
+    return this.enVerrouillant(proprietaire, async (tx) => {
+      await tx.adresses.create({
+        data: { ...champs, PK_UUID, MembreUUID: proprietaire },
+      });
+      await this.ajusterDefauts(tx, proprietaire, PK_UUID, dto);
+      return tx.adresses.findUniqueOrThrow({
+        where: { PK_UUID },
+        select: CHAMPS_ADRESSE,
+      });
     });
   }
 
@@ -250,24 +327,110 @@ export class MembresService {
     idAdresse: string,
     dto: AdresseDto,
   ): Promise<Adresse> {
-    await this.exigerAdresse(id, idAdresse);
-    return this.prisma.adresses.update({
-      where: { PK_UUID: idAdresse },
-      data: champsAdresse(dto),
-      select: CHAMPS_ADRESSE,
+    const proprietaire = proprietaireAdresses(await this.exiger(id));
+    const champs = champsAdresse(dto);
+
+    return this.enVerrouillant(proprietaire, async (tx) => {
+      const { count } = await tx.adresses.updateMany({
+        where: { PK_UUID: idAdresse, MembreUUID: proprietaire },
+        data: champs,
+      });
+
+      if (count === 0) {
+        throw new NotFoundException('Adresse introuvable');
+      }
+
+      await this.ajusterDefauts(tx, proprietaire, idAdresse, dto);
+      return tx.adresses.findUniqueOrThrow({
+        where: { PK_UUID: idAdresse },
+        select: CHAMPS_ADRESSE,
+      });
     });
   }
 
   async supprimerAdresse(id: string, idAdresse: string): Promise<void> {
-    await this.exigerAdresse(id, idAdresse);
-    await this.prisma.adresses.deleteMany({ where: { PK_UUID: idAdresse } });
+    const proprietaire = proprietaireAdresses(await this.exiger(id));
+
+    await this.enVerrouillant(proprietaire, async (tx) => {
+      const { count } = await tx.adresses.deleteMany({
+        where: { PK_UUID: idAdresse, MembreUUID: proprietaire },
+      });
+
+      if (count === 0) {
+        throw new NotFoundException('Adresse introuvable');
+      }
+
+      await this.ajusterDefauts(tx, proprietaire);
+    });
+  }
+
+  /** Un seul changement à la fois par membre, pour garder un seul choix par défaut. */
+  private enVerrouillant<T>(
+    idMembre: string,
+    action: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "Membres" WHERE "PK_UUID" = ${idMembre} FOR UPDATE`;
+      return action(tx);
+    });
+  }
+
+  /**
+   * Garde exactement une adresse par défaut pour chaque rôle, dès qu'il y a une adresse.
+   * Si l'adresse par défaut disparaît ou perd son rôle, la première des autres le reprend.
+   */
+  private async ajusterDefauts(
+    tx: Prisma.TransactionClient,
+    MembreUUID: string,
+    idChangee?: string,
+    demande?: Pick<AdresseDto, (typeof ROLES_ADRESSE)[number]>,
+  ): Promise<void> {
+    const adresses = await tx.adresses.findMany({
+      where: { MembreUUID },
+      select: { PK_UUID: true, DefautCourrier: true, DefautFacturation: true },
+      orderBy: ORDRE_ADRESSES,
+    });
+
+    for (const role of ROLES_ADRESSE) {
+      const choisie = demande?.[role]
+        ? idChangee
+        : (
+            adresses.find(
+              (a) =>
+                a[role] &&
+                !(a.PK_UUID === idChangee && demande?.[role] === false),
+            ) ??
+            adresses.find((a) => a.PK_UUID !== idChangee) ??
+            adresses[0]
+          )?.PK_UUID;
+
+      if (choisie) {
+        await tx.adresses.updateMany({
+          where: { MembreUUID, PK_UUID: { not: choisie }, [role]: true },
+          data: { [role]: false },
+        });
+        await tx.adresses.updateMany({
+          where: { PK_UUID: choisie },
+          data: { [role]: true },
+        });
+      }
+    }
   }
 
   async ajouterContact(id: string, dto: ContactDto): Promise<Contact> {
     await this.exiger(id);
-    return this.prisma.contacts.create({
-      data: { ...champsContact(dto), PK_UUID: nouvelUuid(), MembreUUID: id },
-      select: CHAMPS_CONTACT,
+    const champs = champsContact(dto);
+    const PK_UUID = nouvelUuid();
+
+    return this.enVerrouillant(id, async (tx) => {
+      await tx.contacts.create({
+        data: { ...champs, PK_UUID, MembreUUID: id },
+      });
+      await this.ajusterPrincipaux(tx, id, PK_UUID, dto.Principal);
+      return tx.contacts.findUniqueOrThrow({
+        where: { PK_UUID },
+        select: CHAMPS_CONTACT,
+      });
     });
   }
 
@@ -276,17 +439,83 @@ export class MembresService {
     idContact: string,
     dto: ContactDto,
   ): Promise<Contact> {
-    await this.exigerContact(id, idContact);
-    return this.prisma.contacts.update({
-      where: { PK_UUID: idContact },
-      data: champsContact(dto),
-      select: CHAMPS_CONTACT,
+    await this.exiger(id);
+
+    return this.enVerrouillant(id, async (tx) => {
+      const contact = { PK_UUID: idContact, MembreUUID: id };
+
+      if ((await tx.contacts.count({ where: contact })) === 0) {
+        throw new NotFoundException('Contact introuvable');
+      }
+
+      await tx.contacts.updateMany({
+        where: contact,
+        data: champsContact(dto),
+      });
+      await this.ajusterPrincipaux(tx, id, idContact, dto.Principal);
+      return tx.contacts.findUniqueOrThrow({
+        where: { PK_UUID: idContact },
+        select: CHAMPS_CONTACT,
+      });
     });
   }
 
   async supprimerContact(id: string, idContact: string): Promise<void> {
-    await this.exigerContact(id, idContact);
-    await this.prisma.contacts.deleteMany({ where: { PK_UUID: idContact } });
+    await this.exiger(id);
+
+    await this.enVerrouillant(id, async (tx) => {
+      const { count } = await tx.contacts.deleteMany({
+        where: { PK_UUID: idContact, MembreUUID: id },
+      });
+
+      if (count === 0) {
+        throw new NotFoundException('Contact introuvable');
+      }
+
+      await this.ajusterPrincipaux(tx, id);
+    });
+  }
+
+  /**
+   * Garde exactement un contact principal par type (téléphone, e-mail, autre).
+   * S'il disparaît ou perd ce rôle, le premier des autres contacts du même type le reprend.
+   */
+  private async ajusterPrincipaux(
+    tx: Prisma.TransactionClient,
+    MembreUUID: string,
+    idChange?: string,
+    demande?: boolean,
+  ): Promise<void> {
+    const contacts = await tx.contacts.findMany({
+      where: { MembreUUID },
+      select: { PK_UUID: true, Nature: true, Principal: true },
+      orderBy: [{ Nature: 'asc' }, { PK_UUID: 'asc' }],
+    });
+
+    for (const type of TYPES_CONTACT) {
+      const duType = contacts.filter((c) => c.Nature.startsWith(type));
+      const change = duType.find((c) => c.PK_UUID === idChange);
+      const choisi =
+        (demande && change) ||
+        (duType.find((c) => c.Principal && c !== change) ??
+          duType.find((c) => c !== change) ??
+          change);
+
+      if (choisi) {
+        await tx.contacts.updateMany({
+          where: {
+            PK_UUID: {
+              in: duType.filter((c) => c !== choisi).map((c) => c.PK_UUID),
+            },
+          },
+          data: { Principal: false },
+        });
+        await tx.contacts.updateMany({
+          where: { PK_UUID: choisi.PK_UUID },
+          data: { Principal: true },
+        });
+      }
+    }
   }
 
   private condition(filtre: FiltreMembres): Prisma.MembresWhereInput {
@@ -324,35 +553,12 @@ export class MembresService {
     }
   }
 
-  private async exigerAdresse(id: string, idAdresse: string): Promise<void> {
-    const membre = await this.exiger(id);
-    const adresse = await this.prisma.adresses.findFirst({
-      where: { PK_UUID: idAdresse, MembreUUID: proprietaireAdresses(membre) },
-      select: { PK_UUID: true },
-    });
-
-    if (!adresse) {
-      throw new NotFoundException('Adresse introuvable');
-    }
-  }
-
-  private async exigerContact(id: string, idContact: string): Promise<void> {
-    const contact = await this.prisma.contacts.findFirst({
-      where: { PK_UUID: idContact, MembreUUID: id },
-      select: { PK_UUID: true },
-    });
-
-    if (!contact) {
-      throw new NotFoundException('Contact introuvable');
-    }
-  }
-
   private async lien(id: string | null): Promise<Lien | null> {
     const membre =
       id &&
       (await this.prisma.membres.findUnique({
         where: { PK_UUID: id },
-        select: { PK_UUID: true, Nom: true, Prenom: true, Entreprise: true },
+        select: CHAMPS_NOM,
       }));
     return membre
       ? { PK_UUID: membre.PK_UUID, NomComplet: nomComplet(membre) }
@@ -450,6 +656,14 @@ export class MembresService {
   }
 }
 
+/** Nom du membre de rattachement, sauf s'il s'agit du membre lui-même. */
+function nomAutre(
+  autre: Prisma.MembresGetPayload<{ select: typeof CHAMPS_NOM }> | null,
+  id: string,
+): string | null {
+  return autre && autre.PK_UUID !== id ? nomComplet(autre) : null;
+}
+
 function proprietaireAdresses(membre: {
   PK_UUID: string;
   Regroupement: string | null;
@@ -465,15 +679,39 @@ function champsAdresse({ Adresse1, Adresse2, CP, Ville, Pays }: AdresseDto) {
   return { Adresse1, Adresse2, CP, Ville, Pays };
 }
 
-/** Adresse e-mail contrôlée et mise en minuscules, comme dans 4D. */
+/** Coordonnées dans l'ordre des types : téléphone, e-mail, autre. */
+function coordonnees(
+  contacts: { Nature: string; Coordonnee: string }[],
+): string[] {
+  return TYPES_CONTACT.flatMap((type) =>
+    contacts
+      .filter((c) => c.Nature.startsWith(type))
+      .slice(0, 1)
+      .map((c) => c.Coordonnee),
+  );
+}
+
+/** Téléphone et e-mail contrôlés et mis en forme. */
 function champsContact({ Nature, Coordonnee, Principal }: ContactDto) {
-  if (!Nature.startsWith('Mail')) {
-    return { Nature, Coordonnee, Principal };
+  if (Nature.startsWith('Tél')) {
+    const telephone = normaliserTelephone(Coordonnee);
+
+    if (!telephone) {
+      throw new BadRequestException(
+        "Le numéro de téléphone n'est pas valide (à l'étranger : commencer par + et l'indicatif du pays)",
+      );
+    }
+
+    return { Nature, Coordonnee: telephone, Principal };
   }
 
-  if (!EMAIL_REGEX.test(Coordonnee)) {
-    throw new BadRequestException("L'adresse e-mail n'est pas valide");
+  if (Nature.startsWith('Mail')) {
+    if (!EMAIL_REGEX.test(Coordonnee)) {
+      throw new BadRequestException("L'adresse e-mail n'est pas valide");
+    }
+
+    return { Nature, Coordonnee: Coordonnee.toLowerCase(), Principal };
   }
 
-  return { Nature, Coordonnee: Coordonnee.toLowerCase(), Principal };
+  return { Nature, Coordonnee, Principal };
 }
