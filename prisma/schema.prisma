@@ -1,0 +1,434 @@
+// Schéma Prisma 7 / PostgreSQL généré depuis catalog.4DCatalog (Simply Asso v20)
+// Régénération : python3 gen_prisma_pg.py catalog.4DCatalog schema.prisma collation.sql
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma" // pas de clés étrangères en base, comme en 4D
+}
+
+model XData {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  XNom String @default("") @db.VarChar(255)
+  XType String @default("") @db.VarChar(32)
+  XDate DateTime? @db.Date // date nulle 4D -> NULL
+  XHeure Int? // heure 4D -> secondes depuis minuit
+  XEntier Int @default(0)
+  XValeur Float @default(0)
+  XAlpha String @default("") @db.VarChar(255)
+  XTexte String?
+  XTexteSup String?
+  XImage String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
+  XImageSup String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
+  XBlob String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
+  XBool Boolean @default(false)
+  XBoolSup Boolean @default(false)
+  XDateSup DateTime? @db.Date // date nulle 4D -> NULL
+  TailleBlob Int @default(0)
+  XObjet Json?
+
+  @@index([XAlpha])
+  @@index([XType])
+  @@index([XNom])
+  @@index([XNom, XType])
+}
+
+model XUtilisateurs {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Nom String @default("") @db.VarChar(50)
+  Prenom String @default("") @db.VarChar(25)
+  Initiales String @default("") @db.VarChar(5) @unique
+  Passoire String @default("") @db.VarChar(255) // hash du mot de passe (plus jamais en clair)
+  Anniversaire String @default("") @db.VarChar(5)
+  Mec Boolean @default(false)
+  NomJeuneFille String @default("") @db.VarChar(50)
+  Email String @default("") @db.VarChar(255)
+  MotsClefs String?
+  ID4DUtilisateur Int @default(0)
+  AccesStructure Boolean @default(false)
+  XUtilisateurs_XLocalisations XLocalisations[] @relation("XLocalisations_UUIDUtilisateur")
+
+  @@index([MotsClefs])
+}
+
+model XHistoriques {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  InitialesUtilisateur String @default("") @db.VarChar(5)
+  Histoire String?
+  DateDebut DateTime? @db.Date // date nulle 4D -> NULL
+  DateFin DateTime? @db.Date // date nulle 4D -> NULL
+  Plein Boolean @default(false)
+
+  @@index([InitialesUtilisateur])
+}
+
+model XLocalisations {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  UUIDUtilisateur String? @db.Char(32) // "" 4D -> NULL
+  Adresse1 String @default("") @db.VarChar(255)
+  Adresse2 String @default("") @db.VarChar(255)
+  Adresse3 String @default("") @db.VarChar(255)
+  CodePostal String @default("") @db.VarChar(10)
+  Ville String @default("") @db.VarChar(255)
+  Longitude String @default("") @db.VarChar(255)
+  Latitude String @default("") @db.VarChar(255)
+  EMail1 String @default("") @db.VarChar(255)
+  EMail2 String @default("") @db.VarChar(255)
+  Phone1 String @default("") @db.VarChar(255)
+  Phone2 String @default("") @db.VarChar(255)
+  Remarques String?
+  TypeLocalisation String @default("") @db.VarChar(55)
+  Pays String @default("") @db.VarChar(25)
+  XLocalisations_XUtilisateurs XUtilisateurs? @relation("XLocalisations_UUIDUtilisateur", fields: [UUIDUtilisateur], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([UUIDUtilisateur])
+  @@index([TypeLocalisation])
+}
+
+model XMails {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MailIDMessage String @default("") @db.VarChar(255) @unique
+  MailDe String @default("") @db.VarChar(255)
+  MailA String @default("") @db.VarChar(255)
+  MailDateEnvoi DateTime? @db.Date // date nulle 4D -> NULL
+  MailDateHeureEnvoi String @default("") @db.VarChar(255)
+  MailDateHeureReception String @default("") @db.VarChar(255)
+  MailObjet String @default("") @db.VarChar(255)
+  MailCopieA String @default("") @db.VarChar(255)
+  MailNomFichier String @default("") @db.VarChar(255)
+  MailEdition Boolean @default(false)
+  MailEnvoi Boolean @default(false)
+  MailCorpsMessage String?
+  MailEntrantNonLu Boolean @default(false)
+  MailClassement Int @default(0)
+}
+
+model XTachesDeFond {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  ObjetTdF Json?
+  BlobTdF String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
+  OrdrePassage Int @default(0)
+
+  @@index([OrdrePassage])
+}
+
+model Adresses {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  Adresse1 String @default("") @db.VarChar(255)
+  Adresse2 String @default("") @db.VarChar(255)
+  CP String @default("") @db.VarChar(10)
+  Ville String @default("") @db.VarChar(50)
+  Pays String @default("") @db.VarChar(30)
+  oneRegroupement Membres? @relation("Adresses_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([MembreUUID])
+}
+
+model Membres {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Regroupement String? @db.Char(32) // "" 4D -> NULL
+  Nom String @default("") @db.VarChar(255)
+  Prenom String @default("") @db.VarChar(255)
+  Civilite Boolean @default(false)
+  Actif Boolean @default(false)
+  DatedeNaissance DateTime? @db.Date // date nulle 4D -> NULL
+  DateInscription DateTime? @db.Date // date nulle 4D -> NULL
+  DateSortie DateTime? @db.Date // date nulle 4D -> NULL
+  EstUnProspect Boolean @default(false)
+  TypeProspect String?
+  Notes String?
+  Photo String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
+  Entreprise String @default("") @db.VarChar(255)
+  Licence String @default("") @db.VarChar(255)
+  DroitImage Boolean @default(false)
+  Assurance Boolean @default(false)
+  CM Boolean @default(false)
+  Famille String? @db.Char(32) // "" 4D -> NULL
+  billTo Membres? @relation("Membres_Regroupement", fields: [Regroupement], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  FamilleToMembres Membres? @relation("Membres_Famille", fields: [Famille], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  allAdresses Adresses[] @relation("Adresses_MembreUUID")
+  Family Membres[] @relation("Membres_Regroupement")
+  allInfoBancaire InfoBancaire? @relation("InfoBancaire_PK_UUID")
+  allParticipations Participations[] @relation("Participations_MembreUUID")
+  allFactures Factures[] @relation("Factures_MembreUUID")
+  allContacts Contacts[] @relation("Contacts_MembreUUID")
+  allMembres Associations[] @relation("Associations_MembreUUID")
+  allDestinataires Destinataires[] @relation("Destinataires_MembreUUID")
+  allDevis Devis[] @relation("Devis_MembreUUID")
+  allInteractions Interactions[] @relation("Interactions_MembreUUID")
+  MembresToFamille Membres[] @relation("Membres_Famille")
+
+  @@index([Nom])
+  @@index([Prenom])
+  @@index([Regroupement])
+  @@index([Famille])
+}
+
+model InfoBancaire {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Infos Bytes? // IBAN/BIC chiffrés par l'application (AES-GCM)
+  oneMembre Membres @relation("InfoBancaire_PK_UUID", fields: [PK_UUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Participations {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  ActiviteUUID String? @db.Char(32) // "" 4D -> NULL
+  Present Boolean @default(false)
+  Detail String?
+  DatePresta DateTime? @db.Date // date nulle 4D -> NULL
+  oneMembre Membres? @relation("Participations_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  oneActivite Activites? @relation("Participations_ActiviteUUID", fields: [ActiviteUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ActiviteUUID])
+  @@index([MembreUUID])
+}
+
+model Activites {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Code String @default("") @db.VarChar(10) @unique
+  Description String @default("") @db.VarChar(255)
+  Tarif Decimal @default(0) @db.Decimal(12, 2)
+  TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  Prestation Boolean @default(false)
+  DateDebut DateTime? @db.Date // date nulle 4D -> NULL
+  DateFin DateTime? @db.Date // date nulle 4D -> NULL
+  Duree Int @default(0)
+  allParticipations Participations[] @relation("Participations_ActiviteUUID")
+}
+
+model Factures {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  DateEmission DateTime? @db.Date // date nulle 4D -> NULL
+  Statut Int @default(0) @db.SmallInt
+  IDinterne Int @default(0) @db.SmallInt
+  IDFacture String @default("") @db.VarChar(255)
+  QuittanceNumero Int @default(0) @db.SmallInt
+  dateQuittance DateTime? @db.Date // date nulle 4D -> NULL
+  TotalHT Decimal @default(0) @db.Decimal(12, 2)
+  Remarque String?
+  Checksum String @default("") @db.VarChar(255)
+  TotalTVA Decimal @default(0) @db.Decimal(12, 2)
+  RemiseCalculee Decimal @default(0) @db.Decimal(12, 2)
+  Acompte Decimal @default(0) @db.Decimal(12, 2)
+  Remise Decimal @default(0) @db.Decimal(12, 2)
+  Reouverture DateTime? @db.Date // date nulle 4D -> NULL
+  Reouv_commentaire String @default("") @db.VarChar(255)
+  Type Int @default(0)
+  oneRegroupement Membres? @relation("Factures_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  allReglements Reglements[] @relation("Reglements_FactureUUID")
+  allLignesFactures LignesFacture[] @relation("LignesFacture_FactureUUID")
+
+  @@index([Statut])
+  @@index([MembreUUID])
+}
+
+model Reglements {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  FactureUUID String? @db.Char(32) // "" 4D -> NULL
+  DateCloture DateTime? @db.Date // date nulle 4D -> NULL
+  TypePaiement String @default("") @db.VarChar(255)
+  Montant Decimal @default(0) @db.Decimal(12, 2)
+  RecuEspece String @default("") @db.VarChar(255)
+  NumeroCheque String @default("") @db.VarChar(255)
+  Banque String @default("") @db.VarChar(255)
+  CotisationSociale Boolean @default(false)
+  CodeImputation String @default("") @db.VarChar(255)
+  DateEmission DateTime? @db.Date // date nulle 4D -> NULL
+  oneFacture Factures? @relation("Reglements_FactureUUID", fields: [FactureUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([FactureUUID])
+}
+
+model LignesFacture {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  FactureUUID String? @db.Char(32) // "" 4D -> NULL
+  CodeActivite String @default("") @db.VarChar(255)
+  Description String @default("") @db.VarChar(255)
+  Quantite Int @default(0)
+  MontantHT Decimal @default(0) @db.Decimal(12, 2)
+  TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  oneFacture Factures? @relation("LignesFacture_FactureUUID", fields: [FactureUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([FactureUUID])
+}
+
+model Caisse {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  ReglementUUID String? @db.Char(32)
+  DateEmission DateTime? @db.Date // date nulle 4D -> NULL
+  Description String @default("") @db.VarChar(255)
+  MontantHT Decimal @default(0) @db.Decimal(12, 2)
+  MontantTVA Decimal @default(0) @db.Decimal(12, 2)
+  MontantTTC Decimal @default(0) @db.Decimal(12, 2)
+  CodeImputation String @default("") @db.VarChar(255)
+  Recette Boolean @default(false)
+  DateCloture DateTime? @db.Date // date nulle 4D -> NULL
+  Verifie Boolean @default(false)
+  Checksum String @default("") @db.VarChar(255)
+  PieceNumero String @default("") @db.VarChar(255)
+  CotisationSociale Boolean @default(false)
+  TypePaiement String @default("") @db.VarChar(255)
+  NumeroCheque String @default("") @db.VarChar(255)
+}
+
+model Donateurs {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Civilite String @default("") @db.VarChar(255)
+  Nom String @default("") @db.VarChar(255)
+  Prenom String @default("") @db.VarChar(255)
+  DateDuDon DateTime? @db.Date // date nulle 4D -> NULL
+  Montant Decimal @default(0) @db.Decimal(12, 2)
+  ImpressionCERFA DateTime? @db.Date // date nulle 4D -> NULL
+  cerfaDon Json?
+  Checksum String @default("") @db.VarChar(255)
+  ID_Don String @default("") @db.VarChar(255)
+}
+
+model CA {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  DateDebut DateTime? @db.Date // date nulle 4D -> NULL
+  DateFin DateTime? @db.Date // date nulle 4D -> NULL
+  DateAG DateTime? @db.Date // date nulle 4D -> NULL
+  Description String?
+  allMembresCA CA_Membres[] @relation("CA_Membres_CA_UUID")
+}
+
+model CA_Membres {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  CA_UUID String? @db.Char(32) // "" 4D -> NULL
+  Civilite String?
+  Nom String?
+  Prenom String?
+  Fonction String?
+  MembreUUID String? @db.Char(32)
+  oneCA CA? @relation("CA_Membres_CA_UUID", fields: [CA_UUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([CA_UUID])
+  @@index([Fonction])
+}
+
+model Documentation {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Nature String @default("") @db.VarChar(255)
+  Note String?
+  DateAjout DateTime? @db.Date // date nulle 4D -> NULL
+  allDocuments Documents[] @relation("Documents_RefUUID")
+}
+
+model Documents {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  RefTable Int @default(0) @db.SmallInt
+  RefUUID String? @db.Char(32) // "" 4D -> NULL
+  Nom String @default("") @db.VarChar(255)
+  Doc String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
+  Extension String @default("") @db.VarChar(255)
+  oneDocumentation Documentation? @relation("Documents_RefUUID", fields: [RefUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([Nom])
+  @@index([RefUUID])
+}
+
+model Contacts {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Nature String @default("") @db.VarChar(255)
+  Coordonnee String @default("") @db.VarChar(255)
+  Principal Boolean @default(false)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  oneMembre Membres? @relation("Contacts_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([MembreUUID])
+}
+
+model Destinataires {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  MessageUUID String? @db.Char(32) // "" 4D -> NULL
+  onError Boolean @default(false)
+  oneMembre Membres? @relation("Destinataires_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  oneMessage Messages? @relation("Destinataires_MessageUUID", fields: [MessageUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([MessageUUID])
+  @@index([MembreUUID])
+}
+
+model Groupes {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  Nom String @default("") @db.VarChar(255)
+  allGroupes Associations[] @relation("Associations_GroupeUUID")
+}
+
+model Associations {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  GroupeUUID String? @db.Char(32) // "" 4D -> NULL
+  oneMembre Membres? @relation("Associations_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  oneAssociation Groupes? @relation("Associations_GroupeUUID", fields: [GroupeUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([GroupeUUID])
+  @@index([MembreUUID])
+}
+
+model Messages {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32)
+  Texte String?
+  ObjetMessage String @default("") @db.VarChar(255)
+  DateEnvoi DateTime? @db.Date // date nulle 4D -> NULL
+  HeureEnvoi Int? // heure 4D -> secondes depuis minuit
+  EnvoiRealise Boolean @default(false)
+  NbPJ Int @default(0) @db.SmallInt
+  allDestinataires Destinataires[] @relation("Destinataires_MessageUUID")
+
+  @@index([MembreUUID])
+}
+
+model Devis {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  DateEmission DateTime? @db.Date // date nulle 4D -> NULL
+  Statut Int @default(0) @db.SmallInt
+  Remarque String?
+  TotalHT Decimal @default(0) @db.Decimal(12, 2)
+  TotalTVA Decimal @default(0) @db.Decimal(12, 2)
+  IDDevis String @default("") @db.VarChar(255)
+  ValidTo DateTime? @db.Date // date nulle 4D -> NULL
+  Remise Decimal @default(0) @db.Decimal(12, 2)
+  RemiseCalculee Decimal @default(0) @db.Decimal(12, 2)
+  oneRegroupement Membres? @relation("Devis_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  allLignesDevis LignesDevis[] @relation("LignesDevis_DevisUUID")
+
+  @@index([MembreUUID])
+}
+
+model LignesDevis {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  DevisUUID String? @db.Char(32) // "" 4D -> NULL
+  CodeActivite String @default("") @db.VarChar(255)
+  Description String @default("") @db.VarChar(255)
+  Quantite Int @default(0)
+  MontantHT Decimal @default(0) @db.Decimal(12, 2)
+  TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  oneDevis Devis? @relation("LignesDevis_DevisUUID", fields: [DevisUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([DevisUUID])
+}
+
+model Interactions {
+  PK_UUID String @id @db.Char(32) // UUID généré par l'application (32 hex majuscules)
+  MembreUUID String? @db.Char(32) // "" 4D -> NULL
+  Quand DateTime? @db.Date // date nulle 4D -> NULL
+  Sujet String @default("") @db.VarChar(255)
+  Commentaire String?
+  Nature String @default("") @db.VarChar(255)
+  oneInteraction Membres? @relation("Interactions_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([MembreUUID])
+}
