@@ -111,7 +111,13 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
 - À faire : Logo et RIB (images), lettres types (mail de facture et conditions spécifiques seulement).
 
-## Module Membres (étapes 1 à 3 faites, `src/membres`)
+## Fichiers (`src/fichiers`)
+- Photos et documents hors de la base, dans `DOSSIER_FICHIERS` (`.env`, `backend/fichiers` par défaut, ignoré par Git) ;
+  la base garde le chemin relatif (`photos/…`, `documents/…`), le nom sur disque est généré. **Non chiffrés sur le disque.**
+- Le fichier est écrit avant la base et effacé après elle : en cas de panne, il peut rester un fichier en trop, jamais l'inverse.
+- `Documents.Extension` garde le point (`.pdf`), `RefTable` le numéro de table 4D (37 = Interactions).
+
+## Module Membres (étapes 1 à 4 faites, `src/membres`)
 - Routes : `GET /membres` (`filtre` = `tous`, `membres`, `entreprises`, `anciens`, `inactifs` ; `recherche` dans nom, prénom,
   entreprise), `GET` et `PATCH /membres/:id`, `POST /membres`, `GET /membres/types-prospect`, `GET /membres/natures-contact`,
   `POST`, `PUT`, `DELETE` sur `/membres/:id/adresses` et `/membres/:id/contacts`.
@@ -126,7 +132,11 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   la confirmation est à faire par l'interface. Reprise 4D : chiffrer un JSON `{Banque, IBAN, BIC}`.
 - **Interactions** : `GET`, `POST /membres/:id/interactions`, `PUT`, `DELETE .../:idInteraction`,
   `GET /membres/natures-interaction` (propositions, saisie libre). Date jamais future ; sujet ou commentaire obligatoire.
-  Supprimer une interaction supprime ses lignes `Documents` (les fichiers joints restent à traiter avec les pièces jointes).
+  Supprimer une interaction supprime ses documents et leurs fichiers.
+- **Photo** : `GET`, `PUT`, `DELETE /membres/:id/photo` ; JPEG, PNG ou WebP reconnus au contenu, 5 Mo au plus, non réduite
+  (4D fait une vignette de 130 × 115). Image par défaut à afficher par l'interface (`PhotoEnregistree` faux).
+- **Pièces jointes** : `GET`, `POST .../interactions/:idInteraction/documents`, `GET`, `DELETE .../documents/:idDocument` ;
+  20 Mo au plus, toujours téléchargées. Même nom : 409, sauf `?remplacer=true`. Envoi multipart, champ « fichier ».
 - **Suppression** : `DELETE /membres/:id` (204), sans retour en arrière ; la confirmation est à faire par l'interface.
   **Refusée (409)** si : le PDF d'une facture ou d'un devis émis manque (`Documents`, hors « …_imp »), un brouillon de
   facture a un règlement, ou des personnes sont rattachées (facturation ou famille). Émis = `Statut` ≥ 2 (et `IDFacture`
@@ -135,7 +145,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   RIB, interactions et leurs documents, participations, groupes, envois de mails. Archive XData « Archivage Suppression »
   (`XType` « Membre ») : identifiant, nom, date,
   et référence, date et totaux des factures et devis gardés (justificatifs comptables). Les fiches du CA (`CA_Membres`) gardent leur copie du nom, comme dans 4D.
-- À faire : photo, pièces jointes des interactions, import, filtre « factures non payées », ville selon le code postal.
+- À faire : import, filtre « factures non payées », ville selon le code postal.
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.

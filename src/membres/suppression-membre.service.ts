@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { FichiersService } from '../fichiers/fichiers.service';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
@@ -48,15 +49,20 @@ const FICHE_VIDE = {
  */
 @Injectable()
 export class SuppressionMembreService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fichiers: FichiersService,
+  ) {}
 
   async supprimer(id: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    const aEffacer = await this.prisma.$transaction(async (tx) => {
       // Aucun rattachement à ce membre ne doit se faire pendant la suppression
       await tx.$executeRaw`LOCK TABLE "Membres" IN SHARE ROW EXCLUSIVE MODE`;
+      // ni aucun changement de photo
+      await tx.$queryRaw`SELECT 1 FROM "Membres" WHERE "PK_UUID" = ${id} FOR UPDATE`;
       const membre = await tx.membres.findFirst({
         where: { PK_UUID: id, DateSuppression: null },
-        select: { Nom: true, Prenom: true, Entreprise: true },
+        select: { Nom: true, Prenom: true, Entreprise: true, Photo: true },
       });
 
       if (!membre) {
@@ -64,7 +70,8 @@ export class SuppressionMembreService {
       }
 
       const duMembre = { where: { MembreUUID: id } };
-      const { facturesEmises, devisEmis } = await this.trierDocuments(tx, id);
+      const { facturesEmises, devisEmis, idsBrouillons } =
+        await this.trierDocuments(tx, id);
 
       const rattaches = await tx.membres.count({
         where: {
@@ -83,10 +90,19 @@ export class SuppressionMembreService {
         ...duMembre,
         select: { PK_UUID: true },
       });
-      await tx.documents.deleteMany({
-        where: { RefUUID: { in: interactions.map((i) => i.PK_UUID) } },
-      });
       await tx.interactions.deleteMany(duMembre);
+      const lies = {
+        where: {
+          RefUUID: {
+            in: [...idsBrouillons, ...interactions.map((i) => i.PK_UUID)],
+          },
+        },
+      };
+      const documents = await tx.documents.findMany({
+        ...lies,
+        select: { Doc: true },
+      });
+      await tx.documents.deleteMany(lies);
       await tx.destinataires.deleteMany(duMembre);
       await tx.associations.deleteMany(duMembre);
       await tx.participations.deleteMany(duMembre);
@@ -127,7 +143,9 @@ export class SuppressionMembreService {
           },
         },
       });
+      return [membre.Photo, ...documents.map((d) => d.Doc)];
     });
+    await this.fichiers.supprimer(aEffacer);
   }
 
   /**
@@ -195,9 +213,6 @@ export class SuppressionMembreService {
 
     const idsFactures = facturesBrouillon.map((f) => f.PK_UUID);
     const idsDevis = devisBrouillon.map((d) => d.PK_UUID);
-    await tx.documents.deleteMany({
-      where: { RefUUID: { in: [...idsFactures, ...idsDevis] } },
-    });
     await tx.lignesFacture.deleteMany({
       where: { FactureUUID: { in: idsFactures } },
     });
@@ -205,7 +220,11 @@ export class SuppressionMembreService {
     await tx.lignesDevis.deleteMany({ where: { DevisUUID: { in: idsDevis } } });
     await tx.devis.deleteMany({ where: { PK_UUID: { in: idsDevis } } });
 
-    return { facturesEmises, devisEmis };
+    return {
+      facturesEmises,
+      devisEmis,
+      idsBrouillons: [...idsFactures, ...idsDevis],
+    };
   }
 }
 

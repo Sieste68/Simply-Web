@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -20,6 +23,14 @@ describe('Membres (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let cookie: string;
+  let dossier: string;
+
+  /** Nombre de fichiers présents sur le disque. */
+  const nbFichiers = async () => {
+    const entrees = await readdir(dossier, { recursive: true });
+    const infos = await Promise.all(entrees.map((e) => stat(join(dossier, e))));
+    return infos.filter((i) => i.isFile()).length;
+  };
 
   const http = () => request(app.getHttpServer());
   const get = (chemin: string) => http().get(chemin).set('Cookie', cookie);
@@ -68,6 +79,8 @@ describe('Membres (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    dossier = await mkdtemp(join(tmpdir(), 'simplyweb-'));
+    process.env.DOSSIER_FICHIERS = dossier;
     process.env.CLE_CHIFFREMENT = randomBytes(32).toString('base64');
     const module = await Test.createTestingModule({
       imports: [AppModule],
@@ -103,6 +116,7 @@ describe('Membres (e2e)', () => {
   afterAll(async () => {
     if (prisma) await viderMembres();
     await app?.close();
+    if (dossier) await rm(dossier, { recursive: true, force: true });
   });
 
   it('exige une connexion', () => http().get('/membres').expect(401));
@@ -637,5 +651,145 @@ describe('Membres (e2e)', () => {
         await supprimer(`/membres/${tete.PK_UUID}`).expect(204);
       },
     );
+  });
+
+  describe('fichiers', () => {
+    const png = Buffer.concat([
+      Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+      Buffer.from('image'),
+    ]);
+    const envoyer = (
+      methode: 'put' | 'post',
+      chemin: string,
+      contenu: Buffer,
+      nom: string,
+    ) =>
+      http()
+        [methode](chemin)
+        .set('Cookie', cookie)
+        .attach('fichier', contenu, nom);
+
+    beforeEach(async () => {
+      await rm(dossier, { recursive: true, force: true });
+      await mkdir(dossier);
+    });
+
+    it('enregistre, remplace et supprime la photo', async () => {
+      const { PK_UUID, PhotoEnregistree } = await creer({ Nom: 'A' });
+      const chemin = `/membres/${PK_UUID}/photo`;
+      expect(PhotoEnregistree).toBe(false);
+      await get(chemin).expect(404);
+      await envoyer('put', chemin, png, 'a.png').expect(204);
+      await envoyer('put', chemin, png, 'b.png').expect(204);
+      expect(await nbFichiers()).toBe(1);
+
+      const reponse = await get(chemin).expect(200);
+      expect(reponse.headers['content-type']).toBe('image/png');
+      expect(reponse.headers['x-content-type-options']).toBe('nosniff');
+      expect(Buffer.compare(reponse.body, png)).toBe(0);
+      expect((await get(`/membres/${PK_UUID}`)).body.PhotoEnregistree).toBe(
+        true,
+      );
+      await http().get(chemin).expect(401);
+
+      await supprimer(chemin).expect(204);
+      expect(await nbFichiers()).toBe(0);
+      await get(chemin).expect(404);
+    });
+
+    it('refuse une fausse image, une image trop lourde et un membre inconnu', async () => {
+      const { PK_UUID } = await creer({ Nom: 'A' });
+      const chemin = `/membres/${PK_UUID}/photo`;
+      await envoyer('put', chemin, Buffer.from('<svg/>'), 'a.png').expect(400);
+      await http().put(chemin).set('Cookie', cookie).expect(400);
+      const lourde = Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)]);
+      await envoyer('put', chemin, lourde, 'a.png').expect(413);
+      await envoyer(
+        'put',
+        `/membres/${'F'.repeat(32)}/photo`,
+        png,
+        'a.png',
+      ).expect(404);
+      expect(await nbFichiers()).toBe(0);
+    });
+
+    it('gère les pièces jointes et les efface avec leur interaction', async () => {
+      const { PK_UUID } = await creer({ Nom: 'A' });
+      const interactions = `/membres/${PK_UUID}/interactions`;
+      const { body } = await post(interactions, {
+        Quand: '2024-01-01',
+        Nature: '',
+        Sujet: 'S',
+        Commentaire: '',
+      }).expect(201);
+      const chemin = `${interactions}/${body.PK_UUID}/documents`;
+      const html = Buffer.from('<script>1</script>');
+
+      const { body: doc } = await envoyer(
+        'post',
+        chemin,
+        html,
+        'reçu été.html',
+      ).expect(201);
+      expect(doc).toMatchObject({ Nom: 'reçu été', Extension: '.html' });
+      const recu = await get(`${chemin}/${doc.PK_UUID}`).expect(200);
+      expect(recu.headers['content-type']).toBe('application/octet-stream');
+      expect(recu.headers['content-disposition']).toBe(
+        "attachment; filename*=UTF-8''re%C3%A7u%20%C3%A9t%C3%A9.html",
+      );
+      expect(recu.body.toString()).toBe('<script>1</script>');
+
+      const v2 = Buffer.from('v2');
+      await envoyer('post', chemin, v2, 'reçu été.html').expect(409);
+      expect(await nbFichiers()).toBe(1);
+      await envoyer(
+        'post',
+        `${chemin}?remplacer=true`,
+        v2,
+        'reçu été.html',
+      ).expect(201);
+      await envoyer('post', chemin, v2, 'autre.txt').expect(201);
+      await envoyer('post', chemin, Buffer.alloc(0), 'vide.txt').expect(400);
+      expect(await nbFichiers()).toBe(2);
+
+      const liste = (await get(chemin).expect(200)).body;
+      expect(liste.map((d: { Nom: string }) => d.Nom)).toEqual([
+        'autre',
+        'reçu été',
+      ]);
+      await supprimer(`${chemin}/${liste[0].PK_UUID}`).expect(204);
+      expect(await nbFichiers()).toBe(1);
+
+      const autre = await creer({ Nom: 'B' });
+      await get(
+        `/membres/${autre.PK_UUID}/interactions/${body.PK_UUID}/documents/${liste[1].PK_UUID}`,
+      ).expect(404);
+
+      await supprimer(`${interactions}/${body.PK_UUID}`).expect(204);
+      expect(await nbFichiers()).toBe(0);
+      expect(await prisma.documents.count()).toBe(0);
+    });
+
+    it('efface photo et pièces jointes avec le membre', async () => {
+      const { PK_UUID } = await creer({ Nom: 'A' });
+      await envoyer('put', `/membres/${PK_UUID}/photo`, png, 'a.png').expect(
+        204,
+      );
+      const { body } = await post(`/membres/${PK_UUID}/interactions`, {
+        Quand: '2024-01-01',
+        Nature: '',
+        Sujet: 'S',
+        Commentaire: '',
+      }).expect(201);
+      await envoyer(
+        'post',
+        `/membres/${PK_UUID}/interactions/${body.PK_UUID}/documents`,
+        png,
+        'a.png',
+      ).expect(201);
+      expect(await nbFichiers()).toBe(2);
+      await supprimer(`/membres/${PK_UUID}`).expect(204);
+      expect(await nbFichiers()).toBe(0);
+    });
   });
 });

@@ -88,6 +88,8 @@ export type FicheMembre = DatesEnTexte<LigneFiche> & {
   NbFamille: number;
   /** Le RIB lui-même n'est lu que par GET /membres/:id/rib. */
   RibEnregistre: boolean;
+  /** Image lue par GET /membres/:id/photo ; sinon, l'interface affiche l'image par défaut. */
+  PhotoEnregistree: boolean;
   Adresses: Adresse[];
   Contacts: Contact[];
 };
@@ -145,7 +147,7 @@ export class MembresService {
 
   async lire(id: string): Promise<FicheMembre> {
     const membre = await this.exiger(id);
-    const [FactureA, AssocieA, NbFamille, nbRib, Adresses, Contacts] =
+    const [FactureA, AssocieA, NbFamille, nbRib, nbPhoto, Adresses, Contacts] =
       await Promise.all([
         this.lien(membre.Regroupement),
         this.lien(membre.Famille),
@@ -153,6 +155,9 @@ export class MembresService {
           where: { Famille: membre.Famille ?? membre.PK_UUID },
         }),
         this.prisma.infoBancaire.count({ where: { PK_UUID: id } }),
+        this.prisma.membres.count({
+          where: { PK_UUID: id, Photo: { not: null } },
+        }),
         this.prisma.adresses.findMany({
           where: { MembreUUID: proprietaireAdresses(membre) },
           select: CHAMPS_ADRESSE,
@@ -181,6 +186,7 @@ export class MembresService {
       AssocieA,
       NbFamille,
       RibEnregistre: nbRib > 0,
+      PhotoEnregistree: nbPhoto > 0,
       Adresses,
       Contacts,
     };

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { FichiersService } from '../fichiers/fichiers.service';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
@@ -27,6 +28,7 @@ export class InteractionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membres: MembresService,
+    private readonly fichiers: FichiersService,
   ) {}
 
   async lister(id: string): Promise<Interaction[]> {
@@ -67,15 +69,22 @@ export class InteractionsService {
   /** Comme dans 4D, les documents joints partent avec l'interaction. */
   async supprimer(id: string, idInteraction: string): Promise<void> {
     await this.exiger(id, idInteraction);
-    await this.prisma.$transaction([
-      this.prisma.documents.deleteMany({ where: { RefUUID: idInteraction } }),
-      this.prisma.interactions.deleteMany({
-        where: { PK_UUID: idInteraction },
-      }),
-    ]);
+    const documents = await this.prisma.$transaction(async (tx) => {
+      // L'interaction d'abord : attend la fin d'un ajout de document en cours
+      await tx.interactions.deleteMany({ where: { PK_UUID: idInteraction } });
+      const lies = { where: { RefUUID: idInteraction } };
+      const documents = await tx.documents.findMany({
+        ...lies,
+        select: { Doc: true },
+      });
+      await tx.documents.deleteMany(lies);
+      return documents;
+    });
+    await this.fichiers.supprimer(documents.map((d) => d.Doc));
   }
 
-  private async exiger(id: string, idInteraction: string): Promise<void> {
+  /** Erreur 404 si l'interaction n'existe pas ou n'est pas celle du membre. */
+  async exiger(id: string, idInteraction: string): Promise<void> {
     const ligne = await this.prisma.interactions.findFirst({
       where: { PK_UUID: idInteraction, MembreUUID: id },
       select: { PK_UUID: true },

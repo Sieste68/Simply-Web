@@ -1,0 +1,113 @@
+import {
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  enTeteTelechargement,
+  RECEPTION_DOCUMENT,
+  RECEPTION_PHOTO,
+} from '../fichiers/fichiers.regles';
+import type { FichierRecu } from '../fichiers/fichiers.service';
+import type { DocumentJoint } from './documents-interaction.service';
+import { DocumentsInteractionService } from './documents-interaction.service';
+import { PhotoService } from './photo.service';
+
+const DOCUMENTS = 'interactions/:idInteraction/documents';
+
+/** Photo du membre et pièces jointes de ses interactions ; champ multipart « fichier ». */
+@Controller('membres/:id')
+export class FichiersMembreController {
+  constructor(
+    private readonly photo: PhotoService,
+    private readonly documents: DocumentsInteractionService,
+  ) {}
+
+  @Get('photo')
+  @Header('Cache-Control', 'private, no-cache')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async lirePhoto(@Param('id') id: string): Promise<StreamableFile> {
+    const { contenu, type } = await this.photo.lire(id);
+    return new StreamableFile(contenu, { type });
+  }
+
+  @Put('photo')
+  @HttpCode(204)
+  @UseInterceptors(FileInterceptor('fichier', RECEPTION_PHOTO))
+  enregistrerPhoto(
+    @Param('id') id: string,
+    @UploadedFile() fichier?: FichierRecu,
+  ): Promise<void> {
+    return this.photo.enregistrer(id, fichier);
+  }
+
+  @Delete('photo')
+  @HttpCode(204)
+  supprimerPhoto(@Param('id') id: string): Promise<void> {
+    return this.photo.supprimer(id);
+  }
+
+  @Get(DOCUMENTS)
+  lister(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+  ): Promise<DocumentJoint[]> {
+    return this.documents.lister(id, idInteraction);
+  }
+
+  @Post(DOCUMENTS)
+  @UseInterceptors(FileInterceptor('fichier', RECEPTION_DOCUMENT))
+  ajouter(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+    @Query('remplacer') remplacer?: string,
+    @UploadedFile() fichier?: FichierRecu,
+  ): Promise<DocumentJoint> {
+    return this.documents.ajouter(
+      id,
+      idInteraction,
+      fichier,
+      remplacer === 'true',
+    );
+  }
+
+  /** Toujours téléchargé, jamais affiché : un document piégé ne s'exécute pas dans l'application. */
+  @Get(`${DOCUMENTS}/:idDocument`)
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async lire(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+    @Param('idDocument') idDocument: string,
+  ): Promise<StreamableFile> {
+    const { nom, contenu } = await this.documents.lire(
+      id,
+      idInteraction,
+      idDocument,
+    );
+    return new StreamableFile(contenu, {
+      type: 'application/octet-stream',
+      disposition: enTeteTelechargement(nom),
+    });
+  }
+
+  @Delete(`${DOCUMENTS}/:idDocument`)
+  @HttpCode(204)
+  supprimer(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+    @Param('idDocument') idDocument: string,
+  ): Promise<void> {
+    return this.documents.supprimer(id, idInteraction, idDocument);
+  }
+}
