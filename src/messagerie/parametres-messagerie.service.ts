@@ -4,8 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ChiffrementService } from '../chiffrement/chiffrement.service';
-import { PrismaService } from '../prisma/prisma.service';
-import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
+import { FichesXDataService } from '../parametres/fiches-xdata.service';
 import { ModifierMessagerieDto } from './dto/modifier-messagerie.dto';
 
 /** Fiche XData séparée de la fiche Configuration de 4D. */
@@ -22,13 +21,13 @@ export type MessageriePublique = Omit<Reglages, 'MotDePasse'> & {
 @Injectable()
 export class ParametresMessagerieService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly fiches: FichesXDataService,
     private readonly chiffrement: ChiffrementService,
   ) {}
 
   /** null tant que la messagerie n'est pas réglée. */
   async lirePublic(): Promise<MessageriePublique | null> {
-    const reglages = (await this.lireFiche())?.reglages;
+    const reglages = await this.lireFiche();
 
     if (!reglages) {
       return null;
@@ -40,7 +39,7 @@ export class ParametresMessagerieService {
 
   /** Réglages complets, mot de passe déchiffré : pour l'envoi uniquement. */
   async lirePourEnvoi(): Promise<Reglages> {
-    const reglages = (await this.lireFiche())?.reglages;
+    const reglages = await this.lireFiche();
 
     if (!reglages) {
       throw new ServiceUnavailableException("La messagerie n'est pas réglée");
@@ -55,26 +54,17 @@ export class ParametresMessagerieService {
   }
 
   async modifier(dto: ModifierMessagerieDto): Promise<MessageriePublique> {
-    const fiche = await this.lireFiche();
+    const ancien = await this.lireFiche();
     const reglages: Reglages = {
       Hote: dto.Hote,
       Port: dto.Port,
       Utilisateur: dto.Utilisateur,
-      MotDePasse: this.motDePasseAStocker(dto, fiche?.reglages),
+      MotDePasse: this.motDePasseAStocker(dto, ancien),
       Expediteur: dto.Expediteur,
       NomExpediteur: dto.NomExpediteur,
     };
 
-    if (fiche) {
-      await this.prisma.xData.update({
-        where: { PK_UUID: fiche.id },
-        data: { XObjet: reglages },
-      });
-    } else {
-      await this.prisma.xData.create({
-        data: { PK_UUID: nouvelUuid(), ...FICHE, XObjet: reglages },
-      });
-    }
+    await this.fiches.ecrireObjet(FICHE, reglages);
 
     const { MotDePasse, ...reste } = reglages;
     return { ...reste, MotDePasseDefini: MotDePasse !== '' };
@@ -82,7 +72,7 @@ export class ParametresMessagerieService {
 
   private motDePasseAStocker(
     dto: ModifierMessagerieDto,
-    ancien: Reglages | undefined,
+    ancien: Reglages | null,
   ): string {
     if (dto.Utilisateur === '') {
       return '';
@@ -107,13 +97,7 @@ export class ParametresMessagerieService {
     return ancien.MotDePasse;
   }
 
-  private async lireFiche(): Promise<{ id: string; reglages: Reglages } | null> {
-    const fiche = await this.prisma.xData.findFirst({
-      where: FICHE,
-      select: { PK_UUID: true, XObjet: true },
-    });
-    return fiche?.XObjet
-      ? { id: fiche.PK_UUID, reglages: fiche.XObjet as unknown as Reglages }
-      : null;
+  private async lireFiche(): Promise<Reglages | null> {
+    return (await this.fiches.lireObjet<Reglages>(FICHE)) as Reglages | null;
   }
 }

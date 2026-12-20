@@ -95,10 +95,26 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   installation. **À sauvegarder à part** : perdue, les données chiffrées sont illisibles.
 - Reprise 4D : reporter le compte principal de la fiche Configuration dans cette fiche.
 
+## Module Paramètres (fait, `src/parametres`)
+- La fiche 4D « Configuration » est éclatée en fiches XData (`XType` « Configuration », valeurs dans `XObjet`) :
+  **Association**, **Facturation**, **Options**, et Messagerie. Écriture par `FichesXDataService` (verrou, une seule fiche).
+- Routes `GET` et `PUT` : `/parametres/association`, `/facturation`, `/options`, `/inactivite` ; `GET /parametres/moyens-paiement`.
+- Association : SIREN tiré du SIRET ; n° de TVA calculé si `NumTVA` est absent de la requête, sinon contrôlé.
+- Facturation : `ExonerationTVA` = `aucune`, `293B` ou `261` (remplace Windependant et horsChampTVA) ; `Penalite` vide = texte
+  légal par défaut ; `MoyenPaiement` = code BT-81.
+- À contrôler **à l'émission de la facture** (comme Facture_controleCoherence) : IBAN obligatoire pour un virement (30, 58),
+  SIRET, adresse et e-mail présents, n° de TVA obligatoire sans exonération et non imprimé si `261`.
+- Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire).
+- Différences voulues avec 4D : vraies longueurs d'IBAN (4D attend 24 caractères pour la France au lieu de 27) ;
+  majuscule à chaque mot sans passer le reste en minuscules.
+- **Abandonnés** : téléphone, site web, fax, pays, adresse du dossier de constitution, rappel automatique des impayés,
+  sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
+- À faire : Logo et RIB (images), lettres types (mail de facture et conditions spécifiques seulement).
+
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
-3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + Paramètres (fiche XData Configuration).
+3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~ (reste Logo, RIB, lettres types).
 4. Membres → Activités/Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.

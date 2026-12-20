@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { ConnexionModule } from './connexion/connexion.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
 import { TransportMessagerie } from './messagerie/transport-messagerie';
+import { ParametresModule } from './parametres/parametres.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 
@@ -35,6 +36,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     MessagerieModule,
     UtilisateursModule,
     ConnexionModule,
+    ParametresModule,
   ],
   controllers: [AppController],
   providers: [AppService],

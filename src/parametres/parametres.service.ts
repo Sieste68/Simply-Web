@@ -1,0 +1,127 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  ModifierAssociationDto,
+  ModifierFacturationDto,
+  ModifierOptionsDto,
+} from './dto/parametres.dto';
+import { CleFiche, FichesXDataService } from './fiches-xdata.service';
+import {
+  calculerNumTVA,
+  ibanValide,
+  problemeNumTVA,
+  siretValide,
+} from './parametres.regles';
+
+const XType = 'Configuration';
+const ASSOCIATION: CleFiche = { XNom: 'Association', XType };
+const FACTURATION: CleFiche = { XNom: 'Facturation', XType };
+const OPTIONS: CleFiche = { XNom: 'Options', XType };
+
+/** Objets simples, de même contenu que les DTO. */
+type Champs<T> = { [K in keyof T]: T[K] };
+type SaisieAssociation = Champs<ModifierAssociationDto>;
+type FicheAssociation = Required<SaisieAssociation>;
+export type Facturation = Champs<ModifierFacturationDto>;
+export type Options = Champs<ModifierOptionsDto>;
+
+/** SIREN : 9 premiers chiffres du SIRET, non enregistré. */
+export type Association = FicheAssociation & { SIREN: string };
+
+const ASSOCIATION_PAR_DEFAUT: FicheAssociation = {
+  Nom: '',
+  Adresse1: '',
+  Adresse2: '',
+  CP: '',
+  Ville: '',
+  Email: '',
+  SIRET: '',
+  APE: '',
+  NumTVA: '',
+};
+
+const FACTURATION_PAR_DEFAUT: Facturation = {
+  Banque: '',
+  IBAN: '',
+  BIC: '',
+  MoyenPaiement: '1',
+  Penalite: '',
+  Assureur: '',
+  PoliceAssurance: '',
+  ExonerationTVA: 'aucune',
+};
+
+const OPTIONS_PAR_DEFAUT: Options = {
+  DonActif: true,
+  BureauActif: true,
+  DevisActif: true,
+  DonSansCaisse: false, // vrai à la création d'une base 4D
+  PostItActifs: true,
+  PostItAuDemarrage: true,
+  PostItDelaiJours: 30,
+};
+
+/** Réglages de l'association, en trois fiches XData au lieu de la fiche Configuration de 4D. */
+@Injectable()
+export class ParametresService {
+  constructor(private readonly fiches: FichesXDataService) {}
+
+  async lireAssociation(): Promise<Association> {
+    const fiche = {
+      ...ASSOCIATION_PAR_DEFAUT,
+      ...(await this.fiches.lireObjet<FicheAssociation>(ASSOCIATION)),
+    };
+    return { ...fiche, SIREN: fiche.SIRET.slice(0, 9) };
+  }
+
+  async modifierAssociation(dto: SaisieAssociation): Promise<Association> {
+    if (dto.SIRET !== '' && !siretValide(dto.SIRET)) {
+      throw new BadRequestException("Le SIRET n'est pas valide");
+    }
+
+    const siren = dto.SIRET.slice(0, 9);
+    const NumTVA = dto.NumTVA ?? (siren === '' ? '' : calculerNumTVA(siren));
+    const probleme = NumTVA === '' ? null : problemeNumTVA(NumTVA, siren);
+
+    if (probleme) {
+      throw new BadRequestException(probleme);
+    }
+
+    await this.fiches.ecrireObjet(ASSOCIATION, { ...dto, NumTVA });
+    return this.lireAssociation();
+  }
+
+  async lireFacturation(): Promise<Facturation> {
+    return {
+      ...FACTURATION_PAR_DEFAUT,
+      ...(await this.fiches.lireObjet<Facturation>(FACTURATION)),
+    };
+  }
+
+  /** Virement sans IBAN : accepté ici, à refuser à l'émission de la facture, comme dans 4D. */
+  async modifierFacturation(
+    dto: Facturation,
+  ): Promise<Facturation> {
+    if (dto.IBAN !== '' && !ibanValide(dto.IBAN)) {
+      throw new BadRequestException("L'IBAN n'est pas valide");
+    }
+
+    await this.fiches.ecrireObjet(FACTURATION, { ...dto });
+    return this.lireFacturation();
+  }
+
+  async lireOptions(): Promise<Options> {
+    return {
+      ...OPTIONS_PAR_DEFAUT,
+      ...(await this.fiches.lireObjet<Options>(OPTIONS)),
+    };
+  }
+
+  async modifierOptions(dto: Options): Promise<Options> {
+    await this.fiches.ecrireObjet(OPTIONS, {
+      ...dto,
+      // Post-it désactivés : jamais affichés au démarrage
+      PostItAuDemarrage: dto.PostItActifs && dto.PostItAuDemarrage,
+    });
+    return this.lireOptions();
+  }
+}

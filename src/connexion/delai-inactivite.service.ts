@@ -1,22 +1,32 @@
 import { Injectable } from '@nestjs/common';
+import { FichesXDataService } from '../parametres/fiches-xdata.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Délai appliqué si la fiche XData est absente. */
 export const DELAI_PAR_DEFAUT_MINUTES = 15;
 
+const FICHE = { XNom: 'Temps max identification', XType: 'Temps' };
+
 @Injectable()
 export class DelaiInactiviteService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fiches: FichesXDataService,
+  ) {}
 
   /** Délai en minutes (fiche XData « Temps max identification ») ; 0 = pas de déconnexion. */
   async lire(): Promise<number> {
     const fiche = await this.prisma.xData.findFirst({
-      where: { XNom: 'Temps max identification', XType: 'Temps' },
+      where: FICHE,
       select: { XEntier: true },
     });
 
     return fiche && fiche.XEntier >= 0
       ? fiche.XEntier
       : DELAI_PAR_DEFAUT_MINUTES;
+  }
+
+  modifier(minutes: number): Promise<void> {
+    return this.fiches.ecrire(FICHE, { XEntier: minutes });
   }
 }

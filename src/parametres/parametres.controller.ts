@@ -1,0 +1,78 @@
+import { Body, Controller, Get, Put } from '@nestjs/common';
+import { DelaiInactiviteService } from '../connexion/delai-inactivite.service';
+import {
+  ModifierAssociationDto,
+  ModifierFacturationDto,
+  ModifierInactiviteDto,
+  ModifierOptionsDto,
+} from './dto/parametres.dto';
+import { MOYENS_PAIEMENT } from './parametres.regles';
+import type {
+  Association,
+  Facturation,
+  Options,
+} from './parametres.service';
+import { ParametresService } from './parametres.service';
+
+@Controller('parametres')
+export class ParametresController {
+  constructor(
+    private readonly parametres: ParametresService,
+    private readonly inactivite: DelaiInactiviteService,
+  ) {}
+
+  @Get('association')
+  lireAssociation(): Promise<Association> {
+    return this.parametres.lireAssociation();
+  }
+
+  @Put('association')
+  modifierAssociation(
+    @Body() dto: ModifierAssociationDto,
+  ): Promise<Association> {
+    return this.parametres.modifierAssociation(dto);
+  }
+
+  @Get('facturation')
+  lireFacturation(): Promise<Facturation> {
+    return this.parametres.lireFacturation();
+  }
+
+  @Put('facturation')
+  modifierFacturation(
+    @Body() dto: ModifierFacturationDto,
+  ): Promise<Facturation> {
+    return this.parametres.modifierFacturation(dto);
+  }
+
+  /** Liste de choix de la page Facturation. */
+  @Get('moyens-paiement')
+  moyensPaiement(): typeof MOYENS_PAIEMENT {
+    return MOYENS_PAIEMENT;
+  }
+
+  @Get('options')
+  lireOptions(): Promise<Options> {
+    return this.parametres.lireOptions();
+  }
+
+  @Put('options')
+  modifierOptions(
+    @Body() dto: ModifierOptionsDto,
+  ): Promise<Options> {
+    return this.parametres.modifierOptions(dto);
+  }
+
+  @Get('inactivite')
+  async lireInactivite(): Promise<ModifierInactiviteDto> {
+    return { Minutes: await this.inactivite.lire() };
+  }
+
+  @Put('inactivite')
+  async modifierInactivite(
+    @Body() dto: ModifierInactiviteDto,
+  ): Promise<ModifierInactiviteDto> {
+    await this.inactivite.modifier(dto.Minutes);
+    return this.lireInactivite();
+  }
+}

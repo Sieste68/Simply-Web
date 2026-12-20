@@ -28,6 +28,13 @@ export function normaliserPrenom(valeur: string): string {
   );
 }
 
+/** Première lettre de chaque mot en majuscule, reste inchangé (4D passe le reste en minuscules). */
+export function capitaliserMots(valeur: string): string {
+  return nettoyer(valeur).replace(/(^|\s)\p{L}/gu, (debut) =>
+    debut.toLocaleUpperCase('fr-FR'),
+  );
+}
+
 /** Anniversaire au format JJMM (lu ainsi par ZLoginControleMdP) ; vide accepté. */
 export function anniversaireValide(valeur: string): boolean {
   if (valeur === '') {
