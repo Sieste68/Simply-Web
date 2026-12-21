@@ -1,4 +1,7 @@
 import { INestApplication } from '@nestjs/common';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -19,6 +22,7 @@ describe('Dons (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let cookie: string;
+  let dossier: string;
 
   const http = () => request(app.getHttpServer());
   const appel = (
@@ -70,6 +74,8 @@ describe('Dons (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    dossier = await mkdtemp(join(tmpdir(), 'dons-'));
+    process.env.DOSSIER_FICHIERS = dossier;
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -85,6 +91,8 @@ describe('Dons (e2e)', () => {
     await prisma.xUtilisateurs.deleteMany();
     await prisma.caisse.deleteMany();
     await prisma.donateurs.deleteMany();
+    await prisma.recusFiscaux.deleteMany();
+    await prisma.documents.deleteMany({ where: { RefTable: 20 } });
     await prisma.adresses.deleteMany();
     await prisma.membres.updateMany({
       data: { Regroupement: null, Famille: null },
@@ -116,12 +124,24 @@ describe('Dons (e2e)', () => {
   afterAll(async () => {
     if (prisma) await vider();
     await app?.close();
+    if (dossier) await rm(dossier, { recursive: true });
   });
 
   it('exige une connexion', async () => {
     await http().get('/dons').expect(401);
     await http().post('/dons').send(saisie()).expect(401);
     await http().get('/parametres/recus-fiscaux').expect(401);
+  });
+
+  it("propose l'imputation du dernier don en caisse", async () => {
+    const propose = async () =>
+      (await appel('get', '/dons/imputation-proposee').expect(200)).body;
+    expect(await propose()).toEqual({ CodeImputation: 'DONS' });
+    await creer({ CodeImputation: 'Dons voyage' });
+    await creer({ Nature: 'frais', TypePaiement: '', CodeImputation: '' });
+    expect(await propose()).toEqual({ CodeImputation: 'Dons voyage' });
+    await creer({ CodeImputation: 'Dons généraux' });
+    expect(await propose()).toEqual({ CodeImputation: 'Dons généraux' });
   });
 
   it('enregistre un don en argent et son mouvement de caisse, sans le nom', async () => {
@@ -148,7 +168,10 @@ describe('Dons (e2e)', () => {
     expect(m.MontantTVA.toNumber()).toBe(0);
     expect((await creer()).ID_Don).toBe('00002');
     const liste = (await appel('get', '/caisse').expect(200)).body;
-    expect(liste[0]).toMatchObject({ Lie: true, Don: { ID_Don: '00001' } });
+    // Deux mouvements du même jour : ordre non garanti
+    expect(
+      liste.find((l: { PK_UUID: string }) => l.PK_UUID === m.PK_UUID),
+    ).toMatchObject({ Lie: true, Don: { ID_Don: '00001' } });
     // Se corrige depuis le don, pas en caisse
     await appel('put', `/caisse/${m.PK_UUID}`, {
       Recette: true,
@@ -390,6 +413,185 @@ describe('Dons (e2e)', () => {
       expect(types.find((t) => t.Code === 'loi1901')?.Particuliers).toBe(
         'Association loi 1901',
       );
+    });
+  });
+
+  describe('reçus fiscaux des particuliers', () => {
+    const AN = new Date().getFullYear();
+    /** Association et réglages complets. */
+    const pret = async (corps: object = {}) => {
+      await appel('put', '/parametres/association', {
+        Nom: 'Club Test',
+        Adresse1: '1 rue du Test',
+        Adresse2: '',
+        CP: '67000',
+        Ville: 'Strasbourg',
+        Email: '',
+        SIRET: '73282932000074',
+        APE: '',
+      }).expect(200);
+      await appel('put', '/parametres/recus-fiscaux', {
+        NumeroRNA: '',
+        Pays: 'France',
+        Objet: 'Pratique du yoga',
+        TypeOrganisme: 'utilitePublique',
+        TypeAutre: '',
+        DateDecret: '2020-01-02',
+        DatePublication: '2020-01-10',
+        DateArrete: '',
+        DateAgrement: '',
+        Article200: true,
+        Article978: false,
+        Article238: false,
+        SignataireNom: 'Jean Dupont',
+        SignataireQualite: 'Président',
+        DroitConfirme: true,
+        ...corps,
+      }).expect(200);
+    };
+    const emettre = (id: string) => appel('post', `/dons/${id}/recu`);
+
+    it('refuse tant que les réglages sont incomplets, mais montre un spécimen', async () => {
+      const don = await creer();
+      const { body } = await emettre(don.PK_UUID).expect(409);
+      expect(body.message).toContain('Paramètres, Reçus fiscaux');
+      const apercu = await appel('get', `/dons/${don.PK_UUID}/recu/apercu`)
+        .buffer(true)
+        .expect(200);
+      expect(apercu.headers['content-type']).toBe('application/pdf');
+      expect(apercu.body.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(await prisma.recusFiscaux.count()).toBe(0);
+    });
+
+    it('délivre un reçu numéroté, scellé, et fige le don', async () => {
+      await pret();
+      const a = await creer();
+      const b = await creer({
+        Nom: 'Martin',
+        Nature: 'frais',
+        TypePaiement: '',
+      });
+      const recuA = (await emettre(a.PK_UUID).expect(200)).body;
+      expect(recuA.Recu).toMatchObject({ Numero: `${AN}-00001` });
+      await emettre(a.PK_UUID).expect(409);
+      const recuB = (await emettre(b.PK_UUID).expect(200)).body;
+      expect(recuB.Recu.Numero).toBe(`${AN}-00002`);
+
+      const [r1, r2] = await prisma.recusFiscaux.findMany({
+        orderBy: { Rang: 'asc' },
+      });
+      expect(r1).toMatchObject({ Rang: 1, Entreprise: false });
+      expect(r1.Checksum).toMatch(/^v1:[0-9a-f]{64}$/);
+      expect(r2.Rang).toBe(2);
+      expect(r1.Contenu).toMatchObject({
+        Organisme: {
+          Identifiant: 'SIREN 732829320',
+          Type: "Association ou fondation reconnue d'utilité publique par décret en date du 02/01/2020 publié au Journal officiel du 10/01/2020",
+        },
+        Donateur: { Nom: 'DUPONT', Prenom: 'Marie-Anne' },
+        Montant: 5000,
+        Paiement: 'cheque',
+        Article200: true,
+      });
+      // Nom du document sans le nom du donateur
+      const docs = await prisma.documents.findMany({ where: { RefTable: 20 } });
+      expect(docs.map((d) => d.Nom).sort()).toEqual([
+        `Reçu fiscal ${AN}-00001`,
+        `Reçu fiscal ${AN}-00002`,
+      ]);
+      const pdf = await appel('get', `/dons/${a.PK_UUID}/recu`)
+        .buffer(true)
+        .expect(200);
+      expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+
+      // Don figé tant que le reçu vaut
+      await appel(
+        'put',
+        `/dons/${a.PK_UUID}`,
+        saisie({ Nom: 'Durand' }),
+      ).expect(409);
+      await appel('post', `/dons/${a.PK_UUID}/retrait`, { Motif: 'x' }).expect(
+        409,
+      );
+      const lus = (await appel('get', '/dons').expect(200)).body as {
+        Recu: { Numero: string } | null;
+      }[];
+      expect(lus.every((d) => d.Recu)).toBe(true);
+    });
+
+    it('annule un reçu erroné : PDF gardé, don corrigé, nouveau numéro', async () => {
+      await pret();
+      const don = await creer();
+      await emettre(don.PK_UUID).expect(200);
+      await appel('post', `/dons/${don.PK_UUID}/recu/annulation`, {}).expect(
+        400,
+      );
+      const annule = (
+        await appel('post', `/dons/${don.PK_UUID}/recu/annulation`, {
+          Motif: 'Nom mal écrit',
+        }).expect(200)
+      ).body;
+      expect(annule).toMatchObject({
+        Recu: null,
+        RecusAnnules: [`${AN}-00001`],
+      });
+      await appel('get', `/dons/${don.PK_UUID}/recu`).expect(404);
+      await appel('post', `/dons/${don.PK_UUID}/recu/annulation`, {
+        Motif: 'x',
+      }).expect(409);
+      expect(
+        (await prisma.documents.findMany({ where: { RefTable: 20 } })).map(
+          (d) => d.Nom,
+        ),
+      ).toEqual([`Reçu fiscal ${AN}-00001 annulé`]);
+      await appel(
+        'put',
+        `/dons/${don.PK_UUID}`,
+        saisie({ Nom: 'Durand' }),
+      ).expect(200);
+      const nouveau = (await emettre(don.PK_UUID).expect(200)).body;
+      expect(nouveau.Recu.Numero).toBe(`${AN}-00002`);
+      const r = await prisma.recusFiscaux.findFirst({ where: { Rang: 1 } });
+      expect(r).toMatchObject({
+        Annulation: { Par: 'JD', Motif: 'Nom mal écrit' },
+      });
+    });
+
+    it('refuse l’annulation en caisse d’un don qui a un reçu', async () => {
+      await pret();
+      const don = await creer();
+      const [m] = await caisse();
+      await appel('post', '/caisse/verification', {
+        Mouvements: [m.PK_UUID],
+        Total: 50,
+      }).expect(204);
+      await emettre(don.PK_UUID).expect(200);
+      const { body } = await appel('post', `/caisse/${m.PK_UUID}/annulation`, {
+        Motif: 'Chèque refusé',
+      }).expect(409);
+      expect(body.message).toContain('reçu fiscal');
+      await appel('post', `/dons/${don.PK_UUID}/annulation`, {
+        Motif: 'Chèque refusé',
+      }).expect(409);
+    });
+
+    it.each([
+      [
+        { Entreprise: true, Nom: 'Acme', Prenom: '', Civilite: '' },
+        {},
+        'entreprises',
+      ],
+      [{ Adresse1: '' }, {}, 'Adresse du donateur'],
+      [
+        { Nature: 'abandon', TypePaiement: '' },
+        { Article200: false, Article978: true },
+        'IFI',
+      ],
+    ])('refuse le don %j', async (don, reglages, message) => {
+      await pret(reglages);
+      const d = await creer(don);
+      const { body } = await emettre(d.PK_UUID).expect(409);
+      expect(body.message).toContain(message);
     });
   });
 });

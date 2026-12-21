@@ -6,6 +6,8 @@ import type { Precision } from './organismes';
 import { PRECISIONS, TYPES_ORGANISME } from './organismes';
 import type { Association } from './parametres.service';
 import { ParametresService } from './parametres.service';
+import type { Veille } from './veille-formulaires';
+import { VeilleFormulairesService } from './veille-formulaires';
 
 const FICHE: CleFiche = { XNom: 'Reçus fiscaux', XType: 'Configuration' };
 
@@ -24,6 +26,8 @@ type Fiche = Saisie & { Confirmation: Confirmation | null };
 export type RecusFiscaux = Fiche & {
   /** Ce qui empêche encore de délivrer un reçu ; vide : tout est prêt. */
   Manques: string[];
+  /** Suivi mensuel des modèles officiels. */
+  Veille: Veille;
 };
 
 const PAR_DEFAUT: Fiche = {
@@ -59,15 +63,17 @@ export class RecusFiscauxService {
   constructor(
     private readonly fiches: FichesXDataService,
     private readonly parametres: ParametresService,
+    private readonly veille: VeilleFormulairesService,
   ) {}
 
   async lire(): Promise<RecusFiscaux> {
-    const [enregistre, association] = await Promise.all([
+    const [enregistre, association, Veille] = await Promise.all([
       this.fiches.lireObjet<Fiche>(FICHE),
       this.parametres.lireAssociation(),
+      this.veille.etat(),
     ]);
     const fiche = { ...PAR_DEFAUT, ...enregistre };
-    return { ...fiche, Manques: manques(fiche, association) };
+    return { ...fiche, Manques: manques(fiche, association), Veille };
   }
 
   async modifier(dto: Saisie, par: string): Promise<RecusFiscaux> {

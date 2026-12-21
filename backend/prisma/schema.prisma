@@ -308,8 +308,24 @@ model Donateurs {
   ID_Don String @default("") @db.VarChar(255)
   Entreprise Boolean @default(false) // propre à Simply Web : `Nom` est alors la dénomination (à conserver si le schéma est régénéré)
   MembreUUID String? @db.Char(32) // propre à Simply Web : membre donateur, vidé s'il est supprimé (à conserver si le schéma est régénéré)
+  RecuUUID String? @db.Char(32) // propre à Simply Web : reçu fiscal en vigueur, vidé s'il est annulé (à conserver si le schéma est régénéré)
 
   @@index([MembreUUID])
+  @@index([RecuUUID])
+}
+
+// Table propre à Simply Web (absente de 4D) : reçus fiscaux des dons, à conserver si le schéma est régénéré
+model RecusFiscaux {
+  PK_UUID String @id @db.Char(32)
+  Numero String @unique @db.VarChar(20) // numéro d'ordre AAAA-NNNNN, jamais réutilisé
+  Rang Int @unique // ordre des sceaux, sans trou
+  Entreprise Boolean @default(false)
+  DateEmission DateTime @db.Date
+  Montant Decimal @db.Decimal(12, 2)
+  Contenu Json // tout ce qui est imprimé, figé à l'émission
+  Checksum String @db.VarChar(255)
+  DateAnnulation DateTime? @db.Date
+  Annulation Json? // Par, Motif
 }
 
 model CA {

@@ -66,7 +66,13 @@ export interface Don extends Details {
   } | null;
   /** Mouvement vérifié puis compensé par un inverse (chèque refusé) : le don ne compte plus. */
   Annule: boolean;
+  /** Reçu fiscal en vigueur ; tant qu'il existe, le don ne se modifie plus. */
+  Recu: { PK_UUID: string; Numero: string; DateEmission: string } | null;
+  /** Numéros des reçus annulés de ce don. */
+  RecusAnnules: string[];
 }
+
+type RecuLie = Prisma.RecusFiscauxGetPayload<object>;
 
 /** Dons reçus. Un don en argent entre en caisse dès son enregistrement, avec ou sans reçu fiscal. */
 @Injectable()
@@ -97,7 +103,7 @@ export class DonsService {
       });
     }
 
-    const [lignes, mouvements] = await Promise.all([
+    const [lignes, mouvements, recus] = await Promise.all([
       this.prisma.donateurs.findMany({
         where: { AND: conditions },
         orderBy: [
@@ -108,6 +114,7 @@ export class DonsService {
       this.prisma.$queryRaw<MouvementLie[]>`
         SELECT c.* FROM "Caisse" c
         JOIN "Donateurs" d ON d."PK_UUID" = c."ReglementUUID"`,
+      this.prisma.recusFiscaux.findMany(),
     ]);
     const parDon = new Map<string, MouvementLie[]>();
 
@@ -116,7 +123,18 @@ export class DonsService {
       parDon.set(don, [...(parDon.get(don) ?? []), m]);
     }
 
-    return lignes.map((l) => publier(l, parDon.get(l.PK_UUID)));
+    return lignes.map((l) => publier(l, parDon.get(l.PK_UUID), recus));
+  }
+
+  /** Imputation proposée pour un nouveau don : celle du dernier don en caisse, sinon « DONS ». */
+  async imputationProposee(): Promise<{ CodeImputation: string }> {
+    const [dernier] = await this.prisma.$queryRaw<{ CodeImputation: string }[]>`
+      SELECT c."CodeImputation" FROM "Caisse" c
+      JOIN "Donateurs" d ON d."PK_UUID" = c."ReglementUUID"
+      WHERE c."CodeImputation" <> '' AND c."AnnuleUUID" IS NULL
+      ORDER BY d."ID_Don" COLLATE "C" DESC
+      LIMIT 1`;
+    return { CodeImputation: dernier?.CodeImputation ?? 'DONS' };
   }
 
   async lire(id: string): Promise<Don> {
@@ -229,10 +247,16 @@ export class DonsService {
 
   /** Don encaissé puis rejeté, mouvement déjà vérifié : un mouvement inverse le compense. */
   async annuler(id: string, motif: string, par: string): Promise<Don> {
-    const { Mouvement, Annule } = await this.lire(id);
+    const { Mouvement, Annule, Recu } = await this.lire(id);
 
     if (Annule) {
       throw new ConflictException('Ce don est déjà annulé');
+    }
+
+    if (Recu) {
+      throw new ConflictException(
+        "Ce don a un reçu fiscal : annuler d'abord le reçu, puis le don",
+      );
     }
 
     if (!Mouvement?.Verifie) {
@@ -245,7 +269,7 @@ export class DonsService {
     return this.lire(id);
   }
 
-  private async relire(tx: Prisma.TransactionClient, id: string) {
+  async relire(tx: Prisma.TransactionClient, id: string): Promise<Don> {
     const ligne = await tx.donateurs.findUnique({ where: { PK_UUID: id } });
 
     if (!ligne) {
@@ -255,8 +279,16 @@ export class DonsService {
     return publier(
       ligne,
       await tx.caisse.findMany({ where: { ReglementUUID: id } }),
+      await recusDuDon(tx, id),
     );
   }
+}
+
+/** Reçus du don, annulés compris (leur contenu garde le don). */
+function recusDuDon(tx: Prisma.TransactionClient, id: string) {
+  return tx.$queryRaw<RecuLie[]>`
+    SELECT * FROM "RecusFiscaux"
+    WHERE "Contenu"->'Dons' @> ${JSON.stringify([{ PK_UUID: id }])}::jsonb`;
 }
 
 /** Verrouille le don, puis son mouvement : même ordre que l'annulation en caisse. */
@@ -274,6 +306,12 @@ async function verrouiller(tx: Prisma.TransactionClient, id: string) {
 
   if (avant.Annule) {
     throw new ConflictException('Ce don est annulé : il ne se modifie plus');
+  }
+
+  if (ligne.RecuUUID) {
+    throw new ConflictException(
+      "Ce don a un reçu fiscal : annuler d'abord le reçu (motif demandé), puis corriger le don",
+    );
   }
 
   return { avant, ligne, lie: mouvements.find((m) => !m.AnnuleUUID) };
@@ -415,8 +453,20 @@ function preparer(dto: DonDto) {
   };
 }
 
-function publier(l: Ligne, mouvements: MouvementLie[] = []): Don {
+function publier(
+  l: Ligne,
+  mouvements: MouvementLie[] = [],
+  recus: RecuLie[] = [],
+): Don {
   const lie = mouvements.find((m) => !m.AnnuleUUID);
+  const recu = l.RecuUUID && recus.find((r) => r.PK_UUID === l.RecuUUID);
+  const annules = recus.filter(
+    (r) =>
+      r.DateAnnulation &&
+      (r.Contenu as { Dons?: { PK_UUID: string }[] }).Dons?.some(
+        (d) => d.PK_UUID === l.PK_UUID,
+      ),
+  );
   return {
     PK_UUID: l.PK_UUID,
     ID_Don: l.ID_Don,
@@ -436,5 +486,13 @@ function publier(l: Ligne, mouvements: MouvementLie[] = []): Don {
         }
       : null,
     Annule: mouvements.some((m) => m.AnnuleUUID !== null),
+    Recu: recu
+      ? {
+          PK_UUID: recu.PK_UUID,
+          Numero: recu.Numero,
+          DateEmission: ecrireDate(recu.DateEmission),
+        }
+      : null,
+    RecusAnnules: annules.map((r) => r.Numero).sort(),
   };
 }

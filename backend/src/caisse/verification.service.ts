@@ -124,6 +124,17 @@ export class VerificationService {
           );
         }
 
+        if (
+          ligne.ReglementUUID &&
+          (await tx.donateurs.count({
+            where: { PK_UUID: ligne.ReglementUUID, RecuUUID: { not: null } },
+          }))
+        ) {
+          throw new ConflictException(
+            "Ce don a un reçu fiscal : annuler d'abord le reçu, depuis la liste des dons",
+          );
+        }
+
         if (await tx.caisse.findUnique({ where: { AnnuleUUID: id } })) {
           throw new ConflictException('Ce mouvement est déjà annulé');
         }

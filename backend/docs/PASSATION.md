@@ -144,7 +144,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
 - Fiche membre : onglets Activités (participations), Devis et Factures.
 - Devis (`src/devis`) : saisie commune avec les factures (`factures/SaisieCommune.tsx`, `LignesFacture.tsx`) ; listes lues par `useListe.ts`.
-- Factures (`src/factures`) : liste avec totaux, recherche, saisie d'un brouillon, totaux en direct, aperçu PDF, émission.
+- Factures (`src/factures`) : liste avec totaux HT, TVA, TTC et reste en haut (comme la caisse, demandé le 21/12/2026 ; fiche membre : total en bas), recherche, saisie d'un brouillon, totaux en direct, aperçu PDF, émission.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
 ## Fichiers (`src/fichiers`)
@@ -333,7 +333,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
   5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres de 4D : pas faits. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
 
-## Module Dons (étape 1 faite, `src/dons`)
+## Module Dons (étapes 1 et 2 faites, `src/dons`)
 - Lire `docs/ANALYSE_DONS.md` : cadre légal, décisions A à G (21/12/2026), étapes.
 - Routes : `GET /dons` (`annee`, `recherche` : chaque mot dans nom, prénom ou numéro), `GET`, `PUT /dons/:id`, `POST /dons`,
   `POST /dons/:id/retrait` (`Motif`, mouvement non vérifié), `POST /dons/:id/annulation` (`Motif`, mouvement vérifié : mouvement inverse).
@@ -349,7 +349,22 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   confirmation du droit (datée, initiales ; à refaire si le type ou les articles changent). `Manques` : ce qui bloquera les reçus. Signature : image
   `signature` de `/parametres/images` (absente de 4D). Écran Paramètres, Reçus fiscaux.
 - Interface : rubrique Dons (si `DonActif`), liste (année, recherche, totaux hors dons annulés, export CSV), fenêtre de saisie (membre facultatif, coordonnées
-  recopiées), bouton « Don n° … » en caisse. Reste : reçus (étapes 2 à 4 de l'analyse).
+  recopiées), bouton « Don n° … » en caisse. Imputation d'un nouveau don : celle du dernier don en caisse, sinon « DONS » (`GET /dons/imputation-proposee`,
+  demandé le 21/12/2026), facultative et modifiable.
+- Signature électronique des PDF : étudiée le 21/12/2026, **non retenue** pour l'instant (décision de l'utilisateur).
+- **Reçu des particuliers** (`recus.service.ts`, `recu-fiscal-pdf.ts`, étape 2 faite le 21/12/2026) : `GET /dons/:id/recu/apercu` (spécimen sans numéro, même si les
+  réglages sont incomplets), `POST /dons/:id/recu` (émission), `GET /dons/:id/recu` (PDF), `POST /dons/:id/recu/annulation` (`Motif`).
+  - Table web `RecusFiscaux` et colonne `Donateurs.RecuUUID` (reçu en vigueur), **à conserver si le schéma est régénéré**. `Contenu` : tout ce qui est imprimé, figé ;
+    `Dons` : liste, prête pour le reçu annuel. Numéro `AAAA-NNNNN` par année d'émission (verrou `Recus/numero`), `Rang` sans trou pour le sceau.
+  - PDF dessiné (A4, une page) avec toutes les mentions du 11580*05, renvois compris ; PDF/A-3b ; `Documents` `RefTable` 20, `RefUUID` = reçu, nom sans le donateur.
+  - Sceau `sceau-recu.ts` (`v1:`, JSON aux clés triées : jsonb ne garde pas l'ordre). **Contrôle des sceaux des reçus : pas encore fait** (avec l'étape 4).
+  - Refus : réglages incomplets (`Manques`), entreprise (étape 3), don annulé, adresse incomplète, IFI seule pour une autre nature que numéraire ou titres.
+  - Tant qu'un reçu vaut : don non modifiable, non retirable, non annulable (ni depuis la caisse). Annulation du reçu : PDF et numéro gardés (« annulé »), motif et initiales.
+  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), reçu des entreprises, reçu annuel, récapitulatif, registre.
+- **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
+  pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
+  imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).
+  Sans Internet : rien ne bloque, nouvel essai à la lecture suivante.
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).

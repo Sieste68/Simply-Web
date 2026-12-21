@@ -1,13 +1,23 @@
-import { Alert, Button, Card, Flex, Input, Segmented, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Flex,
+  Input,
+  Segmented,
+  Statistic,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
+import { formaterEuros } from '../montants';
 import { FenetreFacture } from './FenetreFacture';
 import { Graphique } from './Graphique';
 import type { FactureListe } from '../types';
 import { lireStatut, STATUT_EMISE, TYPES } from './statuts';
-import { TableFactures, valeur } from './TableFactures';
+import { TableFactures, totalFactures, valeur } from './TableFactures';
 import { useFactures } from './useFactures';
 
 const FILTRES = [
@@ -80,9 +90,27 @@ export function ListeFactures() {
           style={{ marginBottom: 16 }}
         />
       )}
+      <Flex gap={48} wrap role="group" aria-label="Totaux de la liste">
+        {(
+          [
+            ['Total HT', 'HT'],
+            ['TVA', 'TVA'],
+            ['Total TTC', 'TTC'],
+            ['Reste à payer', 'Reste'],
+          ] as const
+        ).map(([titre, champ]) => (
+          <Statistic
+            key={champ}
+            title={titre}
+            value={formaterEuros(totalFactures(factures, champ))}
+            styles={{ content: { fontSize: 20 } }}
+          />
+        ))}
+      </Flex>
       <TableFactures
         factures={factures}
         chargement={chargement}
+        totalEnBas={false}
         vide={
           recherche
             ? 'Aucun résultat pour cette recherche'

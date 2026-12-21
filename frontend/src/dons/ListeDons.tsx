@@ -27,19 +27,32 @@ import { libelleForme, libelleNature, nomDonateur } from './libelles';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
-  | { genre: 'retrait' | 'annulation'; don: Don };
+  | { genre: 'retrait' | 'annulation' | 'recu' | 'annulationRecu'; don: Don };
 
-/** Dons reçus ; les reçus fiscaux viendront ensuite. */
+/** Ce que l'écran des réglages des reçus signale. */
+interface EtatRecus {
+  Manques: string[];
+  Veille: { Changements: string[] };
+}
+
+/** Dons reçus et leurs reçus fiscaux (particuliers ; entreprises et reçu annuel à venir). */
 export function ListeDons() {
   const { message } = App.useApp();
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [annee, setAnnee] = useState<number>();
   const [fenetre, setFenetre] = useState<Fenetre>();
+  const [recus, setRecus] = useState<EtatRecus>();
   const { lignes, chargement, erreur, recharger } = useListe<Don>(
     '/dons',
     recherche ? { recherche } : {},
   );
+
+  useEffect(() => {
+    appeler<EtatRecus>('GET', '/parametres/recus-fiscaux')
+      .then(setRecus)
+      .catch(() => setRecus(undefined));
+  }, []);
 
   useEffect(() => {
     const minuterie = window.setTimeout(() => setRecherche(saisie.trim()), 250);
@@ -104,6 +117,24 @@ export function ListeDons() {
           onChange={(e) => setSaisie(e.target.value)}
         />
       </Flex>
+      {recus && recus.Manques.length > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          title="Reçus fiscaux pas encore possibles"
+          description={`À compléter dans Paramètres, Reçus fiscaux : ${recus.Manques.join(', ')}.`}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {recus?.Veille.Changements.map((c) => (
+        <Alert
+          key={c}
+          type="warning"
+          showIcon
+          title={c}
+          style={{ marginBottom: 16 }}
+        />
+      ))}
       {erreur && (
         <Alert
           type="error"
@@ -202,7 +233,7 @@ export function ListeDons() {
           },
           {
             title: 'Caisse',
-            width: 120,
+            width: 105,
             render: (_, d) =>
               d.Annule ? (
                 <Tag color="red">Annulé</Tag>
@@ -215,20 +246,75 @@ export function ListeDons() {
               ),
           },
           {
+            title: 'Reçu fiscal',
+            width: 150,
+            render: (_, d) => (
+              <>
+                {d.Recu ? (
+                  <>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={ICONES.pdf}
+                      href={`/api/dons/${d.PK_UUID}/recu`}
+                      target="_blank"
+                      style={{ paddingInline: 0 }}
+                    >
+                      {d.Recu.Numero}
+                    </Button>
+                    <div>
+                      <Button
+                        type="link"
+                        size="small"
+                        danger
+                        style={{ paddingInline: 0 }}
+                        onClick={() =>
+                          setFenetre({ genre: 'annulationRecu', don: d })
+                        }
+                      >
+                        Annuler le reçu
+                      </Button>
+                    </div>
+                  </>
+                ) : d.Annule ? (
+                  <Typography.Text type="secondary">-</Typography.Text>
+                ) : d.Entreprise ? (
+                  <Typography.Text type="secondary">À venir</Typography.Text>
+                ) : (
+                  <Button
+                    size="small"
+                    icon={ICONES.emettre}
+                    onClick={() => setFenetre({ genre: 'recu', don: d })}
+                  >
+                    Délivrer
+                  </Button>
+                )}
+                {d.RecusAnnules.length > 0 && (
+                  <div>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      Annulé : {d.RecusAnnules.join(', ')}
+                    </Typography.Text>
+                  </div>
+                )}
+              </>
+            ),
+          },
+          {
             title: 'Actions',
             align: 'right',
-            width: 210,
+            width: 190,
             render: (_, d) => (
               <>
                 <Button
                   type="link"
                   size="small"
-                  icon={d.Annule ? ICONES.afficher : ICONES.modifier}
+                  icon={d.Annule || d.Recu ? ICONES.afficher : ICONES.modifier}
                   onClick={() => setFenetre({ genre: 'saisie', don: d })}
                 >
-                  {d.Annule ? 'Voir' : 'Modifier'}
+                  {d.Annule || d.Recu ? 'Voir' : 'Modifier'}
                 </Button>
                 {!d.Annule &&
+                  !d.Recu &&
                   (d.Mouvement?.Verifie ? (
                     <Button
                       type="link"
@@ -262,6 +348,80 @@ export function ListeDons() {
           surFermeture={fermer}
           surEnregistrement={recharger}
         />
+      )}
+      {fenetre?.genre === 'recu' && (
+        <FenetreSaisie<object>
+          titre="Délivrer le reçu fiscal ?"
+          action={{ texte: 'Délivrer le reçu', icone: ICONES.emettre }}
+          valeurs={{}}
+          surFermeture={fermer}
+          enregistrer={async () => {
+            const don = await appeler<Don>(
+              'POST',
+              `/dons/${fenetre.don.PK_UUID}/recu`,
+            );
+            message.success(`Reçu fiscal n° ${don.Recu?.Numero} délivré`);
+            recharger();
+          }}
+        >
+          <p>
+            Don n° {fenetre.don.ID_Don} de {nomDonateur(fenetre.don)} :{' '}
+            <strong>{formaterEuros(fenetre.don.Montant)}</strong>,{' '}
+            {libelleNature(fenetre.don.Nature).toLowerCase()}, du{' '}
+            {dateFr(fenetre.don.DateDuDon)}.
+          </p>
+          <p>
+            <Button
+              icon={ICONES.afficher}
+              href={`/api/dons/${fenetre.don.PK_UUID}/recu/apercu`}
+              target="_blank"
+            >
+              Voir le spécimen
+            </Button>
+          </p>
+          <Alert
+            type="warning"
+            showIcon
+            title="Le reçu est numéroté, daté d'aujourd'hui et scellé : il ne se modifie plus."
+            description="Une erreur se corrige en annulant le reçu (son numéro et son PDF restent), puis en délivrant un nouveau reçu. Délivrer un reçu à tort expose l'association à l'amende de l'article 1740 A du code général des impôts."
+            style={{ marginBottom: 16 }}
+          />
+        </FenetreSaisie>
+      )}
+      {fenetre?.genre === 'annulationRecu' && fenetre.don.Recu && (
+        <FenetreSaisie<{ Motif: string }>
+          titre="Annuler ce reçu fiscal ?"
+          action={{
+            texte: 'Annuler le reçu',
+            icone: ICONES.annuler,
+            danger: true,
+          }}
+          valeurs={{}}
+          surFermeture={fermer}
+          enregistrer={async (motif) => {
+            await appeler(
+              'POST',
+              `/dons/${fenetre.don.PK_UUID}/recu/annulation`,
+              motif,
+            );
+            message.success('Reçu annulé');
+            recharger();
+          }}
+        >
+          <p>
+            Reçu n° <strong>{fenetre.don.Recu.Numero}</strong> du{' '}
+            {dateFr(fenetre.don.Recu.DateEmission)}, don n° {fenetre.don.ID_Don}{' '}
+            de {nomDonateur(fenetre.don)}.
+          </p>
+          <Alert
+            type="warning"
+            showIcon
+            title="Le reçu ne vaudra plus. Son PDF et son numéro restent, marqués « annulé »."
+            description="Prévenir le donateur : il ne doit pas utiliser ce reçu. Le don redevient modifiable ; un nouveau reçu aura un nouveau numéro."
+            style={{ marginBottom: 16 }}
+          />
+          <Motif />
+        </FenetreSaisie>
       )}
       {fenetre?.genre === 'retrait' && (
         <FenetreSaisie<{ Motif: string }>
@@ -361,6 +521,7 @@ function exporter(dons: Don[]): void {
       'Imputation',
       'Caisse vérifiée',
       'Annulé',
+      'Reçu fiscal',
     ],
     dons.map((d) => [
       d.ID_Don,
@@ -386,6 +547,7 @@ function exporter(dons: Don[]): void {
       d.Mouvement?.CodeImputation ?? '',
       !!d.Mouvement?.Verifie,
       d.Annule,
+      d.Recu?.Numero ?? '',
     ]),
   );
 }

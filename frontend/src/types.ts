@@ -405,4 +405,8 @@ export interface Don {
   } | null;
   /** Compensé par un mouvement inverse : ne compte plus. */
   Annule: boolean;
+  /** Reçu fiscal en vigueur : le don ne se modifie plus tant qu'il existe. */
+  Recu: { PK_UUID: string; Numero: string; DateEmission: string } | null;
+  /** Numéros des reçus annulés de ce don. */
+  RecusAnnules: string[];
 }

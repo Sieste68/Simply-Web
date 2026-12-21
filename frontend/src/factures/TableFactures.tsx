@@ -16,17 +16,24 @@ import {
   TYPES,
 } from './statuts';
 
-type Champ = 'HT' | 'TVA' | 'TTC' | 'Reste';
+export type Champ = 'HT' | 'TVA' | 'TTC' | 'Reste';
 
 /** Négatif pour un avoir : il se déduit des totaux de la liste. */
 export const valeur = (f: FactureListe, champ: Champ) =>
   f.Type === TYPE_AVOIR && f[champ] ? -f[champ] : f[champ];
+
+/** Total d'une liste, en centimes pour éviter les écarts d'arrondi ; un brouillon n'est pas encore à payer. */
+export const totalFactures = (factures: FactureListe[], champ: Champ) =>
+  factures
+    .filter((f) => champ !== 'Reste' || f.Statut >= STATUT_EMISE)
+    .reduce((s, f) => s + Math.round(valeur(f, champ) * 100), 0) / 100;
 
 /** Liste de factures, avec leurs totaux : écran Factures et fiche du membre. */
 export function TableFactures({
   factures,
   chargement,
   sansClient = false,
+  totalEnBas = true,
   vide,
   surOuverture,
   surChangement,
@@ -34,6 +41,8 @@ export function TableFactures({
   factures: FactureListe[];
   chargement: boolean;
   sansClient?: boolean;
+  /** Faux : les totaux sont affichés au-dessus, par l'écran. */
+  totalEnBas?: boolean;
   vide: string;
   surOuverture: (id: string) => void;
   surChangement: () => void;
@@ -41,12 +50,7 @@ export function TableFactures({
   const { message, modal } = App.useApp();
   /** Facture dont on ajoute un règlement, sans l'ouvrir. */
   const [aRegler, setARegler] = useState<FactureListe>();
-  const total = (champ: Champ) =>
-    // Sommes en centimes : pas d'écart d'arrondi
-    factures
-      // Un brouillon n'est pas encore à payer
-      .filter((f) => champ !== 'Reste' || f.Statut >= STATUT_EMISE)
-      .reduce((s, f) => s + Math.round(valeur(f, champ) * 100), 0) / 100;
+  const total = (champ: Champ) => totalFactures(factures, champ);
 
   const supprimer = (f: FactureListe) =>
     modal.confirm({
@@ -81,6 +85,7 @@ export function TableFactures({
         loading={chargement}
         dataSource={factures}
         scroll={{ x: sansClient ? 700 : 1130 }}
+        style={totalEnBas ? undefined : { marginTop: 16 }}
         pagination={{
           defaultPageSize: 50,
           hideOnSinglePage: sansClient,
@@ -204,6 +209,7 @@ export function TableFactures({
           },
         ]}
         summary={() =>
+          totalEnBas &&
           factures.length > 1 && (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={sansClient ? 3 : 4}>

@@ -8,15 +8,21 @@ import { ParametresController } from './parametres.controller';
 import { ParametresService } from './parametres.service';
 import { RecusFiscauxController } from './recus-fiscaux.controller';
 import { RecusFiscauxService } from './recus-fiscaux.service';
+import { VeilleFormulairesService } from './veille-formulaires';
 
 @Module({
   imports: [ConnexionModule],
-  controllers: [ParametresController, ImagesParametresController, RecusFiscauxController],
+  controllers: [
+    ParametresController,
+    ImagesParametresController,
+    RecusFiscauxController,
+  ],
   providers: [
     FichesXDataService,
     ParametresService,
     ImagesParametresService,
     RecusFiscauxService,
+    VeilleFormulairesService,
     FichiersService,
   ],
   exports: [ParametresService, ImagesParametresService, RecusFiscauxService],

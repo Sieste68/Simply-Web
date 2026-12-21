@@ -45,6 +45,8 @@ interface Saisie {
 type Fiche = Saisie & {
   Manques: string[];
   Confirmation: { Par: string; Date: string } | null;
+  /** Vérification mensuelle des modèles sur impots.gouv.fr. */
+  Veille: { Date: string | null; Changements: string[] };
 };
 
 const DATES = [
@@ -104,10 +106,33 @@ export function RecusFiscaux() {
             style={{ marginBottom: 16, maxWidth: 640 }}
           />
         ))}
+      {fiche?.Veille.Changements.map((c) => (
+        <Alert
+          key={c}
+          type="warning"
+          showIcon
+          title={c}
+          style={{ marginBottom: 16, maxWidth: 640 }}
+        />
+      ))}
+      {fiche && (
+        <Typography.Paragraph type="secondary" style={{ maxWidth: 640 }}>
+          Modèles officiels vérifiés chaque mois sur impots.gouv.fr (rien n'est
+          envoyé)
+          {fiche.Veille.Date
+            ? ` ; dernière vérification le ${dateFr(fiche.Veille.Date)}.`
+            : ' ; pas encore vérifiés.'}
+        </Typography.Paragraph>
+      )}
       <Formulaire<Saisie>
         chemin="/parametres/recus-fiscaux"
         lire={(reponse) => {
-          const { Manques: _, Confirmation: __, ...saisie } = reponse as Fiche;
+          const {
+            Manques: _,
+            Confirmation: __,
+            Veille: ___,
+            ...saisie
+          } = reponse as Fiche;
           return saisie;
         }}
         // Zone masquée ou date effacée : vide pour le serveur

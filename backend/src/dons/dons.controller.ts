@@ -2,15 +2,19 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   Post,
   Put,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
+import { enTeteTelechargement } from '../fichiers/fichiers.regles';
 import type { Don } from './dons.service';
 import { DonsService } from './dons.service';
+import { RecusService } from './recus.service';
 import {
   AnnulerDonDto,
   DonDto,
@@ -20,11 +24,20 @@ import {
 
 @Controller('dons')
 export class DonsController {
-  constructor(private readonly dons: DonsService) {}
+  constructor(
+    private readonly dons: DonsService,
+    private readonly recus: RecusService,
+  ) {}
 
   @Get()
   lister(@Query() dto: ListerDonsDto): Promise<Don[]> {
     return this.dons.lister(dto);
+  }
+
+  /** Déclarée avant `:id`, qui la prendrait sinon pour un identifiant. */
+  @Get('imputation-proposee')
+  imputationProposee(): Promise<{ CodeImputation: string }> {
+    return this.dons.imputationProposee();
   }
 
   @Get(':id')
@@ -66,5 +79,46 @@ export class DonsController {
     @CurrentUser('Initiales') par: string,
   ): Promise<Don> {
     return this.dons.annuler(id, dto.Motif, par);
+  }
+
+  /** Aperçu du reçu fiscal, marqué « SPÉCIMEN », sans numéro. */
+  @Get(':id/recu/apercu')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async apercu(@Param('id') id: string): Promise<StreamableFile> {
+    return new StreamableFile(await this.recus.apercu(id), {
+      type: 'application/pdf',
+      disposition: enTeteTelechargement('Reçu fiscal (spécimen).pdf', 'inline'),
+    });
+  }
+
+  @Post(':id/recu')
+  @HttpCode(200)
+  emettre(
+    @Param('id') id: string,
+    @CurrentUser('Initiales') par: string,
+  ): Promise<Don> {
+    return this.recus.emettre(id, par);
+  }
+
+  @Get(':id/recu')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async recu(@Param('id') id: string): Promise<StreamableFile> {
+    const { nom, contenu } = await this.recus.pdf(id);
+    return new StreamableFile(contenu, {
+      type: 'application/pdf',
+      disposition: enTeteTelechargement(nom, 'inline'),
+    });
+  }
+
+  @Post(':id/recu/annulation')
+  @HttpCode(200)
+  annulerRecu(
+    @Param('id') id: string,
+    @Body() dto: AnnulerDonDto,
+    @CurrentUser('Initiales') par: string,
+  ): Promise<Don> {
+    return this.recus.annuler(id, dto.Motif, par);
   }
 }

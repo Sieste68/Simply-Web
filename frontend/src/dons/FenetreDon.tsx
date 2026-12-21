@@ -21,7 +21,10 @@ import { ChampImputation } from '../paiement';
 import type { Don, FicheMembre, MembreListe } from '../types';
 import { FORMES, NATURES, NATURES_ENTREPRISE, PAIEMENTS } from './libelles';
 
-type Saisie = Omit<Don, 'PK_UUID' | 'ID_Don' | 'Mouvement' | 'Annule'> & {
+type Saisie = Omit<
+  Don,
+  'PK_UUID' | 'ID_Don' | 'Mouvement' | 'Annule' | 'Recu' | 'RecusAnnules'
+> & {
   CodeImputation: string;
 };
 
@@ -65,6 +68,8 @@ export function FenetreDon({
   const [don, setDon] = useState(connu);
   const [erreur, setErreur] = useState<string>();
   const options = useOptions();
+  /** Nouveau don : imputation du dernier don, à attendre avant d'ouvrir la saisie. */
+  const [imputation, setImputation] = useState<string>();
 
   useEffect(() => {
     if (!id || connu) return;
@@ -72,6 +77,17 @@ export function FenetreDon({
       .then(setDon)
       .catch((e: unknown) => setErreur(messageErreur(e)));
   }, [id, connu]);
+
+  useEffect(() => {
+    if (connu || id) return;
+    appeler<{ CodeImputation: string }>('GET', '/dons/imputation-proposee')
+      .then((r) => setImputation(r.CodeImputation))
+      .catch(() => setImputation(''));
+  }, [id, connu]);
+
+  if (!connu && !id && imputation === undefined) {
+    return <Spin fullscreen />;
+  }
 
   if (id && !don) {
     return erreur ? (
@@ -95,7 +111,11 @@ export function FenetreDon({
               Montant: don.Montant,
               CodeImputation: don.Mouvement?.CodeImputation ?? '',
             }
-          : { ...VIDE, Montant: undefined as unknown as number }
+          : {
+              ...VIDE,
+              Montant: undefined as unknown as number,
+              CodeImputation: imputation ?? '',
+            }
       }
       surFermeture={surFermeture}
       enregistrer={async (saisie) => {
@@ -118,6 +138,15 @@ export function FenetreDon({
           type="warning"
           showIcon
           title="Ce don est annulé : il ne se modifie plus."
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {don?.Recu && (
+        <Alert
+          type="info"
+          showIcon
+          title={`Reçu fiscal n° ${don.Recu.Numero} délivré`}
+          description="Le don ne se modifie plus. Pour le corriger : annuler le reçu depuis la liste (motif demandé), corriger le don, puis délivrer un nouveau reçu."
           style={{ marginBottom: 16 }}
         />
       )}
