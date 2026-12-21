@@ -6,8 +6,10 @@ import 'dayjs/locale/fr';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { ignorerGestionnaires } from './gestionnaires';
 
 dayjs.locale('fr');
+ignorerGestionnaires();
 
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>

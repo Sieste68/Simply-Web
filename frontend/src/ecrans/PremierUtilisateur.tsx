@@ -47,6 +47,7 @@ export function PremierUtilisateur({
         Aucun utilisateur n'existe encore. Créez le vôtre pour commencer.
       </Typography.Paragraph>
       <Form<SaisieUtilisateur>
+        data-gestionnaire-autorise
         layout="vertical"
         requiredMark={false}
         onFinish={creer}

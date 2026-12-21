@@ -75,6 +75,7 @@ export function Connexion({
         <Alert type="info" showIcon title={info} style={{ marginBottom: 16 }} />
       )}
       <Form
+        data-gestionnaire-autorise
         form={form}
         layout="vertical"
         requiredMark={false}

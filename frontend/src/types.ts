@@ -74,6 +74,22 @@ export interface FicheMembre {
   Contacts: Contact[];
 }
 
+export interface Activite {
+  PK_UUID: string;
+  Code: string;
+  Description: string;
+  Tarif: number;
+  /** En pourcentage : 20 pour 20 %. */
+  TauxTVA: number;
+  /** Vrai : prestation, sans dates. */
+  Prestation: boolean;
+  DateDebut: string | null;
+  DateFin: string | null;
+  /** « Quantité » à l'écran. */
+  Duree: number;
+  NbParticipations: number;
+}
+
 export interface Rib {
   Banque: string;
   IBAN: string;

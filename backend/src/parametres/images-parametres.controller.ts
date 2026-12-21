@@ -1,0 +1,52 @@
+import {
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Put,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { RECEPTION_PHOTO } from '../fichiers/fichiers.regles';
+import type { FichierRecu } from '../fichiers/fichiers.service';
+import type { NomImage } from './images-parametres.service';
+import { ImagesParametresService } from './images-parametres.service';
+
+/** `nom` : « logo » ou « rib » ; champ multipart « fichier ». */
+@Controller('parametres/images')
+export class ImagesParametresController {
+  constructor(private readonly images: ImagesParametresService) {}
+
+  @Get()
+  presentes(): Promise<Record<NomImage, boolean>> {
+    return this.images.presentes();
+  }
+
+  @Get(':nom')
+  @Header('Cache-Control', 'private, no-cache')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async lire(@Param('nom') nom: string): Promise<StreamableFile> {
+    const { contenu, type } = await this.images.lire(nom);
+    return new StreamableFile(contenu, { type });
+  }
+
+  @Put(':nom')
+  @HttpCode(204)
+  @UseInterceptors(FileInterceptor('fichier', RECEPTION_PHOTO))
+  enregistrer(
+    @Param('nom') nom: string,
+    @UploadedFile() fichier?: FichierRecu,
+  ): Promise<void> {
+    return this.images.enregistrer(nom, fichier);
+  }
+
+  @Delete(':nom')
+  @HttpCode(204)
+  supprimer(@Param('nom') nom: string): Promise<void> {
+    return this.images.supprimer(nom);
+  }
+}

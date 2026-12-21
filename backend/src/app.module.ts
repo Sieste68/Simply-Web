@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MailModule } from '@nestjs/mail';
+import { ActivitesModule } from './activites/activites.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConnexionModule } from './connexion/connexion.module';
@@ -39,6 +40,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     ConnexionModule,
     ParametresModule,
     MembresModule,
+    ActivitesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

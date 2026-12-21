@@ -52,6 +52,7 @@ export function MotDePasseOublie({
           : 'Un code sera envoyé à l’adresse e-mail de votre compte.'}
       </Typography.Paragraph>
       <Form<Saisie>
+        data-gestionnaire-autorise
         layout="vertical"
         requiredMark={false}
         initialValues={{ Initiales: initiales }}

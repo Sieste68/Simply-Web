@@ -102,7 +102,14 @@ export function estEnFrance(pays?: string): boolean {
 
 /** Position d'une adresse, ou null si elle n'est pas reconnue. */
 export async function localiser(
-  { Adresse1, CP, Ville, Pays }: Adresse,
+  {
+    Adresse1,
+    CP,
+    Ville,
+    Pays,
+  }: Pick<Adresse, 'Adresse1' | 'CP' | 'Ville'> & {
+    Pays?: string;
+  },
   signal: AbortSignal,
 ): Promise<Position | null> {
   const lieu = [Adresse1, CP, Ville].filter(Boolean).join(' ');

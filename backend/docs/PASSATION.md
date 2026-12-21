@@ -104,7 +104,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Routes `GET` et `PUT` : `/parametres/association`, `/facturation`, `/options`, `/inactivite` ; `GET /parametres/moyens-paiement`.
 - Association : SIREN tiré du SIRET ; n° de TVA calculé si `NumTVA` est absent de la requête, sinon contrôlé.
 - Facturation : `ExonerationTVA` = `aucune`, `293B` ou `261` (remplace Windependant et horsChampTVA) ; `Penalite` vide = texte
-  légal par défaut ; `MoyenPaiement` = code BT-81.
+  légal par défaut ; `MoyenPaiement` = code BT-81. `TauxTVA` : taux proposés (web, absent de 4D ; 20, 10, 5,5, 2,1 et 0 au départ),
+  triés sans doublon ; `TauxTVADefaut` (dans la liste) : taux d'une nouvelle activité, 0 si l'association est exonérée.
 - À contrôler **à l'émission de la facture** (comme Facture_controleCoherence) : IBAN obligatoire pour un virement (30, 58),
   SIRET, adresse et e-mail présents, n° de TVA obligatoire sans exonération et non imprimé si `261`.
 - Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire).
@@ -112,7 +113,10 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   20/12/2026 (`IBAN_Valider`, `ZCapitaliseChaine` ; **non testé dans 4D**).
 - **Abandonnés** : téléphone, site web, fax, pays, adresse du dossier de constitution, rappel automatique des impayés,
   sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
-- À faire : Logo et RIB (images), lettres types (mail de facture et conditions spécifiques seulement).
+- **Logo et image du RIB** : `GET /parametres/images` (présence), `GET`, `PUT`, `DELETE /parametres/images/logo` et `/rib`. Fiches XData
+  « Logo » et « RIB » comme dans 4D, chemin dans `XImage`, fichiers dans `images/`. JPEG ou PNG (WebP exclu : PDF des factures), 5 Mo.
+- **Lettres types** : `GET`, `PUT /parametres/lettres-types` ; `MailFacture` (e-mail de facture) et `ConditionsSpecifiques` (pied
+  des devis) seulement, en texte simple. Reprise 4D : `mailFacture`, `conditionsSpecifiques`, balises de style à retirer.
 
 ## Interface (commencée, `frontend`)
 - Démarrage : base Docker, puis `npm run start:dev` dans `backend` et `npm run dev` dans `frontend` ; http://localhost:5173.
@@ -124,12 +128,16 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - **Services externes gratuits, sans clé, appelés par le navigateur** (`src/membre/geo.ts`) : IGN `data.geopf.fr` (Base Adresse
   Nationale, France seulement, **une demande par seconde**) pour l'aide à la saisie et la position ;
   `geo.api.gouv.fr` pour les villes d'un code postal ; OpenStreetMap (Nominatim) pour les adresses à l'étranger et la carte. L'adresse leur est envoyée, jamais le nom.
-  Carte affichée à la demande ou après le choix d'une proposition. Sans connexion : saisie à la main, rien n'est bloqué.
+  Carte dans chaque fenêtre d'adresse (et l'adresse de l'association) : position de la proposition choisie, sinon
+  demandée au service à l'ouverture ou après 1,5 s de pause dans la frappe (coordonnées non enregistrées : pas de colonne dans 4D). Sans connexion : saisie à la main, rien n'est bloqué.
 - Filtre `inactifs` nommé « Cohérence », comme dans 4D.
 - `inactivite.ts` : ferme la session après le délai du serveur, la garde ouverte pendant une saisie, commun aux onglets.
-- **Paramètres** (`src/parametres`) : association, facturation, messagerie (+ message d'essai), options, sécurité (inactivité).
+- Utilisateurs : modification, mot de passe, suppression (son propre compte exclu).
+- Activités (`src/activites`) : liste, filtre, recherche, création, modification, duplication, suppression.
+- Sur téléphone, les rubriques sont sous un bouton « Menu ».
+- **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité).
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
-- À faire : logo, RIB et lettres types dans les paramètres, participations et factures dans la fiche membre, modification, mot de passe et suppression des utilisateurs.
+- À faire : participations et factures dans la fiche membre.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
 ## Fichiers (`src/fichiers`)
@@ -176,6 +184,17 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   et référence, date et totaux des factures et devis gardés (justificatifs comptables). Les fiches du CA (`CA_Membres`) gardent leur copie du nom, comme dans 4D.
 - À faire : import, filtre « factures non payées ».
 
+## Module Activités (fait sans les participations, `src/activites`)
+- Routes : `GET /activites` (`filtre` = `toutes`, `avenir` ; `recherche` dans code et description), `GET`, `PUT`, `DELETE /activites/:id`, `POST`.
+- Nouvelle activité : quantité 1, taux de TVA par défaut des paramètres ; taux choisi dans la liste (taux libre côté serveur, 0 à 100).
+- `Code` obligatoire et unique (casse et accents ignorés) ; `Duree` s'appelle « Quantité » à l'écran, comme dans 4D.
+- Prestation = sans dates ; une activité sans aucune date devient une prestation (4D). Fin avant début refusée (accepté dans 4D).
+- Duplication : faite par l'interface, code à saisir (4D met « - », impossible deux fois avec un code unique).
+- `DELETE` supprime aussi les participations, comme 4D, mais seulement si `?participations=` donne leur nombre exact, sinon 409.
+- TVA : association exonérée → taux forcé à 0 par le serveur, zone grisée à l'écran (`WIndependantSetTVA`). Les activités
+  enregistrées avant l'exonération gardent leur taux jusqu'à modification : **les factures devront aussi forcer 0**.
+- À faire : participations (inscription, présence), export de la liste, impression des présents.
+
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
 - Conséquence : la sauvegarde ne peut pas être chiffrée avec `CLE_CHIFFREMENT` elle-même (la clé serait enfermée dedans).
@@ -186,8 +205,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
-3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~ (reste Logo, RIB, lettres types).
-4. Membres (en cours) → Activités/Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
+3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
+4. Membres (en cours) → ~~Activités~~ → Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
 

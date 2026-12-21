@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -19,6 +22,7 @@ describe('Paramètres (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let cookie: string;
+  let dossier: string;
 
   const http = () => request(app.getHttpServer());
   const lire = (nom: string) =>
@@ -45,10 +49,14 @@ describe('Paramètres (e2e)', () => {
     Assureur: 'MAIF',
     PoliceAssurance: 'n° 123',
     ExonerationTVA: '293B',
+    TauxTVA: [20, 10],
+    TauxTVADefaut: 10,
   };
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    dossier = await mkdtemp(join(tmpdir(), 'simplyweb-'));
+    process.env.DOSSIER_FICHIERS = dossier;
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -81,9 +89,12 @@ describe('Paramètres (e2e)', () => {
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });
 
-  afterAll(() => app?.close());
+  afterAll(async () => {
+    await app?.close();
+    await rm(dossier, { recursive: true, force: true });
+  });
 
-  it.each(['association', 'facturation', 'options', 'inactivite'])(
+  it.each(['association', 'facturation', 'lettres-types', 'options', 'inactivite'])(
     'exige une connexion pour %s',
     async (nom) => {
       await http().get(`/parametres/${nom}`).expect(401);
@@ -96,6 +107,8 @@ describe('Paramètres (e2e)', () => {
     expect((await lire('facturation')).body).toMatchObject({
       MoyenPaiement: '1',
       ExonerationTVA: 'aucune',
+      TauxTVA: [20, 10, 5.5, 2.1, 0],
+      TauxTVADefaut: 20,
     });
     expect((await lire('options')).body).toEqual({
       DonActif: true,
@@ -167,8 +180,23 @@ describe('Paramètres (e2e)', () => {
     { BIC: 'ABC' },
     { MoyenPaiement: '99' },
     { ExonerationTVA: 'toutes' },
+    { TauxTVA: [] },
+    { TauxTVA: [101] },
+    { TauxTVA: [5.555] },
+    { TauxTVA: ['20'] },
+    { TauxTVADefaut: 5.5 },
+    { TauxTVADefaut: undefined },
   ])('refuse une facturation avec %j', (erreur) =>
     ecrire('facturation', { ...facturation, ...erreur }).expect(400));
+
+  it('trie les taux de TVA et retire les doublons', async () => {
+    const { body } = await ecrire('facturation', {
+      ...facturation,
+      TauxTVA: [5.5, 20, 0, 5.5],
+      TauxTVADefaut: 0,
+    }).expect(200);
+    expect(body).toMatchObject({ TauxTVA: [20, 5.5, 0], TauxTVADefaut: 0 });
+  });
 
   it("n'affiche pas les Post-it au démarrage s'ils sont désactivés", async () => {
     const options = (await lire('options')).body;
@@ -192,6 +220,59 @@ describe('Paramètres (e2e)', () => {
       data: { DerniereActivite: new Date(Date.now() - 6 * 60_000) },
     });
     await http().get('/utilisateurs').set('Cookie', cookie).expect(401);
+  });
+
+  it('garde les lettres types et leurs retours à la ligne', async () => {
+    expect((await lire('lettres-types')).body).toEqual({
+      MailFacture: '',
+      ConditionsSpecifiques: '',
+    });
+    const textes = {
+      MailFacture: 'Bonjour,\n\nVotre facture est jointe.\n',
+      ConditionsSpecifiques: '',
+    };
+    await ecrire('lettres-types', textes).expect(200);
+    expect((await lire('lettres-types')).body).toEqual(textes);
+    await ecrire('lettres-types', { MailFacture: 'seul' }).expect(400);
+  });
+
+  describe('images', () => {
+    const PNG = Buffer.from('\x89PNG\r\n\x1a\nimage', 'latin1');
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]);
+    const url = (nom: string) => `/parametres/images/${nom}`;
+    const envoyer = (nom: string, contenu: Buffer) =>
+      http().put(url(nom)).set('Cookie', cookie).attach('fichier', contenu, 'x');
+    const fichiers = async () =>
+      (await readdir(dossier, { recursive: true, withFileTypes: true })).filter(
+        (f) => f.isFile(),
+      ).length;
+
+    it('enregistre, remplace et supprime le logo, sans toucher au RIB', async () => {
+      const avant = await fichiers();
+      await http().get(url('logo')).expect(401);
+      await http().get(url('logo')).set('Cookie', cookie).expect(404);
+      await envoyer('rib', JPEG).expect(204);
+      await envoyer('logo', JPEG).expect(204);
+      await envoyer('logo', PNG).expect(204);
+      expect(await fichiers()).toBe(avant + 2);
+      const lu = await http().get(url('logo')).set('Cookie', cookie).expect(200);
+      expect(lu.headers['content-type']).toBe('image/png');
+      expect(lu.body).toEqual(PNG);
+      expect((await lire('images')).body).toEqual({ logo: true, rib: true });
+      await http().delete(url('logo')).set('Cookie', cookie).expect(204);
+      expect((await lire('images')).body).toEqual({ logo: false, rib: true });
+      expect(await fichiers()).toBe(avant + 1);
+    });
+
+    it('refuse un autre format et un autre nom', async () => {
+      const avant = await fichiers();
+      await envoyer('logo', Buffer.from('<svg/>')).expect(400);
+      await envoyer('logo', Buffer.from('RIFF0000WEBP')).expect(400);
+      await envoyer('autre', PNG).expect(404);
+      await envoyer('constructor', PNG).expect(404);
+      await http().put(url('logo')).set('Cookie', cookie).expect(400);
+      expect(await fichiers()).toBe(avant);
+    });
   });
 
   it('ne crée qu’une fiche, même sur des écritures simultanées', async () => {

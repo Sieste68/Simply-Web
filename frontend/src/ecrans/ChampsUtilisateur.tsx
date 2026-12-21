@@ -28,6 +28,16 @@ export function ChampsUtilisateur() {
       >
         <Input maxLength={5} autoFocus autoComplete="username" />
       </Form.Item>
+      <ChampsIdentite />
+      <ChampsMotDePasse />
+    </>
+  );
+}
+
+/** Zones modifiables après la création. */
+export function ChampsIdentite() {
+  return (
+    <>
       <Flex gap={16}>
         <Form.Item
           name="Nom"
@@ -69,7 +79,6 @@ export function ChampsUtilisateur() {
       >
         <Input autoComplete="email" />
       </Form.Item>
-      <ChampsMotDePasse />
     </>
   );
 }

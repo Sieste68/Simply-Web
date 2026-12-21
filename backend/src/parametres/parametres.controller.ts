@@ -3,6 +3,7 @@ import { DelaiInactiviteService } from '../connexion/delai-inactivite.service';
 import {
   ModifierAssociationDto,
   ModifierFacturationDto,
+  ModifierLettresTypesDto,
   ModifierInactiviteDto,
   ModifierOptionsDto,
 } from './dto/parametres.dto';
@@ -10,6 +11,7 @@ import { MOYENS_PAIEMENT } from './parametres.regles';
 import type {
   Association,
   Facturation,
+  LettresTypes,
   Options,
 } from './parametres.service';
 import { ParametresService } from './parametres.service';
@@ -49,6 +51,18 @@ export class ParametresController {
   @Get('moyens-paiement')
   moyensPaiement(): typeof MOYENS_PAIEMENT {
     return MOYENS_PAIEMENT;
+  }
+
+  @Get('lettres-types')
+  lireLettresTypes(): Promise<LettresTypes> {
+    return this.parametres.lireLettresTypes();
+  }
+
+  @Put('lettres-types')
+  modifierLettresTypes(
+    @Body() dto: ModifierLettresTypesDto,
+  ): Promise<LettresTypes> {
+    return this.parametres.modifierLettresTypes(dto);
   }
 
   @Get('options')

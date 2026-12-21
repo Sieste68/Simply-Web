@@ -85,6 +85,12 @@ export function App() {
     case 'connexion':
       return <Connexion avis={etat.avis} surConnexion={entrer} />;
     case 'application':
-      return <Cadre utilisateur={etat.utilisateur} surSortie={sortir} />;
+      return (
+        <Cadre
+          utilisateur={etat.utilisateur}
+          surModification={entrer}
+          surSortie={sortir}
+        />
+      );
   }
 }

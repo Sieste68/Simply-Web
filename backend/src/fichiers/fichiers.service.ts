@@ -22,7 +22,7 @@ export class FichiersService {
 
   /** Renvoie le chemin relatif à enregistrer en base. */
   async enregistrer(
-    dossier: 'photos' | 'documents',
+    dossier: 'photos' | 'documents' | 'images',
     contenu: Buffer,
   ): Promise<string> {
     const nom = nouvelUuid();

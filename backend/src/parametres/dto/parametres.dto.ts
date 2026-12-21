@@ -1,8 +1,12 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -122,6 +126,22 @@ export class ModifierFacturationDto {
 
   @IsIn(EXONERATIONS_TVA, { message: 'Exonération de TVA inconnue' })
   ExonerationTVA: (typeof EXONERATIONS_TVA)[number];
+
+  /** Taux proposés pour les activités, en pourcentage (20 pour 20 %). */
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Indiquez au moins un taux de TVA' })
+  @ArrayMaxSize(20)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { each: true, message: 'Un taux de TVA a plus de 2 décimales' },
+  )
+  @Min(0, { each: true, message: 'Un taux de TVA est inférieur à 0' })
+  @Max(100, { each: true, message: 'Un taux de TVA dépasse 100' })
+  TauxTVA: number[];
+
+  /** Taux d'une nouvelle activité ; doit faire partie de TauxTVA. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  TauxTVADefaut: number;
 }
 
 export class ModifierOptionsDto {
@@ -148,6 +168,19 @@ export class ModifierOptionsDto {
   @Min(1)
   @Max(3650)
   PostItDelaiJours: number;
+}
+
+/** Textes libres, retours à la ligne gardés ; vides : rien n'est ajouté. */
+export class ModifierLettresTypesDto {
+  /** Message qui accompagne une facture envoyée par e-mail. */
+  @IsString()
+  @MaxLength(10_000)
+  MailFacture: string;
+
+  /** Ajoutées au pied des devis. */
+  @IsString()
+  @MaxLength(10_000)
+  ConditionsSpecifiques: string;
 }
 
 export class ModifierInactiviteDto {

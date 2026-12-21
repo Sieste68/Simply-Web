@@ -5,19 +5,32 @@ import {
   Card,
   Flex,
   Form,
+  Input,
   Modal,
+  Popconfirm,
   Table,
   Typography,
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
+import { FenetreSaisie } from '../membre/FenetreSaisie';
 import type { Utilisateur } from '../types';
-import { ChampsUtilisateur } from './ChampsUtilisateur';
+import { ChampsMotDePasse } from './ChampsMotDePasse';
+import { ChampsIdentite, ChampsUtilisateur } from './ChampsUtilisateur';
 import type { SaisieUtilisateur } from './ChampsUtilisateur';
 
 /** Personnes qui peuvent se connecter ; sans lien avec les membres, comme dans 4D. */
-export function ListeUtilisateurs() {
+export function ListeUtilisateurs({
+  connecte,
+  surModification,
+}: {
+  connecte: Utilisateur;
+  surModification: (utilisateur: Utilisateur) => void;
+}) {
+  const { message } = App.useApp();
+  const [modifie, setModifie] = useState<Utilisateur>();
+  const [motDePasse, setMotDePasse] = useState<Utilisateur>();
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string>();
@@ -37,6 +50,17 @@ export function ListeUtilisateurs() {
   }, []);
 
   useEffect(() => void charger(), [charger]);
+
+  const supprimer = async ({ PK_UUID, Prenom, Nom }: Utilisateur) => {
+    try {
+      await appeler('DELETE', `/utilisateurs/${PK_UUID}`);
+      message.success(`${Prenom} ${Nom} : utilisateur supprimé`);
+    } catch (e) {
+      message.error(messageErreur(e));
+    }
+
+    await charger();
+  };
 
   return (
     <Card>
@@ -69,13 +93,59 @@ export function ListeUtilisateurs() {
         size="middle"
         loading={chargement}
         dataSource={utilisateurs}
-        scroll={{ x: 600 }}
+        scroll={{ x: 1000 }}
         pagination={false}
         columns={[
           { title: 'Initiales', dataIndex: 'Initiales', width: 120 },
           { title: 'Nom', dataIndex: 'Nom' },
           { title: 'Prénom', dataIndex: 'Prenom' },
           { title: 'Adresse e-mail', dataIndex: 'Email' },
+          {
+            title: 'Actions',
+            align: 'right',
+            width: 370,
+            render: (_, u) => (
+              <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.modifier}
+                  onClick={() => setModifie(u)}
+                >
+                  Modifier
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.motDePasse}
+                  onClick={() => setMotDePasse(u)}
+                >
+                  Mot de passe
+                </Button>
+                <Popconfirm
+                  title={`Supprimer ${u.Prenom} ${u.Nom} ?`}
+                  description="Cette personne ne pourra plus se connecter."
+                  okText="Supprimer"
+                  onConfirm={() => supprimer(u)}
+                >
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    icon={ICONES.supprimer}
+                    disabled={u.PK_UUID === connecte.PK_UUID}
+                    title={
+                      u.PK_UUID === connecte.PK_UUID
+                        ? 'Vous ne pouvez pas supprimer votre propre compte'
+                        : undefined
+                    }
+                  >
+                    Supprimer
+                  </Button>
+                </Popconfirm>
+              </>
+            ),
+          },
         ]}
       />
       <NouvelUtilisateur
@@ -86,6 +156,68 @@ export function ListeUtilisateurs() {
           void charger();
         }}
       />
+      {modifie && (
+        <FenetreSaisie<Pick<Utilisateur, 'Nom' | 'Prenom' | 'Email'>>
+          titre="Modifier l'utilisateur"
+          valeurs={{
+            Nom: modifie.Nom,
+            Prenom: modifie.Prenom,
+            Email: modifie.Email,
+          }}
+          enregistrer={async (saisie) => {
+            const nouveau = await appeler<Utilisateur>(
+              'PATCH',
+              `/utilisateurs/${modifie.PK_UUID}`,
+              saisie,
+            );
+            if (nouveau.PK_UUID === connecte.PK_UUID) surModification(nouveau);
+            void charger();
+          }}
+          surFermeture={() => setModifie(undefined)}
+        >
+          <Form.Item
+            label="Initiales"
+            extra="Elles servent à se connecter et ne peuvent pas être modifiées."
+          >
+            <Input disabled value={modifie.Initiales} aria-label="Initiales" />
+          </Form.Item>
+          <ChampsIdentite />
+        </FenetreSaisie>
+      )}
+      {motDePasse && (
+        <FenetreSaisie<Pick<SaisieUtilisateur, 'MotDePasse' | 'Confirmation'>>
+          titre={`Mot de passe de ${motDePasse.Prenom} ${motDePasse.Nom}`}
+          valeurs={{}}
+          enregistrer={async (saisie) => {
+            await appeler(
+              'PATCH',
+              `/utilisateurs/${motDePasse.PK_UUID}/mot-de-passe`,
+              saisie,
+            );
+            message.success('Mot de passe changé');
+          }}
+          surFermeture={() => setMotDePasse(undefined)}
+        >
+          <Alert
+            type="info"
+            showIcon
+            title={
+              motDePasse.PK_UUID === connecte.PK_UUID
+                ? 'Vos connexions sur les autres postes seront fermées.'
+                : 'Cette personne sera déconnectée de tous ses postes.'
+            }
+            style={{ marginBottom: 16 }}
+          />
+          {motDePasse.PK_UUID === connecte.PK_UUID ? (
+            // Son propre mot de passe : le gestionnaire peut l'enregistrer
+            <div data-gestionnaire-autorise>
+              <ChampsMotDePasse />
+            </div>
+          ) : (
+            <ChampsMotDePasse />
+          )}
+        </FenetreSaisie>
+      )}
     </Card>
   );
 }

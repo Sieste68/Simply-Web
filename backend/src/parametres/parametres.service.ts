@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   ModifierAssociationDto,
   ModifierFacturationDto,
+  ModifierLettresTypesDto,
   ModifierOptionsDto,
 } from './dto/parametres.dto';
 import { CleFiche, FichesXDataService } from './fiches-xdata.service';
@@ -16,6 +17,7 @@ const XType = 'Configuration';
 const ASSOCIATION: CleFiche = { XNom: 'Association', XType };
 const FACTURATION: CleFiche = { XNom: 'Facturation', XType };
 const OPTIONS: CleFiche = { XNom: 'Options', XType };
+const LETTRES_TYPES: CleFiche = { XNom: 'Lettres types', XType };
 
 /** Objets simples, de même contenu que les DTO. */
 type Champs<T> = { [K in keyof T]: T[K] };
@@ -23,6 +25,7 @@ type SaisieAssociation = Champs<ModifierAssociationDto>;
 type FicheAssociation = Required<SaisieAssociation>;
 export type Facturation = Champs<ModifierFacturationDto>;
 export type Options = Champs<ModifierOptionsDto>;
+export type LettresTypes = Champs<ModifierLettresTypesDto>;
 
 /** SIREN : 9 premiers chiffres du SIRET, non enregistré. */
 export type Association = FicheAssociation & { SIREN: string };
@@ -48,6 +51,9 @@ const FACTURATION_PAR_DEFAUT: Facturation = {
   Assureur: '',
   PoliceAssurance: '',
   ExonerationTVA: 'aucune',
+  // Taux français en vigueur (absents de 4D, où le taux se saisit sur chaque activité)
+  TauxTVA: [20, 10, 5.5, 2.1, 0],
+  TauxTVADefaut: 20,
 };
 
 const OPTIONS_PAR_DEFAUT: Options = {
@@ -105,8 +111,30 @@ export class ParametresService {
       throw new BadRequestException("L'IBAN n'est pas valide");
     }
 
-    await this.fiches.ecrireObjet(FACTURATION, { ...dto });
+    // Sans doublon, du plus fort au plus faible
+    const TauxTVA = [...new Set(dto.TauxTVA)].sort((a, b) => b - a);
+
+    if (!TauxTVA.includes(dto.TauxTVADefaut)) {
+      throw new BadRequestException(
+        'Le taux de TVA par défaut doit faire partie de la liste',
+      );
+    }
+
+    await this.fiches.ecrireObjet(FACTURATION, { ...dto, TauxTVA });
     return this.lireFacturation();
+  }
+
+  async lireLettresTypes(): Promise<LettresTypes> {
+    return {
+      MailFacture: '',
+      ConditionsSpecifiques: '',
+      ...(await this.fiches.lireObjet<LettresTypes>(LETTRES_TYPES)),
+    };
+  }
+
+  async modifierLettresTypes(dto: LettresTypes): Promise<LettresTypes> {
+    await this.fiches.ecrireObjet(LETTRES_TYPES, { ...dto });
+    return this.lireLettresTypes();
   }
 
   async lireOptions(): Promise<Options> {

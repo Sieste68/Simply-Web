@@ -3,6 +3,8 @@ import { ICONES } from '../icones';
 import type { Utilisateur } from '../types';
 import { Association } from './Association';
 import { Facturation } from './Facturation';
+import { Images } from './Images';
+import { LettresTypes } from './LettresTypes';
 import { Messagerie } from './Messagerie';
 import { Options } from './Options';
 import { Securite } from './Securite';
@@ -29,6 +31,18 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
             label: 'Facturation',
             icon: ICONES.facturation,
             children: <Facturation />,
+          },
+          {
+            key: 'images',
+            label: 'Logo et RIB',
+            icon: ICONES.images,
+            children: <Images />,
+          },
+          {
+            key: 'textes',
+            label: 'Lettres types',
+            icon: ICONES.textes,
+            children: <LettresTypes />,
           },
           {
             key: 'messagerie',

@@ -23,17 +23,44 @@ export class FichesXDataService {
     return (fiche?.XObjet as Partial<T> | null | undefined) ?? null;
   }
 
-  ecrireObjet(cle: CleFiche, objet: object): Promise<void> {
-    return this.ecrire(cle, { XObjet: objet as Prisma.InputJsonObject });
+  async ecrireObjet(cle: CleFiche, objet: object): Promise<void> {
+    await this.ecrire(cle, { XObjet: objet as Prisma.InputJsonObject });
   }
 
-  /** Crée ou met à jour la fiche. Le verrou évite deux créations simultanées. */
+  /** Chemin du fichier image, ou null. */
+  async lireImage(cle: CleFiche): Promise<string | null> {
+    const fiche = await this.prisma.xData.findFirst({
+      where: { XNom: cle.XNom, XType: cle.XType },
+      select: { XImage: true },
+    });
+    return fiche?.XImage || null;
+  }
+
+  /** Enregistre le chemin de l'image et renvoie l'ancien, dont le fichier est à effacer. */
+  remplacerImage(
+    cle: CleFiche,
+    XImage: string | null,
+  ): Promise<string | null> {
+    return this.ecrire(cle, { XImage });
+  }
+
+  /**
+   * Crée ou met à jour la fiche. Le verrou évite deux créations simultanées.
+   * Renvoie le chemin de l'image avant l'écriture.
+   */
   async ecrire(
     { XNom, XType }: CleFiche,
-    valeurs: Pick<Prisma.XDataUncheckedCreateInput, 'XObjet' | 'XEntier'>,
-  ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    valeurs: Pick<
+      Prisma.XDataUncheckedCreateInput,
+      'XObjet' | 'XEntier' | 'XImage'
+    >,
+  ): Promise<string | null> {
+    return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`XData/${XType}/${XNom}`}))`;
+      const avant = await tx.xData.findFirst({
+        where: { XNom, XType },
+        select: { XImage: true },
+      });
       const { count } = await tx.xData.updateMany({
         where: { XNom, XType },
         data: valeurs,
@@ -44,6 +71,8 @@ export class FichesXDataService {
           data: { PK_UUID: nouvelUuid(), XNom, XType, ...valeurs },
         });
       }
+
+      return avant?.XImage ?? null;
     });
   }
 }

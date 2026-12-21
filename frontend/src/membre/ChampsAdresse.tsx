@@ -1,9 +1,25 @@
-import { AutoComplete, Checkbox, Col, Form, Input, Row } from 'antd';
+import {
+  AutoComplete,
+  Checkbox,
+  Col,
+  Form,
+  Input,
+  Row,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import type { Adresse } from '../types';
 import { CartePosition } from './Carte';
-import { estEnFrance, proposerAdresses, villesDuCodePostal } from './geo';
-import type { Proposition } from './geo';
+import {
+  estEnFrance,
+  localiser,
+  proposerAdresses,
+  villesDuCodePostal,
+} from './geo';
+import type { Position, Proposition } from './geo';
+
+/** Pause dans la frappe avant de chercher la position d'une adresse saisie à la main. */
+const PAUSE_LOCALISATION = 1_500;
 
 /** Zones d'une adresse, avec l'aide à la saisie si Internet est disponible. */
 export function ChampsAdresse({
@@ -18,12 +34,18 @@ export function ChampsAdresse({
   const Adresse1 = Form.useWatch('Adresse1', form);
   const CP = Form.useWatch('CP', form);
   const Ville = Form.useWatch('Ville', form);
-  const enFrance = estEnFrance(Form.useWatch('Pays', form));
+  const Pays = Form.useWatch('Pays', form);
+  const enFrance = estEnFrance(Pays);
   const [recherche, setRecherche] = useState('');
   const [propositions, setPropositions] = useState<Proposition[]>([]);
   const [villes, setVilles] = useState<string[]>([]);
   const [choisie, setChoisie] = useState<Proposition>();
   const [indisponible, setIndisponible] = useState(false);
+  /** Position trouvée pour une adresse (clé), null si inconnue, « echec » sans service. */
+  const [localisee, setLocalisee] = useState<{
+    cle: string;
+    position: Position | null | 'echec';
+  }>();
 
   useEffect(() => {
     setPropositions([]);
@@ -67,14 +89,39 @@ export function ChampsAdresse({
     return () => annulation.abort();
   }, [CP, cpConnu, enFrance, form]);
 
-  // La carte disparaît dès que l'adresse choisie est retouchée
-  const position =
+  // Position de la proposition choisie, tant qu'elle n'est pas retouchée
+  const positionChoisie =
     choisie &&
     choisie.Adresse1 === Adresse1 &&
     choisie.CP === CP &&
     choisie.Ville === Ville
       ? choisie.position
       : undefined;
+  const cle = [Adresse1, CP, Ville, Pays].map((v) => v?.trim() ?? '').join('|');
+  const complete = !!Adresse1?.trim() && !!(CP?.trim() || Ville?.trim());
+
+  // Adresse enregistrée ou saisie à la main : position demandée au service
+  useEffect(() => {
+    if (!complete || positionChoisie) return;
+    const annulation = new AbortController();
+    const minuterie = window.setTimeout(() => {
+      localiser({ Adresse1, CP, Ville, Pays }, annulation.signal)
+        .then((position) => setLocalisee({ cle, position }))
+        .catch(() => {
+          if (!annulation.signal.aborted) {
+            setLocalisee({ cle, position: 'echec' });
+          }
+        });
+    }, PAUSE_LOCALISATION);
+    return () => {
+      window.clearTimeout(minuterie);
+      annulation.abort();
+    };
+  }, [cle, complete, positionChoisie, Adresse1, CP, Ville, Pays]);
+
+  const position =
+    positionChoisie ??
+    (complete && localisee?.cle === cle ? localisee.position : undefined);
 
   return (
     <>
@@ -145,10 +192,20 @@ export function ChampsAdresse({
           </Form.Item>
         </>
       )}
-      {position && (
+      {position && position !== 'echec' && (
         <div style={{ marginBottom: 24 }}>
           <CartePosition {...position} />
         </div>
+      )}
+      {position === null && (
+        <Typography.Paragraph type="secondary">
+          Adresse non trouvée sur la carte.
+        </Typography.Paragraph>
+      )}
+      {position === 'echec' && (
+        <Typography.Paragraph type="secondary">
+          Pas de carte : service de localisation injoignable.
+        </Typography.Paragraph>
       )}
     </>
   );

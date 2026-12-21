@@ -26,7 +26,7 @@ export class DelaiInactiviteService {
       : DELAI_PAR_DEFAUT_MINUTES;
   }
 
-  modifier(minutes: number): Promise<void> {
-    return this.fiches.ecrire(FICHE, { XEntier: minutes });
+  async modifier(minutes: number): Promise<void> {
+    await this.fiches.ecrire(FICHE, { XEntier: minutes });
   }
 }
