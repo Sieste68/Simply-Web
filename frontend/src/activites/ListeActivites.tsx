@@ -17,6 +17,7 @@ import { ICONES } from '../icones';
 import { formaterTaux } from '../taux';
 import type { Activite } from '../types';
 import { FenetreActivite } from './FenetreActivite';
+import { Participants } from './Participants';
 
 const FILTRES = [
   { value: 'toutes', label: 'Toutes' },
@@ -44,6 +45,7 @@ export function ListeActivites() {
   const [erreur, setErreur] = useState<string>();
   /** Fiche ouverte ; sans PK_UUID : création, vide ou par duplication. */
   const [ouverte, setOuverte] = useState<Partial<Activite>>();
+  const [participants, setParticipants] = useState<Activite>();
 
   // Recherche lancée après une courte pause dans la frappe
   useEffect(() => {
@@ -140,7 +142,7 @@ export function ListeActivites() {
         size="middle"
         loading={chargement}
         dataSource={activites}
-        scroll={{ x: 1100 }}
+        scroll={{ x: 1300 }}
         pagination={{
           defaultPageSize: 50,
           showTotal: (total) => `${total} fiche${total > 1 ? 's' : ''}`,
@@ -160,6 +162,12 @@ export function ListeActivites() {
               a.Prestation ? <Tag color="blue">Prestation</Tag> : periode(a),
           },
           {
+            title: 'Inscrits',
+            dataIndex: 'NbParticipations',
+            align: 'right',
+            width: 90,
+          },
+          {
             title: 'Tarif',
             align: 'right',
             width: 120,
@@ -174,9 +182,17 @@ export function ListeActivites() {
           {
             title: 'Actions',
             align: 'right',
-            width: 340,
+            width: 460,
             render: (_, a) => (
               <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.membres}
+                  onClick={() => setParticipants(a)}
+                >
+                  Participants
+                </Button>
                 <Button
                   type="link"
                   size="small"
@@ -210,6 +226,13 @@ export function ListeActivites() {
           },
         ]}
       />
+      {participants && (
+        <Participants
+          activite={participants}
+          surFermeture={() => setParticipants(undefined)}
+          surChangement={recharger}
+        />
+      )}
       {ouverte && (
         <FenetreActivite
           activite={ouverte}

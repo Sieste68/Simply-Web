@@ -90,6 +90,39 @@ export interface Activite {
   NbParticipations: number;
 }
 
+export interface Participant {
+  PK_UUID: string;
+  MembreUUID: string;
+  NomComplet: string;
+  Present: boolean;
+  Detail: string;
+  DatePresta: string | null;
+}
+
+export interface Candidat {
+  PK_UUID: string;
+  NomComplet: string;
+  Entreprise: boolean;
+  Actif: boolean;
+  EstUnProspect: boolean;
+  DateSortie: string | null;
+}
+
+export interface ParticipationMembre {
+  PK_UUID: string;
+  ActiviteUUID: string;
+  Code: string;
+  Description: string;
+  /** Remplace la description dans la fiche du membre. */
+  Detail: string;
+  Prestation: boolean;
+  DatePresta: string | null;
+  DateDebut: string | null;
+  DateFin: string | null;
+  Duree: number;
+  Present: boolean;
+}
+
 export interface Rib {
   Banque: string;
   IBAN: string;

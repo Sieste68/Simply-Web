@@ -5,6 +5,7 @@ import { appeler, messageErreur } from '../api';
 import type { FicheMembre } from '../types';
 import { Coordonnees } from './Coordonnees';
 import { Identite } from './Identite';
+import { OngletActivites } from './OngletActivites';
 import { OngletRib } from './OngletRib';
 import { Photo } from './Photo';
 import { Suivi } from './Suivi';
@@ -142,6 +143,8 @@ export function FenetreMembre({
             </div>
           </Flex>
           <Tabs
+            // Onglet Activités relu à chaque ouverture (inscriptions faites ailleurs)
+            destroyOnHidden
             items={[
               {
                 key: 'identite',
@@ -156,6 +159,12 @@ export function FenetreMembre({
                 children: (
                   <Coordonnees membre={membre} surChangement={recharger} />
                 ),
+              },
+              {
+                key: 'activites',
+                label: 'Activités',
+                icon: ICONES.activites,
+                children: <OngletActivites idMembre={membre.PK_UUID} />,
               },
               {
                 key: 'suivi',

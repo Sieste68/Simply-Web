@@ -6,6 +6,7 @@ import * as Icones from '@ant-design/icons';
  */
 export const ICONES = {
   activites: <Icones.CalendarOutlined aria-hidden />,
+  absent: <Icones.CloseOutlined aria-hidden />,
   adresse: <Icones.HomeOutlined aria-hidden />,
   afficher: <Icones.EyeOutlined aria-hidden />,
   ajouter: <Icones.PlusOutlined aria-hidden />,
@@ -21,6 +22,7 @@ export const ICONES = {
   facturation: <Icones.FileTextOutlined aria-hidden />,
   fiche: <Icones.IdcardOutlined aria-hidden />,
   images: <Icones.PictureOutlined aria-hidden />,
+  imprimer: <Icones.PrinterOutlined aria-hidden />,
   joindre: <Icones.PaperClipOutlined aria-hidden />,
   masquer: <Icones.EyeInvisibleOutlined aria-hidden />,
   membres: <Icones.TeamOutlined aria-hidden />,
@@ -34,6 +36,7 @@ export const ICONES = {
   reessayer: <Icones.ReloadOutlined aria-hidden />,
   remplacer: <Icones.SwapOutlined aria-hidden />,
   retour: <Icones.ArrowLeftOutlined aria-hidden />,
+  present: <Icones.CheckOutlined aria-hidden />,
   rib: <Icones.CreditCardOutlined aria-hidden />,
   securite: <Icones.LockOutlined aria-hidden />,
   suivi: <Icones.MessageOutlined aria-hidden />,

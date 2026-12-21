@@ -137,7 +137,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Sur téléphone, les rubriques sont sous un bouton « Menu ».
 - **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité).
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
-- À faire : participations et factures dans la fiche membre.
+- Fiche membre : onglet Activités (participations). À faire : factures dans la fiche membre.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
 ## Fichiers (`src/fichiers`)
@@ -184,7 +184,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   et référence, date et totaux des factures et devis gardés (justificatifs comptables). Les fiches du CA (`CA_Membres`) gardent leur copie du nom, comme dans 4D.
 - À faire : import, filtre « factures non payées ».
 
-## Module Activités (fait sans les participations, `src/activites`)
+## Module Activités et participations (fait, `src/activites`)
 - Routes : `GET /activites` (`filtre` = `toutes`, `avenir` ; `recherche` dans code et description), `GET`, `PUT`, `DELETE /activites/:id`, `POST`.
 - Nouvelle activité : quantité 1, taux de TVA par défaut des paramètres ; taux choisi dans la liste (taux libre côté serveur, 0 à 100).
 - `Code` obligatoire et unique (casse et accents ignorés) ; `Duree` s'appelle « Quantité » à l'écran, comme dans 4D.
@@ -193,7 +193,16 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - `DELETE` supprime aussi les participations, comme 4D, mais seulement si `?participations=` donne leur nombre exact, sinon 409.
 - TVA : association exonérée → taux forcé à 0 par le serveur, zone grisée à l'écran (`WIndependantSetTVA`). Les activités
   enregistrées avant l'exonération gardent leur taux jusqu'à modification : **les factures devront aussi forcer 0**.
-- À faire : participations (inscription, présence), export de la liste, impression des présents.
+- **Participations** (`participations.service.ts`) :
+  - Côté activité : `GET /activites/:id/participations`, `GET /activites/:id/candidats` (`recherche`, `sansEntreprises`),
+    `POST /activites/:id/participations` (`Membres`, déjà inscrits ignorés), `POST .../participations/retirer`,
+    `PUT .../participations/presence` (`Participations`, `Present`). Écrans Attribution et Participations de 4D réunis.
+  - Côté membre : `GET`, `POST /membres/:id/participations`, `PUT`, `DELETE .../:idParticipation` ; `NbAbsences` = non présent
+    à une activité déjà commencée (cf_Membres). `DatePresta` par défaut : date de début de l'activité ; `Detail` remplace la description.
+  - Un membre n'est inscrit qu'une fois à une activité datée (choix web : 4D ne le vérifie qu'à l'attribution en masse) ;
+    une prestation peut être répétée. Membres supprimés exclus.
+  - Feuille de présence imprimée par le navigateur (logo, nom de l'association, participants, case Présent).
+- À faire : export de la liste des activités.
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
@@ -206,7 +215,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
-4. Membres (en cours) → ~~Activités~~ → Participations → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
+4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
 
