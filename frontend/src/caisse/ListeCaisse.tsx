@@ -1,0 +1,434 @@
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  DatePicker,
+  Flex,
+  Input,
+  Segmented,
+  Select,
+  Statistic,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import dayjs from 'dayjs';
+import { useEffect, useState } from 'react';
+import { appeler } from '../api';
+import { enEuros, telechargerCsv } from '../csv';
+import { dateFr } from '../dates';
+import { FenetreFacture } from '../factures/FenetreFacture';
+import { Motif } from '../factures/Reglements';
+import { ICONES } from '../icones';
+import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { formaterEuros } from '../montants';
+import { useImputations } from '../paiement';
+import type { Mouvement } from '../types';
+import { useListe } from '../useListe';
+import { Corrections } from './Corrections';
+import { FenetreClassement, FenetreMouvement } from './FenetreMouvement';
+
+const FILTRES = [
+  { value: 'tous', label: 'Tous' },
+  { value: 'recettes', label: 'Recettes' },
+  { value: 'depenses', label: 'Dépenses' },
+];
+
+type Champ = 'MontantHT' | 'MontantTVA' | 'MontantTTC';
+
+/** Une dépense se déduit : la somme de la liste est le résultat. */
+const valeur = (m: Mouvement, champ: Champ) =>
+  m.Recette || !m[champ] ? m[champ] : -m[champ];
+
+/** Somme en centimes : pas d'écart d'arrondi. */
+const somme = (mouvements: Mouvement[], champ: Champ) =>
+  mouvements.reduce((s, m) => s + Math.round(valeur(m, champ) * 100), 0) / 100;
+
+const nature = (m: Mouvement) =>
+  !m.Recette ? 'Dépense' : m.MontantTTC < 0 ? 'Remboursement' : 'Recette';
+
+type Fenetre =
+  | { genre: 'saisie'; mouvement?: Partial<Mouvement> }
+  | { genre: 'classement' | 'retrait'; mouvement: Mouvement }
+  | { genre: 'facture'; id: string }
+  | { genre: 'corrections' };
+
+/** Journal des recettes et des dépenses, tous moyens de paiement confondus. */
+export function ListeCaisse() {
+  const { message } = App.useApp();
+  const [filtre, setFiltre] = useState('tous');
+  const [periode, setPeriode] = useState({ du: '', au: '' });
+  const [imputation, setImputation] = useState('');
+  const [saisie, setSaisie] = useState('');
+  const [recherche, setRecherche] = useState('');
+  const [fenetre, setFenetre] = useState<Fenetre>();
+  const [version, setVersion] = useState(0);
+  const imputations = useImputations(version);
+  const criteres = { filtre, ...periode, imputation, recherche };
+  const { lignes, chargement, erreur, recharger } = useListe<Mouvement>(
+    '/caisse',
+    // Un critère vide n'est pas envoyé
+    Object.fromEntries(Object.entries(criteres).filter(([, v]) => v)),
+  );
+
+  // Recherche lancée après une courte pause dans la frappe
+  useEffect(() => {
+    const minuterie = window.setTimeout(() => setRecherche(saisie.trim()), 250);
+    return () => window.clearTimeout(minuterie);
+  }, [saisie]);
+
+  const actualiser = () => {
+    setVersion((v) => v + 1);
+    recharger();
+  };
+  const fermer = () => setFenetre(undefined);
+  const recettes = lignes.filter((m) => m.Recette);
+  const depenses = lignes.filter((m) => !m.Recette);
+
+  const montant = (champ: Champ, title: string) => ({
+    title,
+    align: 'right' as const,
+    width: 100,
+    render: (_: unknown, m: Mouvement) => formaterEuros(valeur(m, champ)),
+  });
+
+  return (
+    <Card>
+      <Flex align="center" justify="space-between" gap={16} wrap>
+        <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
+          Caisse
+        </Typography.Title>
+        <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.historique}
+            onClick={() => setFenetre({ genre: 'corrections' })}
+          >
+            Corrections
+          </Button>
+          <Button
+            icon={ICONES.exporter}
+            disabled={chargement || !lignes.length}
+            onClick={() => exporter(lignes)}
+          >
+            Exporter la liste
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setFenetre({ genre: 'saisie' })}
+          >
+            Nouveau mouvement
+          </Button>
+        </Flex>
+      </Flex>
+      <Flex gap={16} wrap style={{ marginBlock: 16 }}>
+        <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
+        <DatePicker.RangePicker
+          aria-label="Période"
+          allowEmpty={[true, true]}
+          format={['DD/MM/YYYY', 'DDMMYYYY', 'D/M/YYYY']}
+          placeholder={['Du', 'Au']}
+          style={{ width: 260 }}
+          presets={[
+            {
+              label: 'Ce mois',
+              value: [dayjs().startOf('month'), dayjs().endOf('month')],
+            },
+            {
+              label: 'Cette année',
+              value: [dayjs().startOf('year'), dayjs().endOf('year')],
+            },
+            {
+              label: "L'année dernière",
+              value: [
+                dayjs().subtract(1, 'year').startOf('year'),
+                dayjs().subtract(1, 'year').endOf('year'),
+              ],
+            },
+          ]}
+          onChange={(dates) =>
+            setPeriode({
+              du: dates?.[0]?.format('YYYY-MM-DD') ?? '',
+              au: dates?.[1]?.format('YYYY-MM-DD') ?? '',
+            })
+          }
+        />
+        <Select
+          allowClear
+          showSearch
+          aria-label="Code d'imputation"
+          placeholder="Toutes les imputations"
+          style={{ width: 210 }}
+          options={imputations.map((value) => ({ value, label: value }))}
+          value={imputation || undefined}
+          onChange={(choisie?: string) => setImputation(choisie ?? '')}
+        />
+        <Input.Search
+          allowClear
+          aria-label="Rechercher un mouvement"
+          placeholder="Description, pièce, chèque"
+          maxLength={100}
+          style={{ width: 240 }}
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+        />
+      </Flex>
+      {erreur && (
+        <Alert
+          type="error"
+          showIcon
+          title={erreur}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <Flex gap={48} wrap role="group" aria-label="Totaux TTC de la liste">
+        {(
+          [
+            ['Recettes', somme(recettes, 'MontantTTC')],
+            ['Dépenses', somme(depenses, 'MontantTTC')],
+            ['Résultat', somme(lignes, 'MontantTTC')],
+          ] as const
+        ).map(([titre, total]) => (
+          <Statistic
+            key={titre}
+            title={`${titre} TTC`}
+            value={total}
+            formatter={() => formaterEuros(total)}
+            styles={{ content: { fontSize: 20 } }}
+          />
+        ))}
+      </Flex>
+      <Table<Mouvement>
+        rowKey="PK_UUID"
+        loading={chargement}
+        dataSource={lignes}
+        scroll={{ x: 1150 }}
+        style={{ marginTop: 16 }}
+        pagination={{
+          defaultPageSize: 50,
+          showTotal: (nb) => `${nb} mouvement${nb > 1 ? 's' : ''}`,
+        }}
+        locale={{
+          emptyText:
+            recherche || imputation || periode.du || periode.au
+              ? 'Aucun résultat pour ces critères'
+              : 'Aucun mouvement dans cette liste',
+        }}
+        columns={[
+          {
+            title: 'Date',
+            width: 105,
+            render: (_, m) => dateFr(m.DateEmission),
+          },
+          {
+            title: 'Sens',
+            width: 140,
+            render: (_, m) => (
+              <Tag
+                color={
+                  !m.Recette ? 'red' : m.MontantTTC < 0 ? 'orange' : 'green'
+                }
+              >
+                {nature(m)}
+              </Tag>
+            ),
+          },
+          {
+            title: 'Description',
+            render: (_, m) => (
+              <>
+                <div>{m.Description}</div>
+                <Typography.Text type="secondary">
+                  {[
+                    // Déjà dans la description d'un règlement
+                    !m.Facture &&
+                      [m.TypePaiement, m.NumeroCheque]
+                        .filter(Boolean)
+                        .join(' '),
+                    m.PieceNumero && `Pièce ${m.PieceNumero}`,
+                    m.CotisationSociale && 'Soumis à cotisation',
+                    m.Verifie && 'Vérifié',
+                  ]
+                    .filter(Boolean)
+                    .join(' - ')}
+                </Typography.Text>
+              </>
+            ),
+          },
+          { title: 'Imputation', width: 110, dataIndex: 'CodeImputation' },
+          montant('MontantHT', 'HT'),
+          montant('MontantTVA', 'TVA'),
+          montant('MontantTTC', 'TTC'),
+          {
+            title: 'Actions',
+            align: 'right',
+            width: 312,
+            render: (_, m) => <Actions mouvement={m} surChoix={setFenetre} />,
+          },
+        ]}
+        summary={() =>
+          lignes.length > 1 && (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={4}>
+                <strong>Résultat de la liste</strong>
+              </Table.Summary.Cell>
+              {(['MontantHT', 'MontantTVA', 'MontantTTC'] as const).map(
+                (champ, i) => (
+                  <Table.Summary.Cell key={champ} index={i + 1} align="right">
+                    <strong>{formaterEuros(somme(lignes, champ))}</strong>
+                  </Table.Summary.Cell>
+                ),
+              )}
+              <Table.Summary.Cell index={4} />
+            </Table.Summary.Row>
+          )
+        }
+      />
+      {fenetre?.genre === 'saisie' && (
+        <FenetreMouvement
+          mouvement={fenetre.mouvement}
+          surFermeture={fermer}
+          surEnregistrement={() => {
+            message.success('Mouvement enregistré');
+            actualiser();
+          }}
+        />
+      )}
+      {fenetre?.genre === 'classement' && (
+        <FenetreClassement
+          mouvement={fenetre.mouvement}
+          surFermeture={fermer}
+          surEnregistrement={actualiser}
+        />
+      )}
+      {fenetre?.genre === 'retrait' && (
+        <FenetreSaisie<{ Motif: string }>
+          titre="Retirer ce mouvement ?"
+          action={{ texte: 'Retirer', icone: ICONES.supprimer, danger: true }}
+          valeurs={{}}
+          surFermeture={fermer}
+          enregistrer={async (motif) => {
+            await appeler(
+              'POST',
+              `/caisse/${fenetre.mouvement.PK_UUID}/retrait`,
+              motif,
+            );
+            message.success('Mouvement retiré');
+            actualiser();
+          }}
+        >
+          <p>
+            {fenetre.mouvement.Description} :{' '}
+            <strong>{formaterEuros(fenetre.mouvement.MontantTTC)}</strong>. Il
+            restera visible dans les corrections.
+          </p>
+          <Motif />
+        </FenetreSaisie>
+      )}
+      {fenetre?.genre === 'facture' && (
+        <FenetreFacture
+          id={fenetre.id}
+          surFermeture={fermer}
+          surEnregistrement={actualiser}
+        />
+      )}
+      {fenetre?.genre === 'corrections' && (
+        <Corrections surFermeture={fermer} />
+      )}
+    </Card>
+  );
+}
+
+function Actions({
+  mouvement: m,
+  surChoix,
+}: {
+  mouvement: Mouvement;
+  surChoix: (fenetre: Fenetre) => void;
+}) {
+  const bouton = (
+    texte: string,
+    icone: keyof typeof ICONES,
+    fenetre: Fenetre,
+    danger = false,
+  ) => (
+    <Button
+      type="link"
+      size="small"
+      danger={danger}
+      icon={ICONES[icone]}
+      onClick={() => surChoix(fenetre)}
+    >
+      {texte}
+    </Button>
+  );
+
+  return (
+    <>
+      {!m.Verifie &&
+        (m.Lie
+          ? bouton('Classer', 'classer', { genre: 'classement', mouvement: m })
+          : bouton('Modifier', 'modifier', { genre: 'saisie', mouvement: m }))}
+      {m.Facture &&
+        bouton('Facture', 'afficher', {
+          genre: 'facture',
+          id: m.Facture.PK_UUID,
+        })}
+      {/* Copier un règlement de facture compterait deux fois la même somme */}
+      {!m.Lie &&
+        bouton('Dupliquer', 'dupliquer', {
+          genre: 'saisie',
+          mouvement: {
+            ...m,
+            PK_UUID: undefined,
+            NumeroCheque: '',
+            PieceNumero: '',
+          },
+        })}
+      {!m.Verifie &&
+        !m.Lie &&
+        bouton(
+          'Retirer',
+          'supprimer',
+          { genre: 'retrait', mouvement: m },
+          true,
+        )}
+    </>
+  );
+}
+
+/** Exporte la liste affichée, toutes pages comprises (Export_Caisse dans 4D). */
+function exporter(mouvements: Mouvement[]): void {
+  telechargerCsv(
+    'Caisse',
+    [
+      'Date',
+      'Sens',
+      'Description',
+      'Total HT',
+      'TVA',
+      'Total TTC',
+      'Paiement',
+      'N° de chèque',
+      'Imputation',
+      'N° de pièce',
+      'Soumis à cotisation',
+      'Vérifié',
+    ],
+    mouvements.map((m) => [
+      dateFr(m.DateEmission),
+      nature(m),
+      m.Description,
+      enEuros(valeur(m, 'MontantHT')),
+      enEuros(valeur(m, 'MontantTVA')),
+      enEuros(valeur(m, 'MontantTTC')),
+      m.TypePaiement,
+      m.NumeroCheque,
+      m.CodeImputation,
+      m.PieceNumero,
+      m.CotisationSociale,
+      m.Verifie,
+    ]),
+  );
+}

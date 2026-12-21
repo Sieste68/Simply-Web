@@ -5,6 +5,7 @@ import { MailModule } from '@nestjs/mail';
 import { ActivitesModule } from './activites/activites.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { CaisseModule } from './caisse/caisse.module';
 import { ConnexionModule } from './connexion/connexion.module';
 import { DevisModule } from './devis/devis.module';
 import { EnvoisModule } from './envois/envois.module';
@@ -45,6 +46,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     MembresModule,
     ActivitesModule,
     FacturesModule,
+    CaisseModule,
     DevisModule,
     EnvoisModule,
   ],

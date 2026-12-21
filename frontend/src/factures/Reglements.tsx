@@ -1,23 +1,22 @@
 import {
   Alert,
   App,
-  AutoComplete,
   Button,
   Checkbox,
   Flex,
   Form,
   Input,
   InputNumber,
-  Select,
   Table,
   Typography,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import { formaterEuros } from '../montants';
+import { ChampImputation, ChampsPaiement } from '../paiement';
 import type { FactureListe, FicheFacture, Reglement } from '../types';
 import {
   STATUT_ANNULEE,
@@ -25,20 +24,6 @@ import {
   STATUT_PAYEE,
   TYPE_AVOIR,
 } from './statuts';
-
-/** Mêmes natures que le serveur (et que 4D). */
-const TYPES_PAIEMENT = [
-  'Chèque',
-  'Espèce',
-  'Virement',
-  'CB',
-  'Chèque vacance (ANCV)',
-  'Participation CE',
-  'Prélèvement',
-  'Coupon sport',
-  'Chèque Sport',
-  'Autre',
-];
 
 interface Saisie {
   Montant: number | null;
@@ -265,13 +250,6 @@ export function FenetreReglement({
   const id = reglement.PK_UUID;
   const emise = facture.Statut >= STATUT_EMISE;
   const chemin = `/factures/${facture.PK_UUID}/reglements`;
-  const [imputations, setImputations] = useState<string[]>([]);
-
-  useEffect(() => {
-    appeler<string[]>('GET', '/factures/imputations')
-      .then(setImputations)
-      .catch(() => undefined); // Sans propositions, la saisie reste libre
-  }, []);
 
   return (
     <FenetreSaisie<Saisie>
@@ -335,43 +313,19 @@ export function FenetreReglement({
         label="Date"
         rules={[{ required: true, message: 'La date est obligatoire' }]}
       />
-      <Form.Item
-        name="TypePaiement"
-        label="Nature du paiement"
-        rules={[
-          { required: true, message: 'Choisissez une nature de paiement' },
-        ]}
-      >
-        <Select
-          options={TYPES_PAIEMENT.map((value) => ({ value, label: value }))}
-        />
-      </Form.Item>
-      <Form.Item noStyle dependencies={['TypePaiement']}>
-        {({ getFieldValue }) =>
-          getFieldValue('TypePaiement') === 'Chèque' && (
-            <>
-              <Form.Item name="NumeroCheque" label="Numéro du chèque">
-                <Input maxLength={50} />
+      <ChampsPaiement />
+      {emise && (
+        <Form.Item noStyle dependencies={['TypePaiement']}>
+          {({ getFieldValue }) =>
+            getFieldValue('TypePaiement') === 'Chèque' && (
+              <Form.Item name="Banque" label="Banque du chèque">
+                <Input maxLength={100} />
               </Form.Item>
-              {emise && (
-                <Form.Item name="Banque" label="Banque du chèque">
-                  <Input maxLength={100} />
-                </Form.Item>
-              )}
-            </>
-          )
-        }
-      </Form.Item>
-      <Form.Item name="CodeImputation" label="Code d'imputation">
-        <AutoComplete
-          maxLength={100}
-          options={imputations.map((value) => ({ value }))}
-          showSearch={{
-            filterOption: (texte, option) =>
-              (option?.value ?? '').toLowerCase().includes(texte.toLowerCase()),
-          }}
-        />
-      </Form.Item>
+            )
+          }
+        </Form.Item>
+      )}
+      <ChampImputation />
       <Form.Item name="CotisationSociale" valuePropName="checked">
         <Checkbox>Soumis à cotisation sociale</Checkbox>
       </Form.Item>
@@ -380,7 +334,8 @@ export function FenetreReglement({
   );
 }
 
-function Motif() {
+/** Raison d'une correction ou d'un retrait, obligatoire. */
+export function Motif() {
   return (
     <Form.Item
       name="Motif"

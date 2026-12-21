@@ -308,3 +308,45 @@ export interface FicheFacture extends FactureListe {
   Lignes: (LigneFacture & { PK_UUID: string })[];
   Totaux: TotauxFacture;
 }
+
+/** Recette ou dépense du journal de caisse. */
+export interface Mouvement {
+  PK_UUID: string;
+  /** Faux : dépense. */
+  Recette: boolean;
+  DateEmission: string | null;
+  Description: string;
+  /** Négatif pour un remboursement. */
+  MontantHT: number;
+  MontantTVA: number;
+  MontantTTC: number;
+  TypePaiement: string;
+  NumeroCheque: string;
+  CodeImputation: string;
+  PieceNumero: string;
+  CotisationSociale: boolean;
+  /** Ne se modifie plus. */
+  Verifie: boolean;
+  /** Vient d'une facture ou d'un don : se corrige depuis sa fiche. */
+  Lie: boolean;
+  /** `IDFacture` vide pour un brouillon. */
+  Facture: LienFacture | null;
+}
+
+type ValeursMouvement = Omit<
+  Mouvement,
+  'PK_UUID' | 'Verifie' | 'Lie' | 'Facture'
+>;
+
+/** Trace d'un mouvement modifié ou retiré. */
+export interface CorrectionCaisse {
+  PK_UUID: string;
+  Date: string | null;
+  /** Initiales de l'utilisateur. */
+  Par: string;
+  /** Vide pour une modification. */
+  Motif: string;
+  Avant: ValeursMouvement;
+  /** Null : mouvement retiré. */
+  Apres: ValeursMouvement | null;
+}

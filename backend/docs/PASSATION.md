@@ -298,7 +298,18 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesDevis.Ordre` (à la reprise 4D, à remplir) et `Factures.DevisUUID`.
 - Option `DevisActif` fausse : rubrique et onglet masqués, rien d'effacé, routes toujours ouvertes.
 
+## Module Caisse (étape 1 faite, `src/caisse`)
+- Lire `docs/ANALYSE_CAISSE.md` avant de continuer : règles de 4D, points faibles, décisions A à E prises, étapes.
+- Journal de **toutes** les recettes et dépenses. Routes : `GET /caisse` (`filtre` = `tous`, `recettes`, `depenses` ; `du`, `au`, `imputation`, `recherche`),
+  `POST /caisse`, `PUT /caisse/:id`, `PUT /caisse/:id/classement` (pièce et imputation), `POST /caisse/:id/retrait` (`Motif`), `GET /caisse/corrections`.
+- Mouvement manuel : montant TTC positif, le sens décide ; HT = TTC - TVA, calculé par le serveur. Association exonérée : pas de TVA sur une recette.
+- Mouvement lié (`ReglementUUID`) : classement seul en caisse, imputation reportée sur le règlement ; le reste se corrige dans la facture. Non duplicable (4D : si).
+- Trace de chaque modification ou retrait : XData « Correction caisse » (`XAlpha` = mouvement ; avant, après, motif, initiales).
+- Verrous toujours dans l'ordre facture, puis caisse. `DateCloture` = date de **vérification** dans 4D, pas une clôture d'exercice.
+- À faire : vérification et sceaux, justificatifs, annulation par mouvement inverse, renommage des imputations, graphique.
+
 ## Envoi par e-mail (fait, `src/envois`)
+- Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).
 - `GET /factures/:id/envoi` et `/devis/:id/envoi` : message proposé (adresse, objet, texte) et envois déjà faits ; `POST` : envoi du PDF enregistré.
   Documents émis seulement ; refusé si le client a été supprimé. Un seul destinataire. Bouton « Envoyer » dans les listes et les fenêtres.
 - Texte : lettres types `MailFacture` et `MailDevis` (ajoutée, absente de 4D), sinon un court message. Avoir : toujours le court message.
