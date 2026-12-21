@@ -19,6 +19,7 @@ export const ICONES = {
   dupliquer: <Icones.CopyOutlined aria-hidden />,
   enregistrer: <Icones.SaveOutlined aria-hidden />,
   envoyer: <Icones.SendOutlined aria-hidden />,
+  exporter: <Icones.DownloadOutlined aria-hidden />,
   facturation: <Icones.FileTextOutlined aria-hidden />,
   fiche: <Icones.IdcardOutlined aria-hidden />,
   images: <Icones.PictureOutlined aria-hidden />,

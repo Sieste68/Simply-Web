@@ -12,6 +12,7 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterTaux } from '../taux';
@@ -109,13 +110,22 @@ export function ListeActivites() {
         <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
           Activités et prestations
         </Typography.Title>
-        <Button
-          type="primary"
-          icon={ICONES.ajouter}
-          onClick={() => setOuverte({})}
-        >
-          Nouvelle activité
-        </Button>
+        <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.exporter}
+            disabled={chargement || !activites.length}
+            onClick={() => exporter(activites)}
+          >
+            Exporter la liste
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setOuverte({})}
+          >
+            Nouvelle activité
+          </Button>
+        </Flex>
       </Flex>
       <Flex gap={16} wrap style={{ marginBlock: 16 }}>
         <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
@@ -249,6 +259,35 @@ export function ListeActivites() {
         />
       )}
     </Card>
+  );
+}
+
+/** Exporte la liste affichée, toutes pages comprises (Export_Activites dans 4D). */
+function exporter(activites: Activite[]): void {
+  telechargerCsv(
+    'Liste des activités',
+    [
+      'Code',
+      'Description',
+      'Prestation',
+      'Date de début',
+      'Date de fin',
+      'Quantité',
+      'Tarif HT',
+      'Taux de TVA (%)',
+      'Inscrits',
+    ],
+    activites.map((a) => [
+      a.Code,
+      a.Description,
+      a.Prestation,
+      a.DateDebut && dateFr(a.DateDebut),
+      a.DateFin && dateFr(a.DateFin),
+      a.Duree,
+      a.Tarif,
+      a.TauxTVA,
+      a.NbParticipations,
+    ]),
   );
 }
 

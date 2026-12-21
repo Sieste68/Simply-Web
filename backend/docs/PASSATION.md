@@ -202,7 +202,10 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   - Un membre n'est inscrit qu'une fois à une activité datée (choix web : 4D ne le vérifie qu'à l'attribution en masse) ;
     une prestation peut être répétée. Membres supprimés exclus.
   - Feuille de présence imprimée par le navigateur (logo, nom de l'association, participants, case Présent).
-- À faire : export de la liste des activités.
+- **Export** (`Export_Activites`) : bouton « Exporter la liste », fait par l'interface à partir de la liste affichée (filtre et
+  recherche compris, toutes pages). `frontend/src/csv.ts`, à réutiliser pour factures, caisse et dons : `;`, virgule décimale,
+  UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
+  Écart avec 4D : titres de colonnes en clair, colonne « Inscrits » ajoutée.
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
