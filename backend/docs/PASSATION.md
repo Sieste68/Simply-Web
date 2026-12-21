@@ -353,7 +353,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
-4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA → autres.
+4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (analyse faite, décisions prises : `docs/ANALYSE_DONS.md`) → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
 
