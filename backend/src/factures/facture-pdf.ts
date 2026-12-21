@@ -6,6 +6,7 @@ import {
   Partie,
   TITRES,
 } from './document-facture';
+import { montantEnLettres } from './montant-lettres';
 
 /** Police Open Sans (licence libre OFL), incorporée au PDF comme l'exige PDF/A. */
 export const NORMAL =
@@ -112,7 +113,8 @@ const XMP = `
 
 /**
  * Avec `xml` : facture définitive, PDF/A-3b au format Factur-X, XML joint.
- * Sans `xml` : épreuve à vérifier, marquée « BROUILLON », sans valeur de facture électronique.
+ * Sans `xml` : devis (PDF/A-3b lui aussi), ou épreuve à vérifier.
+ * Sans numéro : épreuve, marquée « BROUILLON », sans valeur.
  */
 export async function construirePdf(
   f: DocumentFacture,
@@ -126,7 +128,7 @@ export async function construirePdf(
     // Pas de marge basse : les sauts de page sont décidés ici, jamais par pdfkit
     margins: { top: MARGE, left: MARGE, right: MARGE, bottom: 0 },
     pdfVersion: '1.7',
-    ...(xml && { subset: 'PDF/A-3b' }),
+    ...(f.Numero && { subset: 'PDF/A-3b' }),
     lang: 'fr-FR',
     bufferPages: true,
     font: NORMAL,
@@ -185,7 +187,9 @@ export async function construirePdf(
       `Date : ${jour(f.Date)}`,
       f.Origine
         ? `Annule la facture ${f.Origine.Numero} du ${jour(f.Origine.Date)}`
-        : `Échéance : ${jour(f.Echeance)}`,
+        : f.Devis
+          ? `Valable jusqu'au ${jour(f.Devis.ValidTo)}`
+          : `Échéance : ${jour(f.Echeance)}`,
     ),
     { width: LARGEUR_DROITE },
   );
@@ -289,7 +293,9 @@ export async function construirePdf(
     recap.push(['Acompte versé', montant(-f.Acompte)]);
   }
 
-  if (!f.Origine) {
+  if (f.Devis) {
+    // Rien à payer sur un devis : le total TTC suffit
+  } else if (!f.Origine) {
     recap.push(['Net à payer', montant(t.TTC - f.Acompte), true]);
   } else {
     // Dit aussi quand il n'y a rien : l'avoir annule alors seulement la dette du client
@@ -326,6 +332,10 @@ export async function construirePdf(
     y += 5;
   };
 
+  if (f.Devis) {
+    paragraphe(`Soit la somme de ${montantEnLettres(t.TTC)}.`, 9);
+  }
+
   paragraphe(f.Remarque, 9);
 
   motifs.forEach((m, i) =>
@@ -356,12 +366,32 @@ export async function construirePdf(
   }
 
   // Retard de paiement et escompte : sans objet sur un avoir, gardés dans le XML qui les exige
-  for (const m of f.Origine ? [] : f.Mentions) {
+  for (const m of f.Origine || f.Devis ? [] : f.Mentions) {
     paragraphe(m.Texte, 7.5);
   }
 
   if (f.Assurance) {
     paragraphe(`Assurance : ${f.Assurance}`, 7.5);
+  }
+
+  if (f.Devis) {
+    paragraphe(f.Devis.Conditions, 7.5);
+
+    // Cadre à signer par le client, jamais coupé entre deux pages
+    const largeur = 260;
+    const hauteur = 125;
+    const x = MARGE + LARGEUR - largeur;
+    y += 10;
+    reserver(hauteur);
+    doc.rect(x, y, largeur, hauteur).lineWidth(0.5).stroke('#888888');
+    ecrire('gras', 9).text('Acceptation du client', x + 10, y + 8);
+    ecrire('normal', 8).text(
+      'Date, nom et signature, précédés de la mention manuscrite « Bon pour accord » :',
+      x + 10,
+      y + 24,
+      { width: largeur - 20 },
+    );
+    y += hauteur;
   }
 
   // Pied de chaque page
@@ -395,7 +425,7 @@ export async function construirePdf(
       },
     );
 
-    if (!xml) {
+    if (!f.Numero) {
       doc.save();
       doc.rotate(-45, { origin: [595.28 / 2, HAUTEUR_PAGE / 2] });
       doc

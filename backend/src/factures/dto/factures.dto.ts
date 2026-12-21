@@ -19,12 +19,12 @@ import { MOTIFS_TVA } from '../../parametres/tva.regles';
 import { nettoyer } from '../../utilisateurs/utilisateurs.regles';
 import { TYPES_FACTURE } from '../factures.regles';
 
-const Transformer = (fonction: (valeur: string) => string) =>
+export const Transformer = (fonction: (valeur: string) => string) =>
   Transform(({ value }: { value: unknown }): unknown =>
     typeof value === 'string' ? fonction(value) : value,
   );
 
-const Identifiant = () =>
+export const Identifiant = () =>
   Matches(/^[0-9A-F]{32}$/, { message: "$property n'est pas un identifiant" });
 
 const Decimal = (message: string) =>

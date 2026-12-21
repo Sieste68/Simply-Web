@@ -180,10 +180,11 @@ function TVAARevoir({ version }: { version: number }) {
   const [aRevoir, setARevoir] = useState<{
     Activites: string[];
     Brouillons: number;
+    Devis: number;
   }>();
 
   useEffect(() => {
-    appeler<{ Activites: string[]; Brouillons: number }>(
+    appeler<{ Activites: string[]; Brouillons: number; Devis: number }>(
       'GET',
       '/factures/tva-a-revoir',
     )
@@ -191,7 +192,10 @@ function TVAARevoir({ version }: { version: number }) {
         setARevoir(lu);
 
         // Enregistré depuis le bas de la page : l'alerte ci-dessous n'est pas visible
-        if (version > 0 && (lu.Activites.length > 0 || lu.Brouillons > 0)) {
+        if (
+          version > 0 &&
+          (lu.Activites.length > 0 || lu.Brouillons > 0 || lu.Devis > 0)
+        ) {
           message.warning(
             'Des activités ou des brouillons ont une TVA à revoir : voir en haut de cette page',
             6,
@@ -201,12 +205,12 @@ function TVAARevoir({ version }: { version: number }) {
       .catch(() => undefined); // Simple aide : l'émission fait le même contrôle
   }, [version, message]);
 
-  const { Activites = [], Brouillons = 0 } = aRevoir ?? {};
+  const { Activites = [], Brouillons = 0, Devis = 0 } = aRevoir ?? {};
   const codes = Activites.slice(0, 20).join(', ');
   const autres = Activites.length - 20;
 
   return (
-    (Activites.length > 0 || Brouillons > 0) && (
+    (Activites.length > 0 || Brouillons > 0 || Devis > 0) && (
       <Alert
         type="warning"
         showIcon
@@ -220,6 +224,7 @@ function TVAARevoir({ version }: { version: number }) {
               </div>
             )}
             {Brouillons > 0 && <div>Brouillons de factures : {Brouillons}</div>}
+            {Devis > 0 && <div>Brouillons de devis : {Devis}</div>}
           </>
         }
         style={{ marginBottom: 24 }}

@@ -20,6 +20,7 @@ export function problemes(f: DocumentFacture): string[] {
   const regime = f.Regime.ExonerationTVA;
   // Un avoir reprend la TVA de la facture annulée, même si le régime a changé depuis
   const avoir = f.Type === TYPE_AVOIR;
+  const nom = f.Devis ? 'Le devis' : 'La facture';
   const taxable = avoir
     ? f.Lignes.some((l) => l.TauxTVA > 0)
     : regime === 'aucune' || regime === 'mixte';
@@ -38,7 +39,8 @@ export function problemes(f: DocumentFacture): string[] {
     "Adresse de l'association incomplète : adresse, code postal et ville (Paramètres, Association)",
   );
   refuser(
-    !Vendeur.Email,
+    // Exigé par la facture électronique, pas par un devis
+    !f.Devis && !Vendeur.Email,
     "E-mail de l'association absent (Paramètres, Association)",
   );
   refuser(
@@ -76,7 +78,11 @@ export function problemes(f: DocumentFacture): string[] {
   );
 
   // Facture
-  refuser(f.Lignes.length === 0, 'La facture ne contient aucune ligne');
+  refuser(f.Lignes.length === 0, `${nom} ne contient aucune ligne`);
+  refuser(
+    f.Devis !== undefined && f.Devis.ValidTo < f.Date,
+    'Date de fin de validité absente ou déjà passée',
+  );
   refuser(
     f.Lignes.length > 0 && Totaux.Lignes === 0,
     'Le total des lignes est nul',
@@ -120,6 +126,7 @@ export function problemes(f: DocumentFacture): string[] {
       l.CodeActivite + l.Description,
     ]),
     ['la remarque', f.Remarque],
+    ['les conditions des devis (Lettres types)', f.Devis?.Conditions ?? ''],
     [
       'les paramètres de facturation',
       f.Banque + f.BIC + f.Assurance + f.Mentions.map((m) => m.Texte).join(''),

@@ -494,7 +494,11 @@ describe('Factures (e2e)', () => {
       ]);
       const aRevoir = async () =>
         (await appel('get', '/factures/tva-a-revoir').expect(200)).body;
-      expect(await aRevoir()).toEqual({ Activites: ['Zero'], Brouillons: 1 });
+      expect(await aRevoir()).toEqual({
+        Activites: ['Zero'],
+        Brouillons: 1,
+        Devis: 0,
+      });
       await emettre(f.PK_UUID, { TTC: 220 })
         .expect(409)
         .expect((r) => expect(r.body.message).toContain('Ligne 3'));

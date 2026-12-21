@@ -137,7 +137,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Sur téléphone, les rubriques sont sous un bouton « Menu ».
 - **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité).
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
-- Fiche membre : onglets Activités (participations) et Factures.
+- Fiche membre : onglets Activités (participations), Devis et Factures.
+- Devis (`src/devis`) : saisie commune avec les factures (`factures/SaisieCommune.tsx`, `LignesFacture.tsx`) ; listes lues par `useListe.ts`.
 - Factures (`src/factures`) : liste avec totaux, recherche, saisie d'un brouillon, totaux en direct, aperçu PDF, émission.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
@@ -222,7 +223,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 
 ## Module Factures (étapes 1 à 5 faites, `src/factures`)
 - Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
-- Fait : brouillons, **émission**, **règlements** et **avoirs**. Reste : devis, envoi (étapes 6 et 7).
+- Fait : brouillons, **émission**, **règlements**, **avoirs** et **devis** (module à part, voir plus bas). Reste : envoi (étape 7).
 - Routes : `GET /factures` (`filtre` = `toutes`, `brouillons`, `impayees`, `avoirs` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
   (calcul sans enregistrer), `GET`, `PUT`, `DELETE /factures/:id`, `POST`. `PUT` et `DELETE` refusés (409) dès `Statut` ≥ 2.
 - Client : toujours le « Facturation à » du membre choisi ; non modifiable ensuite. Fiche membre : factures du payeur.
@@ -276,6 +277,21 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Membre : suppression refusée si un brouillon a un acompte en caisse ; un reçu ne compte pas comme PDF de la facture.
 - À confirmer par un comptable : un acompte versé avant une prestation demande en principe une **facture d'acompte** (386), pas un simple acompte.
 
+## Module Devis (étape 6 faite, `src/devis`)
+- Mêmes calculs, contrôles et PDF que les factures : `DevisService` et `EmissionDevisService` réutilisent `FacturesService` et `EmissionService`.
+- Routes : `GET /devis` (`filtre` = `tous`, `brouillons`, `attente`, `acceptes`, `refuses` ; `recherche` ; `membre`), `GET`, `PUT`, `DELETE /devis/:id`, `POST`,
+  `GET .../controle`, `GET .../pdf`, `POST .../emission` (`TTC` affiché), `.../acceptation`, `.../refus`, `.../duplication`. Totaux : `POST /factures/totaux`.
+- `Statut` : 0 et 1 brouillon, 2 émis (« En attente »), 3 accepté, 4 refusé. Rien ne se modifie à partir de 2 ; refus sans retour, comme dans 4D.
+- Client : le « Facturation à » du membre choisi, comme pour une facture (4D : le membre lui-même, mais avec les adresses du payeur).
+- **Émission** : numéro `DAAAA-NNNNN` (suite propre aux devis, verrou, repart à 1 chaque année ; numéros 4D `AAAAMM-xxx` ignorés), daté du jour,
+  PDF/A-3b sans XML ni sceau, dans `Documents` (`RefTable` 30). Pied : `ConditionsSpecifiques`. Cadre à signer, avec la mention manuscrite « Bon pour accord » (demandé le 21/12/2026, absent de 4D). Validité proposée : option `DevisValiditeMois`, 3 mois au départ (4D : 3 ou 2), jamais déjà passée.
+  E-mail de l'association non exigé (il l'est pour une facture).
+- **Acceptation** : crée un brouillon de facture de même contenu, remarque « Conforme au devis … ». Une seule facture par devis (`Factures.DevisUUID`) ;
+  recréée si le brouillon a été supprimé. Un devis expiré peut être accepté (signalé). Si le régime de TVA a changé, la facture suit le nouveau régime et l'interface le signale.
+- Client supprimé : devis émis et PDF gardés ; plus de facture ni de copie possibles.
+- Colonnes web, **à conserver si le schéma est régénéré** : `LignesDevis.Ordre` (à la reprise 4D, à remplir) et `Factures.DevisUUID`.
+- Option `DevisActif` fausse : rubrique et onglet masqués, rien d'effacé, routes toujours ouvertes.
+
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
 - Conséquence : la sauvegarde ne peut pas être chiffrée avec `CLE_CHIFFREMENT` elle-même (la clé serait enfermée dedans).
@@ -287,7 +303,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
-4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → Devis → Dons/CERFA → autres.
+4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
 

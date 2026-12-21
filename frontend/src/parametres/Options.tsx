@@ -1,15 +1,8 @@
 import { Alert, Form, InputNumber, Switch } from 'antd';
+import type { Options as ValeursOptions } from '../options';
 import { Formulaire } from './Formulaire';
 
-interface Saisie {
-  DonActif: boolean;
-  BureauActif: boolean;
-  DevisActif: boolean;
-  DonSansCaisse: boolean;
-  PostItActifs: boolean;
-  PostItAuDemarrage: boolean;
-  PostItDelaiJours: number;
-}
+type Saisie = ValeursOptions;
 
 export function Options() {
   return (
@@ -19,10 +12,28 @@ export function Options() {
           <Alert
             type="info"
             showIcon
-            title="Ces choix s'appliqueront quand les modules devis, dons, bureau et Post-it seront ajoutés."
+            title="Les choix sur le bureau, les dons et les Post-it s'appliqueront quand ces modules seront ajoutés."
             style={{ marginBottom: 16 }}
           />
-          <Interrupteur name="DevisActif" label="Gestion des devis" />
+          <Interrupteur
+            name="DevisActif"
+            label="Gestion des devis"
+            extra="Désactivée : la rubrique et l'onglet Devis sont masqués, rien n'est effacé."
+          />
+          <Form.Item
+            name="DevisValiditeMois"
+            label="Durée de validité d'un devis"
+            extra="Proposée pour chaque nouveau devis ; la date reste modifiable sur le devis."
+            rules={[{ required: true, message: 'Indiquez un nombre de mois' }]}
+          >
+            <InputNumber
+              min={1}
+              max={24}
+              precision={0}
+              suffix="mois"
+              style={{ width: 160 }}
+            />
+          </Form.Item>
           <Interrupteur name="BureauActif" label="Gestion du bureau" />
           <Interrupteur name="DonActif" label="Gestion des dons" />
           <Interrupteur

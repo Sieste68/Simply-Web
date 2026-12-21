@@ -2,8 +2,10 @@ import { Button, Dropdown, Flex, Grid, Layout, Menu, Typography } from 'antd';
 import { useCallback, useState } from 'react';
 import { ICONES } from '../icones';
 import { ListeActivites } from '../activites/ListeActivites';
+import { ListeDevis } from '../devis/ListeDevis';
 import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
+import { useOptions } from '../options';
 import { Parametres } from '../parametres/Parametres';
 import type { Utilisateur } from '../types';
 import { ListeMembres } from './ListeMembres';
@@ -12,6 +14,7 @@ import { ListeUtilisateurs } from './ListeUtilisateurs';
 const MENU = [
   { key: 'membres', label: 'Membres', icon: ICONES.membres },
   { key: 'activites', label: 'Activités', icon: ICONES.activites },
+  { key: 'devis', label: 'Devis', icon: ICONES.devis },
   { key: 'factures', label: 'Factures', icon: ICONES.factures },
   { key: 'utilisateurs', label: 'Utilisateurs', icon: ICONES.utilisateurs },
   { key: 'parametres', label: 'Paramètres', icon: ICONES.parametres },
@@ -31,6 +34,9 @@ export function Cadre({
   // Sur téléphone, la place est gardée pour le menu
   const large = Grid.useBreakpoint().md;
   const [rubrique, setRubrique] = useState('membres');
+  // Relu à chaque rubrique : l'option a pu changer dans les paramètres
+  const devisActif = useOptions(rubrique)?.DevisActif;
+  const menu = MENU.filter(({ key }) => key !== 'devis' || devisActif);
 
   useInactivite(
     useCallback(
@@ -66,7 +72,7 @@ export function Cadre({
           {large ? (
             <Menu
               mode="horizontal"
-              items={MENU}
+              items={menu}
               selectedKeys={[rubrique]}
               onClick={({ key }) => setRubrique(key)}
               style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
@@ -75,7 +81,7 @@ export function Cadre({
             <Dropdown
               trigger={['click']}
               menu={{
-                items: MENU,
+                items: menu,
                 selectedKeys: [rubrique],
                 onClick: ({ key }) => setRubrique(key),
               }}
@@ -106,6 +112,7 @@ export function Cadre({
       <Layout.Content style={{ padding: 24 }}>
         {rubrique === 'membres' && <ListeMembres />}
         {rubrique === 'activites' && <ListeActivites />}
+        {rubrique === 'devis' && <ListeDevis />}
         {rubrique === 'factures' && <ListeFactures />}
         {rubrique === 'utilisateurs' && (
           <ListeUtilisateurs

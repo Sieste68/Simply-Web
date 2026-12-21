@@ -29,7 +29,10 @@ export interface LigneDocument {
   MotifTVA: string;
 }
 
-/** Contenu complet d'une facture : seule source du PDF et du XML, qui disent donc la même chose. */
+/**
+ * Contenu complet d'une facture : seule source du PDF et du XML, qui disent donc la même chose.
+ * Un devis a la même forme, avec `Devis`, et n'a pas de XML.
+ */
 export interface DocumentFacture {
   /** Vide pour un brouillon. */
   Numero: string;
@@ -57,13 +60,19 @@ export interface DocumentFacture {
   Origine?: { Numero: string; Date: string };
   /** Avoir : ce que le client avait déjà versé, en centimes. */
   ARembourser?: number;
+  /** Devis seulement : fin de validité (AAAA-MM-JJ) et conditions de l'association. */
+  Devis?: { ValidTo: string; Conditions: string };
   /** Mentions obligatoires (BR-FR-05), avec leur code BT-21. */
   Mentions: { Code: 'PMT' | 'PMD' | 'AAB'; Texte: string }[];
   Logo?: Buffer;
   ImageRib?: Buffer;
 }
 
+/** Code « offre » de la liste UNTDID 1001, jamais écrit dans un XML. */
+export const TYPE_DEVIS = 310;
+
 export const TITRES: Record<number, string> = {
+  [TYPE_DEVIS]: 'Devis',
   380: 'Facture',
   381: 'Avoir',
   386: "Facture d'acompte",

@@ -28,12 +28,19 @@ export type LigneSaisie = Omit<LigneFacture, 'TauxTVA' | 'MotifTVA'> & {
   TVA: TVA;
 };
 
-/** Lignes de la facture : choisies dans les activités, ou libres. */
+const TEXTES = {
+  facture: { a: 'à la facture', dans: 'dans la facture' },
+  devis: { a: 'au devis', dans: 'dans le devis' },
+};
+
+/** Lignes d'une facture ou d'un devis : choisies dans les activités, ou libres. */
 export function LignesFacture({
+  document,
   figees,
   surModification,
 }: {
-  /** Facture émise : le régime de TVA actuel ne s'y applique pas. */
+  document: keyof typeof TEXTES;
+  /** Document émis : le régime de TVA actuel ne s'y applique pas. */
   figees: boolean;
   /** Appelée pour un ajout ou un retrait, que le formulaire ne signale pas toujours. */
   surModification: () => void;
@@ -99,7 +106,7 @@ export function LignesFacture({
           form.setFieldValue(['Lignes', rang, 'Quantite'], quantite);
           surModification();
           void message.info(
-            `${a.Code} est déjà dans la facture : quantité portée à ${quantite}`,
+            `${a.Code} est déjà ${TEXTES[document].dans} : quantité portée à ${quantite}`,
           );
         };
 
@@ -126,7 +133,7 @@ export function LignesFacture({
             ))}
             <Flex gap={8} wrap>
               <Select<string>
-                aria-label="Ajouter une activité à la facture"
+                aria-label={`Ajouter une activité ${TEXTES[document].a}`}
                 // Toujours vide : chaque choix ajoute une ligne
                 value={null}
                 placeholder="Ajouter une activité ou une prestation"

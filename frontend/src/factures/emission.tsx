@@ -7,7 +7,7 @@ import { TYPES } from './statuts';
 /** Adresse du PDF : épreuve d'un brouillon, ou PDF Factur-X enregistré d'une facture émise. */
 export const cheminPdf = (id: string) => `/api/factures/${id}/pdf`;
 
-type Modal = ReturnType<typeof App.useApp>['modal'];
+export type Modal = ReturnType<typeof App.useApp>['modal'];
 
 /**
  * Contrôle un brouillon enregistré, demande confirmation puis l'émet.
@@ -68,7 +68,7 @@ export async function confirmerEmission(
     : undefined;
 }
 
-function Liste({ textes }: { textes: string[] }) {
+export function Liste({ textes }: { textes: string[] }) {
   return (
     <ul style={{ paddingInlineStart: 20 }}>
       {textes.map((texte) => (

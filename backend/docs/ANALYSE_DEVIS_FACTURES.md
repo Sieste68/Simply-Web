@@ -58,7 +58,7 @@ Lecture seule de `Simply Assov20`. Décisions A à E prises ; étapes 1 (essai t
 3. ~~**Émission**~~ (fait, 7 factures émises par l'application conformes aux mêmes outils) : contrôles, numéro + PDF + scellement en une seule opération, facture ensuite non modifiable.
 4. ~~**Règlements**~~ (fait) : paiements, acompte, mouvement de caisse, reçu, filtre « factures non payées ».
 5. ~~**Avoirs**~~ (fait) : annulation d'une facture émise, avec référence.
-6. **Devis** : saisie, PDF, accepté/refusé, conversion en facture.
+6. ~~**Devis** : saisie, PDF, accepté/refusé, conversion en facture.~~ Fait le 21/12/2026.
 7. **Envoi par e-mail**, export CSV, contrôle des sceaux.
 
 Écran de caisse : module suivant ; l'étape 4 écrit déjà les mouvements.

@@ -53,6 +53,32 @@ const TABLE_FACTURES = 16;
 /** Dernier numéro de l'année : la forme AAAA-NNNNN ne va pas plus loin. */
 const NUMERO_MAX = 99_999;
 
+/** Client à imprimer sur une facture ou un devis. */
+export const CHAMPS_CLIENT_DOCUMENT = {
+  Nom: true,
+  Prenom: true,
+  Entreprise: true,
+  SIREN: true,
+  EstUnProspect: true,
+  DateSuppression: true,
+  allAdresses: { where: { DefautFacturation: true }, take: 1 },
+  allContacts: {
+    where: { Nature: { startsWith: 'Mail' } },
+    select: { Coordonnee: true },
+    orderBy: [{ Principal: 'desc' }, { PK_UUID: 'asc' }],
+    take: 1,
+  },
+} satisfies Prisma.MembresSelect;
+
+export const CHAMPS_LIGNE_DOCUMENT = {
+  CodeActivite: true,
+  Description: true,
+  Quantite: true,
+  MontantHT: true,
+  TauxTVA: true,
+  MotifTVA: true,
+} satisfies Prisma.LignesFactureSelect & Prisma.LignesDevisSelect;
+
 const CHAMPS = {
   PK_UUID: true,
   MembreUUID: true,
@@ -74,39 +100,28 @@ const CHAMPS = {
   },
   oneAvoir: { select: { IDFacture: true } },
   allReglements: { select: { Montant: true } },
-  oneRegroupement: {
-    select: {
-      Nom: true,
-      Prenom: true,
-      Entreprise: true,
-      SIREN: true,
-      EstUnProspect: true,
-      DateSuppression: true,
-      allAdresses: { where: { DefautFacturation: true }, take: 1 },
-      allContacts: {
-        where: { Nature: { startsWith: 'Mail' } },
-        select: { Coordonnee: true },
-        orderBy: [{ Principal: 'desc' }, { PK_UUID: 'asc' }],
-        take: 1,
-      },
-    },
-  },
+  oneRegroupement: { select: CHAMPS_CLIENT_DOCUMENT },
   allLignesFactures: {
-    select: {
-      CodeActivite: true,
-      Description: true,
-      Quantite: true,
-      MontantHT: true,
-      TauxTVA: true,
-      MotifTVA: true,
-    },
+    select: CHAMPS_LIGNE_DOCUMENT,
     orderBy: [{ Ordre: 'asc' }, { PK_UUID: 'asc' }],
   },
 } satisfies Prisma.FacturesSelect;
 
 type FactureLue = Prisma.FacturesGetPayload<{ select: typeof CHAMPS }>;
 
-interface Reglages {
+/** Ce qui suffit à composer un document : une facture, ou un devis présenté comme elle. */
+export type AComposer = Pick<
+  FactureLue,
+  | 'Type'
+  | 'RemiseCalculee'
+  | 'Acompte'
+  | 'Remarque'
+  | 'oneOrigine'
+  | 'oneRegroupement'
+  | 'allLignesFactures'
+>;
+
+export interface Reglages {
   association: Association;
   facturation: Facturation;
   Logo?: Buffer;
@@ -158,17 +173,9 @@ export class EmissionService {
     const facture = await this.lireFacture(this.prisma, id);
 
     if (facture.Statut < STATUT_EMISE) {
-      const reglages = await this.lireReglages();
-      // Une image illisible est signalée par le contrôle : l'épreuve s'en passe
-      const lisible = (image?: Buffer) =>
-        image && problemeImage(image) ? undefined : image;
       const document = this.composer(
         facture,
-        {
-          ...reglages,
-          Logo: lisible(reglages.Logo),
-          ImageRib: lisible(reglages.ImageRib),
-        },
+        pourEpreuve(await this.lireReglages()),
         '',
         aujourdhui(),
       );
@@ -178,8 +185,16 @@ export class EmissionService {
       };
     }
 
+    return {
+      nom: `${TITRES[facture.Type] ?? 'Facture'} ${facture.IDFacture}.pdf`,
+      contenu: await this.pdfEnregistre(id, TABLE_FACTURES),
+    };
+  }
+
+  /** PDF définitif d'une facture ou d'un devis, tel que produit à l'émission. */
+  async pdfEnregistre(id: string, table: number): Promise<Buffer> {
     const documents = await this.prisma.documents.findMany({
-      where: { RefUUID: id, RefTable: TABLE_FACTURES },
+      where: { RefUUID: id, RefTable: table },
       select: { Nom: true, Doc: true },
       orderBy: { PK_UUID: 'asc' },
     });
@@ -187,13 +202,10 @@ export class EmissionService {
     const chemin = documents.find((d) => !/_imp$/i.test(d.Nom))?.Doc;
 
     if (!chemin) {
-      throw new NotFoundException('Aucun PDF enregistré pour cette facture');
+      throw new NotFoundException('Aucun PDF enregistré');
     }
 
-    return {
-      nom: `${TITRES[facture.Type] ?? 'Facture'} ${facture.IDFacture}.pdf`,
-      contenu: await this.fichiers.lire(chemin),
-    };
+    return this.fichiers.lire(chemin);
   }
 
   /** Sans retour en arrière. */
@@ -389,7 +401,7 @@ export class EmissionService {
   }
 
   /** Efface le PDF d'une émission annulée, sauf si la base l'a finalement enregistrée. */
-  private async abandonner(chemin?: string): Promise<void> {
+  async abandonner(chemin?: string): Promise<void> {
     if (!chemin) {
       return;
     }
@@ -452,7 +464,7 @@ export class EmissionService {
     return facture;
   }
 
-  private async lireReglages(): Promise<Reglages> {
+  async lireReglages(): Promise<Reglages> {
     const Problemes: string[] = [];
     const presentes = await this.images.presentes();
     const image = async (nom: NomImage, libelle: string) => {
@@ -478,8 +490,8 @@ export class EmissionService {
     return { association, facturation, Logo, ImageRib, Problemes };
   }
 
-  private composer(
-    facture: FactureLue,
+  composer(
+    facture: AComposer,
     { association, facturation, Logo, ImageRib }: Reglages,
     Numero: string,
     Date: string,
@@ -567,6 +579,17 @@ export class EmissionService {
   }
 }
 
+/** Une image illisible est signalée par le contrôle : l'épreuve s'en passe. */
+export function pourEpreuve(reglages: Reglages): Reglages {
+  const lisible = (image?: Buffer) =>
+    image && problemeImage(image) ? undefined : image;
+  return {
+    ...reglages,
+    Logo: lisible(reglages.Logo),
+    ImageRib: lisible(reglages.ImageRib),
+  };
+}
+
 /** Un avoir ne s'annule pas, et une facture ne s'annule qu'une fois. */
 function exigerAnnulable(facture: FactureLue): void {
   if (facture.Statut < STATUT_EMISE) {
@@ -607,8 +630,8 @@ function valeursAvoir(facture: FactureLue, motif: string) {
 }
 
 /** Points à vérifier par l'utilisateur, sans effet sur l'émission. */
-function avertissements(
-  { oneRegroupement: client }: FactureLue,
+export function avertissements(
+  { oneRegroupement: client }: Pick<AComposer, 'oneRegroupement'>,
   document: DocumentFacture,
 ): string[] {
   const liste: string[] = [];

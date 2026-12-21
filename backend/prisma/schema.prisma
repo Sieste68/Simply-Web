@@ -228,6 +228,8 @@ model Factures {
   Reouv_commentaire String @default("") @db.VarChar(255)
   Type Int @default(0)
   FactureOrigineUUID String? @unique @db.Char(32) // propre à Simply Web : facture annulée par cet avoir (à conserver si le schéma est régénéré)
+  DevisUUID String? @db.Char(32) // propre à Simply Web : devis accepté d'où vient la facture (à conserver si le schéma est régénéré)
+  oneDevis Devis? @relation("Factures_DevisUUID", fields: [DevisUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneOrigine Factures? @relation("Factures_FactureOrigineUUID", fields: [FactureOrigineUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneAvoir Factures? @relation("Factures_FactureOrigineUUID")
   oneRegroupement Membres? @relation("Factures_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
@@ -235,6 +237,7 @@ model Factures {
   allLignesFactures LignesFacture[] @relation("LignesFacture_FactureUUID")
 
   @@index([Statut])
+  @@index([DevisUUID])
   @@index([MembreUUID])
 }
 
@@ -414,6 +417,7 @@ model Devis {
   RemiseCalculee Decimal @default(0) @db.Decimal(12, 2)
   oneRegroupement Membres? @relation("Devis_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   allLignesDevis LignesDevis[] @relation("LignesDevis_DevisUUID")
+  allFactures Factures[] @relation("Factures_DevisUUID")
 
   @@index([MembreUUID])
 }
@@ -427,6 +431,7 @@ model LignesDevis {
   MontantHT Decimal @default(0) @db.Decimal(12, 2)
   TauxTVA Decimal @default(0) @db.Decimal(7, 4)
   MotifTVA String @default("") @db.VarChar(10) // propre à Simply Web : motif d'exonération (à conserver si le schéma est régénéré)
+  Ordre Int @default(0) // propre à Simply Web : rang de la ligne dans le devis (à conserver si le schéma est régénéré)
   oneDevis Devis? @relation("LignesDevis_DevisUUID", fields: [DevisUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([DevisUUID])

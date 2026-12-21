@@ -42,12 +42,39 @@ import {
 import type { Encaissements } from './reglements.service';
 import { ReglementsService } from './reglements.service';
 
-const CHAMPS_CLIENT = {
+export const CHAMPS_CLIENT = {
   PK_UUID: true,
   Nom: true,
   Prenom: true,
   Entreprise: true,
 } satisfies Prisma.MembresSelect;
+
+/** Client d'une facture ou d'un devis, avec ce qui lui manque pour l'émission. */
+export const CHAMPS_FICHE_CLIENT = {
+  ...CHAMPS_CLIENT,
+  SIREN: true,
+  allAdresses: {
+    where: { DefautFacturation: true },
+    select: {
+      Adresse1: true,
+      Adresse2: true,
+      CP: true,
+      Ville: true,
+      Pays: true,
+    },
+    take: 1,
+  },
+  allContacts: {
+    where: { Nature: { startsWith: 'Mail' } },
+    select: { Coordonnee: true },
+    orderBy: [{ Principal: 'desc' }, { PK_UUID: 'asc' }],
+    take: 1,
+  },
+} satisfies Prisma.MembresSelect;
+
+type ClientLu = Prisma.MembresGetPayload<{
+  select: typeof CHAMPS_FICHE_CLIENT;
+}>;
 
 const CHAMPS_LISTE = {
   PK_UUID: true,
@@ -72,7 +99,7 @@ const CHAMPS_LISTE = {
   oneRegroupement: { select: CHAMPS_CLIENT },
 } satisfies Prisma.FacturesSelect;
 
-const CHAMPS_LIGNE = {
+export const CHAMPS_LIGNE = {
   PK_UUID: true,
   CodeActivite: true,
   Description: true,
@@ -80,7 +107,7 @@ const CHAMPS_LIGNE = {
   MontantHT: true,
   TauxTVA: true,
   MotifTVA: true,
-} satisfies Prisma.LignesFactureSelect;
+} satisfies Prisma.LignesFactureSelect & Prisma.LignesDevisSelect;
 
 type LigneListe = Prisma.FacturesGetPayload<{ select: typeof CHAMPS_LISTE }>;
 
@@ -104,7 +131,7 @@ export interface FactureListe {
 }
 
 /** Objet simple, de même contenu que le DTO. */
-type Champs<T> = { [K in keyof T]: T[K] };
+export type Champs<T> = { [K in keyof T]: T[K] };
 
 /** Totaux en euros. */
 export type TotauxEuros = Totaux;
@@ -114,6 +141,25 @@ export interface TVAARevoir {
   Activites: string[];
   /** Nombre de brouillons de factures. */
   Brouillons: number;
+  /** Nombre de brouillons de devis. */
+  Devis: number;
+}
+
+export interface ClientFiche {
+  /** Adresse de facturation ; null si elle manque. */
+  Adresse: ClientLu['allAdresses'][number] | null;
+  Email: string | null;
+  SIREN: string;
+}
+
+export interface LigneFiche {
+  PK_UUID: string;
+  CodeActivite: string;
+  Description: string;
+  Quantite: number;
+  MontantHT: number;
+  TauxTVA: number;
+  MotifTVA: string;
 }
 
 export interface FicheFacture extends FactureListe, Encaissements {
@@ -127,27 +173,8 @@ export interface FicheFacture extends FactureListe, Encaissements {
   Remise: number;
   RemiseCalculee: number;
   Remarque: string;
-  Client: {
-    /** Adresse de facturation ; null si elle manque. */
-    Adresse: {
-      Adresse1: string;
-      Adresse2: string;
-      CP: string;
-      Ville: string;
-      Pays: string;
-    } | null;
-    Email: string | null;
-    SIREN: string;
-  };
-  Lignes: {
-    PK_UUID: string;
-    CodeActivite: string;
-    Description: string;
-    Quantite: number;
-    MontantHT: number;
-    TauxTVA: number;
-    MotifTVA: string;
-  }[];
+  Client: ClientFiche;
+  Lignes: LigneFiche[];
   Totaux: TotauxEuros;
 }
 
@@ -226,29 +253,7 @@ export class FacturesService {
         Remarque: true,
         QuittanceNumero: true,
         oneAvoir: { select: { PK_UUID: true, IDFacture: true } },
-        oneRegroupement: {
-          select: {
-            ...CHAMPS_CLIENT,
-            SIREN: true,
-            allAdresses: {
-              where: { DefautFacturation: true },
-              select: {
-                Adresse1: true,
-                Adresse2: true,
-                CP: true,
-                Ville: true,
-                Pays: true,
-              },
-              take: 1,
-            },
-            allContacts: {
-              where: { Nature: { startsWith: 'Mail' } },
-              select: { Coordonnee: true },
-              orderBy: [{ Principal: 'desc' }, { PK_UUID: 'asc' }],
-              take: 1,
-            },
-          },
-        },
+        oneRegroupement: { select: CHAMPS_FICHE_CLIENT },
         allLignesFactures: {
           select: CHAMPS_LIGNE,
           orderBy: [{ Ordre: 'asc' }, { PK_UUID: 'asc' }],
@@ -260,12 +265,7 @@ export class FacturesService {
       throw new NotFoundException('Facture introuvable');
     }
 
-    const client = facture.oneRegroupement;
-    const Lignes = facture.allLignesFactures.map((l) => ({
-      ...l,
-      MontantHT: l.MontantHT.toNumber(),
-      TauxTVA: l.TauxTVA.toNumber(),
-    }));
+    const Lignes = facture.allLignesFactures.map(publierLigne);
     const RemiseCalculee = facture.RemiseCalculee.toNumber();
 
     return {
@@ -281,11 +281,7 @@ export class FacturesService {
       },
       Avoir: facture.oneAvoir,
       ...(await this.reglements.lister(id)),
-      Client: {
-        Adresse: client?.allAdresses[0] ?? null,
-        Email: client?.allContacts[0]?.Coordonnee ?? null,
-        SIREN: client?.SIREN ?? '',
-      },
+      Client: publierClient(facture.oneRegroupement),
       Lignes,
       Totaux: enEuros(
         calculer(Lignes.map(pourCalcul), enCentimes(RemiseCalculee)),
@@ -299,7 +295,7 @@ export class FacturesService {
     const zero = { TauxTVA: 0 };
     const incomplete = ({ MotifTVA }: { MotifTVA: string }) =>
       tvaIncomplete(tvaApplicable(reglages, { TauxTVA: 0, MotifTVA }));
-    const [activites, lignes] = await Promise.all([
+    const [activites, lignes, lignesDevis] = await Promise.all([
       this.prisma.activites.findMany({
         where: zero,
         select: { Code: true, MotifTVA: true },
@@ -309,10 +305,16 @@ export class FacturesService {
         where: { ...zero, oneFacture: { Statut: { lt: STATUT_EMISE } } },
         select: { FactureUUID: true, MotifTVA: true },
       }),
+      this.prisma.lignesDevis.findMany({
+        where: { ...zero, oneDevis: { Statut: { lt: STATUT_EMISE } } },
+        select: { DevisUUID: true, MotifTVA: true },
+      }),
     ]);
     return {
       Activites: activites.filter(incomplete).map((a) => a.Code),
       Brouillons: new Set(lignes.filter(incomplete).map((l) => l.FactureUUID))
+        .size,
+      Devis: new Set(lignesDevis.filter(incomplete).map((l) => l.DevisUUID))
         .size,
     };
   }
@@ -325,39 +327,35 @@ export class FacturesService {
   /** Brouillon au nom du « Facturation à » du membre choisi, comme dans 4D. */
   async creer(dto: CreerFactureDto): Promise<FicheFacture> {
     const prepare = await this.preparer(dto);
+    return this.lire(
+      await this.prisma.$transaction((tx) => this.inserer(tx, dto, prepare)),
+    );
+  }
+
+  /** Enregistre un brouillon préparé par `preparer` ; renvoie son identifiant. */
+  async inserer(
+    tx: Prisma.TransactionClient,
+    dto: Champs<CreerFactureDto>,
+    prepare: Awaited<ReturnType<FacturesService['preparer']>>,
+    DevisUUID?: string,
+  ): Promise<string> {
     const PK_UUID = nouvelUuid();
-    const choisi = await this.prisma.membres.findFirst({
-      where: { PK_UUID: dto.MembreUUID, DateSuppression: null },
-      select: { Regroupement: true },
+    const client = await verrouillerPayeur(tx, dto.MembreUUID);
+    await tx.factures.create({
+      data: {
+        PK_UUID,
+        MembreUUID: client.PK_UUID,
+        DevisUUID,
+        IDFacture: `Brouillon - ${nomComplet(client)}`.slice(0, 255),
+        Statut: 0,
+        Type: dto.Type,
+        DateEmission: lireDate(aujourdhui()),
+        Remarque: dto.Remarque,
+        ...prepare.champs,
+      },
     });
-    const MembreUUID = choisi?.Regroupement ?? dto.MembreUUID;
-
-    await this.prisma.$transaction(async (tx) => {
-      // Ligne verrouillée : le client ne peut pas être supprimé pendant la création
-      const [client] = await tx.$queryRaw<
-        { Nom: string; Prenom: string; Entreprise: string }[]
-      >`SELECT "Nom", "Prenom", "Entreprise" FROM "Membres"
-        WHERE "PK_UUID" = ${MembreUUID} AND "DateSuppression" IS NULL FOR SHARE`;
-
-      if (!choisi || !client) {
-        throw new BadRequestException('Membre introuvable');
-      }
-
-      await tx.factures.create({
-        data: {
-          PK_UUID,
-          MembreUUID,
-          IDFacture: `Brouillon - ${nomComplet(client)}`.slice(0, 255),
-          Statut: 0,
-          Type: dto.Type,
-          DateEmission: lireDate(aujourdhui()),
-          Remarque: dto.Remarque,
-          ...prepare.champs,
-        },
-      });
-      await this.ecrireLignes(tx, PK_UUID, prepare.lignes);
-    });
-    return this.lire(PK_UUID);
+    await this.ecrireLignes(tx, PK_UUID, prepare.lignes);
+    return PK_UUID;
   }
 
   /** Brouillon reprenant une facture annulée, pour la refaire corrigée (Facture_creationSuiteAnnulation). */
@@ -467,7 +465,7 @@ export class FacturesService {
   }
 
   /** Lignes et totaux à enregistrer. TVA selon le régime actuel de l'association (WIndependantSetTVA). */
-  private async preparer(dto: CalculerFactureDto) {
+  async preparer(dto: Champs<CalculerFactureDto>) {
     const reglages = await this.parametres.lireFacturation();
     const lignes = dto.Lignes.map((l) => ({
       CodeActivite: l.CodeActivite,
@@ -493,7 +491,7 @@ export class FacturesService {
     const totaux = calculer(calcul, remise);
 
     if (Math.max(totaux.Lignes, totaux.TTC) > MONTANT_MAX) {
-      throw new BadRequestException('Le total de la facture est trop grand');
+      throw new BadRequestException('Le total est trop grand');
     }
 
     return {
@@ -509,7 +507,49 @@ export class FacturesService {
   }
 }
 
-function pourCalcul(l: {
+/**
+ * « Facturation à » du membre choisi. Sa ligne reste verrouillée jusqu'à la fin de la transaction :
+ * il ne peut pas être supprimé pendant la création de sa facture ou de son devis.
+ */
+export async function verrouillerPayeur(
+  tx: Prisma.TransactionClient,
+  id: string,
+) {
+  const choisi = await tx.membres.findFirst({
+    where: { PK_UUID: id, DateSuppression: null },
+    select: { Regroupement: true },
+  });
+  const [client] = await tx.$queryRaw<
+    { PK_UUID: string; Nom: string; Prenom: string; Entreprise: string }[]
+  >`SELECT "PK_UUID", "Nom", "Prenom", "Entreprise" FROM "Membres"
+    WHERE "PK_UUID" = ${choisi?.Regroupement ?? id} AND "DateSuppression" IS NULL FOR SHARE`;
+
+  if (!choisi || !client) {
+    throw new BadRequestException('Membre introuvable');
+  }
+
+  return client;
+}
+
+export function publierClient(client: ClientLu | null): ClientFiche {
+  return {
+    Adresse: client?.allAdresses[0] ?? null,
+    Email: client?.allContacts[0]?.Coordonnee ?? null,
+    SIREN: client?.SIREN ?? '',
+  };
+}
+
+export function publierLigne(
+  l: Prisma.LignesFactureGetPayload<{ select: typeof CHAMPS_LIGNE }>,
+): LigneFiche {
+  return {
+    ...l,
+    MontantHT: l.MontantHT.toNumber(),
+    TauxTVA: l.TauxTVA.toNumber(),
+  };
+}
+
+export function pourCalcul(l: {
   Quantite: number;
   MontantHT: number;
   TauxTVA: number;
@@ -521,7 +561,7 @@ function pourCalcul(l: {
   };
 }
 
-function enEuros(t: Totaux): TotauxEuros {
+export function enEuros(t: Totaux): TotauxEuros {
   return {
     Lignes: t.Lignes / 100,
     Remise: t.Remise / 100,

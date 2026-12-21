@@ -95,13 +95,16 @@ describe('Paramètres (e2e)', () => {
     await rm(dossier, { recursive: true, force: true });
   });
 
-  it.each(['association', 'facturation', 'lettres-types', 'options', 'inactivite'])(
-    'exige une connexion pour %s',
-    async (nom) => {
-      await http().get(`/parametres/${nom}`).expect(401);
-      await http().put(`/parametres/${nom}`).send({}).expect(401);
-    },
-  );
+  it.each([
+    'association',
+    'facturation',
+    'lettres-types',
+    'options',
+    'inactivite',
+  ])('exige une connexion pour %s', async (nom) => {
+    await http().get(`/parametres/${nom}`).expect(401);
+    await http().put(`/parametres/${nom}`).send({}).expect(401);
+  });
 
   it('propose des valeurs par défaut sans créer de fiche', async () => {
     expect((await lire('association')).body.Nom).toBe('');
@@ -116,6 +119,7 @@ describe('Paramètres (e2e)', () => {
       DonActif: true,
       BureauActif: true,
       DevisActif: true,
+      DevisValiditeMois: 3,
       DonSansCaisse: false,
       PostItActifs: true,
       PostItAuDemarrage: true,
@@ -190,7 +194,8 @@ describe('Paramètres (e2e)', () => {
     { TauxTVADefaut: 5.5 },
     { TauxTVADefaut: undefined },
   ])('refuse une facturation avec %j', (erreur) =>
-    ecrire('facturation', { ...facturation, ...erreur }).expect(400));
+    ecrire('facturation', { ...facturation, ...erreur }).expect(400),
+  );
 
   it('trie les taux de TVA et retire les doublons', async () => {
     const { body } = await ecrire('facturation', {
@@ -244,7 +249,10 @@ describe('Paramètres (e2e)', () => {
     const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]);
     const url = (nom: string) => `/parametres/images/${nom}`;
     const envoyer = (nom: string, contenu: Buffer) =>
-      http().put(url(nom)).set('Cookie', cookie).attach('fichier', contenu, 'x');
+      http()
+        .put(url(nom))
+        .set('Cookie', cookie)
+        .attach('fichier', contenu, 'x');
     const fichiers = async () =>
       (await readdir(dossier, { recursive: true, withFileTypes: true })).filter(
         (f) => f.isFile(),
@@ -258,7 +266,10 @@ describe('Paramètres (e2e)', () => {
       await envoyer('logo', JPEG).expect(204);
       await envoyer('logo', PNG).expect(204);
       expect(await fichiers()).toBe(avant + 2);
-      const lu = await http().get(url('logo')).set('Cookie', cookie).expect(200);
+      const lu = await http()
+        .get(url('logo'))
+        .set('Cookie', cookie)
+        .expect(200);
       expect(lu.headers['content-type']).toBe('image/png');
       expect(lu.body).toEqual(PNG);
       expect((await lire('images')).body).toEqual({ logo: true, rib: true });

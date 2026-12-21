@@ -1,0 +1,29 @@
+import { useEffect, useState } from 'react';
+import { appeler } from './api';
+
+export interface Options {
+  DonActif: boolean;
+  BureauActif: boolean;
+  DevisActif: boolean;
+  /** Validité proposée pour un nouveau devis, en mois. */
+  DevisValiditeMois: number;
+  DonSansCaisse: boolean;
+  PostItActifs: boolean;
+  PostItAuDemarrage: boolean;
+  PostItDelaiJours: number;
+}
+
+/** Options de l'association ; undefined tant que la réponse n'est pas connue. Relues quand `version` change. */
+export function useOptions(version = ''): Options | undefined {
+  const [options, setOptions] = useState<Options>();
+
+  useEffect(() => {
+    const annulation = new AbortController();
+    appeler<Options>('GET', '/parametres/options', undefined, annulation.signal)
+      .then(setOptions)
+      .catch(() => undefined); // Dernières valeurs connues gardées
+    return () => annulation.abort();
+  }, [version]);
+
+  return options;
+}

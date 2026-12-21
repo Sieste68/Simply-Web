@@ -19,6 +19,7 @@ export const ICONES = {
   deconnexion: <Icones.LogoutOutlined aria-hidden />,
   dupliquer: <Icones.CopyOutlined aria-hidden />,
   enregistrer: <Icones.SaveOutlined aria-hidden />,
+  devis: <Icones.SolutionOutlined aria-hidden />,
   emettre: <Icones.FileDoneOutlined aria-hidden />,
   envoyer: <Icones.SendOutlined aria-hidden />,
   exporter: <Icones.DownloadOutlined aria-hidden />,

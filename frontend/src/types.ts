@@ -165,6 +165,36 @@ export interface FactureListe {
   Reste: number;
 }
 
+/** Dates au format AAAA-MM-JJ. */
+export interface DevisListe {
+  PK_UUID: string;
+  MembreUUID: string | null;
+  /** Vide tant que le devis n'est pas émis. */
+  IDDevis: string;
+  /** Vide si le client a été supprimé. */
+  NomClient: string;
+  DateEmission: string | null;
+  ValidTo: string | null;
+  /** Émis, sans réponse, et fin de validité dépassée. */
+  Expire: boolean;
+  Statut: number;
+  /** Après remise. */
+  HT: number;
+  TVA: number;
+  TTC: number;
+}
+
+export interface FicheDevis
+  extends
+    DevisListe,
+    Pick<
+      FicheFacture,
+      'Remise' | 'RemiseCalculee' | 'Remarque' | 'Client' | 'Lignes' | 'Totaux'
+    > {
+  /** Devis accepté : la facture qui en vient, si elle n'a pas été supprimée. */
+  Facture: Pick<FactureListe, 'PK_UUID' | 'IDFacture' | 'Statut'> | null;
+}
+
 /** Ce qu'il faut savoir avant d'émettre un brouillon. */
 export interface ControleFacture {
   /** Empêchent l'émission. */

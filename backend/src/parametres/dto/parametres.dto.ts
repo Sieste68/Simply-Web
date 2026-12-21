@@ -159,6 +159,12 @@ export class ModifierOptionsDto {
   @IsBoolean()
   DevisActif: boolean;
 
+  /** Validité proposée pour un nouveau devis, en mois. */
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  DevisValiditeMois: number;
+
   /** Vrai : un don ne crée pas de mouvement de caisse. */
   @IsBoolean()
   DonSansCaisse: boolean;

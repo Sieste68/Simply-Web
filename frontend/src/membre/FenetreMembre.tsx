@@ -2,10 +2,12 @@ import { Alert, App, Button, Drawer, Flex, Spin, Tabs, Tag } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
+import { useOptions } from '../options';
 import type { FicheMembre } from '../types';
 import { Coordonnees } from './Coordonnees';
 import { Identite } from './Identite';
 import { OngletActivites } from './OngletActivites';
+import { OngletDevis } from './OngletDevis';
 import { OngletFactures } from './OngletFactures';
 import { OngletRib } from './OngletRib';
 import { Photo } from './Photo';
@@ -27,6 +29,7 @@ export function FenetreMembre({
   const [membre, setMembre] = useState<FicheMembre>();
   const [erreur, setErreur] = useState<string>();
   const modifie = useRef(false);
+  const devisActif = useOptions()?.DevisActif;
   const noterModification = useCallback((valeur: boolean) => {
     modifie.current = valeur;
   }, []);
@@ -68,7 +71,7 @@ export function FenetreMembre({
     modal.confirm({
       title: `Supprimer ${membre.NomComplet} ?`,
       content:
-        'Ses informations, contacts, RIB, interactions, documents, participations et brouillons de facture seront effacés définitivement. ' +
+        'Ses informations, contacts, RIB, interactions, documents, participations et brouillons de devis et de facture seront effacés définitivement. ' +
         'Ses factures et devis émis seront conservés avec leur PDF.',
       okText: 'Supprimer définitivement',
       okButtonProps: { danger: true },
@@ -110,7 +113,7 @@ export function FenetreMembre({
   return (
     <Drawer
       open
-      size={760}
+      size={880}
       title={id ? (membre?.NomComplet ?? 'Membre') : 'Nouveau membre'}
       onClose={fermer}
       extra={
@@ -144,7 +147,7 @@ export function FenetreMembre({
             </div>
           </Flex>
           <Tabs
-            // Onglets Activités et Factures relus à chaque ouverture (inscriptions faites ailleurs)
+            // Onglets Activités, Devis et Factures relus à chaque ouverture (inscriptions faites ailleurs)
             destroyOnHidden
             items={[
               {
@@ -167,6 +170,16 @@ export function FenetreMembre({
                 icon: ICONES.activites,
                 children: <OngletActivites idMembre={membre.PK_UUID} />,
               },
+              ...(devisActif
+                ? [
+                    {
+                      key: 'devis',
+                      label: 'Devis',
+                      icon: ICONES.devis,
+                      children: <OngletDevis membre={membre} />,
+                    },
+                  ]
+                : []),
               {
                 key: 'factures',
                 label: 'Factures',

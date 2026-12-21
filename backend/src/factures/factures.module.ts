@@ -18,5 +18,7 @@ import { ReglementsService } from './reglements.service';
     RecuService,
     FichiersService,
   ],
+  // Mêmes calculs, contrôles et PDF pour les devis
+  exports: [FacturesService, EmissionService],
 })
 export class FacturesModule {}

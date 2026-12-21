@@ -61,6 +61,7 @@ const OPTIONS_PAR_DEFAUT: Options = {
   DonActif: true,
   BureauActif: true,
   DevisActif: true,
+  DevisValiditeMois: 3, // comme dans 4D
   DonSansCaisse: false, // vrai à la création d'une base 4D
   PostItActifs: true,
   PostItAuDemarrage: true,
