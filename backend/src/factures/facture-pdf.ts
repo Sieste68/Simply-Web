@@ -8,9 +8,9 @@ import {
 } from './document-facture';
 
 /** Police Open Sans (licence libre OFL), incorporée au PDF comme l'exige PDF/A. */
-const NORMAL =
+export const NORMAL =
   require.resolve('@expo-google-fonts/open-sans/400Regular/OpenSans_400Regular.ttf');
-const GRAS =
+export const GRAS =
   require.resolve('@expo-google-fonts/open-sans/700Bold/OpenSans_700Bold.ttf');
 const HAUTEUR_PAGE = 841.89;
 const MARGE = 42;
@@ -33,11 +33,11 @@ const COLONNES = [
 const nombre = (valeur: number, options: Intl.NumberFormatOptions) =>
   // Espace fine absente de la police
   valeur.toLocaleString('fr-FR', options).replace(/\u202f/g, '\u00a0');
-const montant = (centimes: number) =>
+export const montant = (centimes: number) =>
   `${nombre(centimes / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€`;
 const pourcent = (taux: number) =>
   `${nombre(taux, { maximumFractionDigits: 4 })}\u00a0%`;
-const jour = (date: string) => date.split('-').reverse().join('/');
+export const jour = (date: string) => date.split('-').reverse().join('/');
 const lignes = (...textes: (string | false)[]) =>
   textes.filter(Boolean).join('\n');
 const adresse = (p: Partie) =>

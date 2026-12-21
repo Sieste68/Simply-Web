@@ -41,6 +41,7 @@ export const ICONES = {
   remplacer: <Icones.SwapOutlined aria-hidden />,
   retour: <Icones.ArrowLeftOutlined aria-hidden />,
   present: <Icones.CheckOutlined aria-hidden />,
+  reglement: <Icones.WalletOutlined aria-hidden />,
   rib: <Icones.CreditCardOutlined aria-hidden />,
   securite: <Icones.LockOutlined aria-hidden />,
   suivi: <Icones.MessageOutlined aria-hidden />,

@@ -220,10 +220,10 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Non géré : franchise 293 B **et** exonération 261 chez une même association (mention 293 B partout) ; droits à déduction (comptabilité).
 - Textes des mentions à faire valider par un comptable.
 
-## Module Factures (étapes 1 à 3 faites, `src/factures`)
+## Module Factures (étapes 1 à 4 faites, `src/factures`)
 - Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
-- Fait : brouillons et **émission**. Reste : règlements, avoirs, devis, envoi (étapes 4 à 7).
-- Routes : `GET /factures` (`filtre` = `toutes`, `brouillons` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
+- Fait : brouillons, **émission** et **règlements**. Reste : avoirs, devis, envoi (étapes 5 à 7).
+- Routes : `GET /factures` (`filtre` = `toutes`, `brouillons`, `impayees` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
   (calcul sans enregistrer), `GET`, `PUT`, `DELETE /factures/:id`, `POST`. `PUT` et `DELETE` refusés (409) dès `Statut` ≥ 2.
 - Client : toujours le « Facturation à » du membre choisi ; non modifiable ensuite. Fiche membre : factures du payeur.
 - **Calcul** (`factures.regles.ts`) en centimes entiers ; l'interface ne calcule rien, elle appelle `/factures/totaux`.
@@ -250,7 +250,21 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   `Membres.SIREN` (contrôlé, effacé à la suppression du membre).
 - Écarts avec 4D : prix négatif et quantité nulle refusés dès la saisie ; type 380 ou 386 (**factures d'acompte utilisées**,
   confirmé le 21/12/2026 ; `S1` accepté par les règles françaises) ; à prévoir : déduction d'une facture d'acompte sur la facture
-  finale (cadre `S4`). Acompte simple (sans facture) à l'étape 4. Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
+  finale (cadre `S4`). Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
+- **Règlements** (`reglements.service.ts`, `reglements.controller.ts`) : `POST /factures/:id/reglements`, `PUT .../:idReglement`,
+  `POST .../:idReglement/retrait`, `GET /factures/imputations`. Chaque appel renvoie la fiche (`Reglements`, `Corrections`, `Reste`, `Acompte`).
+  - Même route pour un **acompte** : sur un brouillon, il n'existe que dans `Caisse` (`ReglementUUID` = facture, comme dans 4D) et
+    `Factures.Acompte` en est la somme ; figé à l'émission (imprimé et scellé). Règlement : `Reglements` + `Caisse` (`ReglementUUID` = règlement).
+  - Jamais plus que le reste à payer (verrou sur la facture). Statut recalculé : 2, 3 ou 4 ; 4 dès l'émission si l'acompte couvre tout.
+  - Correction ou retrait : motif obligatoire, trace dans `XData` (`XNom` « Correction règlement », `XAlpha` = facture ; avant, après, initiales).
+    Refusés si le mouvement est vérifié ou clos : le module Caisse devra verrouiller la ligne avant de la vérifier.
+  - `caisse-facture.ts` : HT et TVA de chaque mouvement répartis sur les montants cumulés (4D : TTC seul) ; texte **sans le nom du client**.
+  - Interface : bouton « Régler » dans la liste (et la fiche membre) sans ouvrir la facture ; dans la facture, bouton d'ajout dans l'en-tête, toujours
+    visible, et règlements au-dessus du détail (demandé le 21/12/2026).
+- **Reçu** (`recu.service.ts`) : `POST` et `GET /factures/:id/recu`, facture entièrement payée seulement. PDF enregistré (`Documents`, `RefTable` 17,
+  « Reçu 00001 »), numéro = plus grand + 1. Un règlement corrigé l'annule (« Reçu 00001 annulé », gardé) ; le suivant a un nouveau numéro.
+- Membre : suppression refusée si un brouillon a un acompte en caisse ; un reçu ne compte pas comme PDF de la facture.
+- À confirmer par un comptable : un acompte versé avant une prestation demande en principe une **facture d'acompte** (386), pas un simple acompte.
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.

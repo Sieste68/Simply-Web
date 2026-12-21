@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { TABLE_RECUS } from '../factures/reglements.regles';
 import { FichiersService } from '../fichiers/fichiers.service';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -159,6 +160,7 @@ export class SuppressionMembreService {
       select: {
         ...CHAMPS_DOCUMENT,
         IDFacture: true,
+        Acompte: true,
         _count: { select: { allReglements: true } },
       },
       orderBy: { DateEmission: 'asc' },
@@ -175,11 +177,27 @@ export class SuppressionMembreService {
     const facturesBrouillon = factures.filter((f) => !factureEmise(f));
     const devisBrouillon = devis.filter((d) => d.Statut < STATUT_EMIS);
 
-    const reglees = facturesBrouillon.filter((f) => f._count.allReglements > 0);
+    // Un acompte est un mouvement de caisse relié à la facture elle-même
+    const avecAcompte = new Set(
+      (
+        await tx.caisse.findMany({
+          where: {
+            ReglementUUID: { in: facturesBrouillon.map((f) => f.PK_UUID) },
+          },
+          select: { ReglementUUID: true },
+        })
+      ).map((m) => m.ReglementUUID),
+    );
+    const reglees = facturesBrouillon.filter(
+      (f) =>
+        f._count.allReglements > 0 ||
+        !f.Acompte.isZero() ||
+        avecAcompte.has(f.PK_UUID),
+    );
 
     if (reglees.length > 0) {
       throw new ConflictException(
-        `Suppression impossible : facture en préparation avec un règlement en caisse (${reglees
+        `Suppression impossible : facture en préparation avec un règlement ou un acompte en caisse (${reglees
           .map((f) => f.IDFacture || 'sans numéro')
           .join(', ')})`,
       );
@@ -190,6 +208,8 @@ export class SuppressionMembreService {
         RefUUID: {
           in: [...facturesEmises, ...devisEmis].map((d) => d.PK_UUID),
         },
+        // Un reçu n'est pas le PDF de la facture
+        RefTable: { not: TABLE_RECUS },
       },
       select: { RefUUID: true, Nom: true },
     });

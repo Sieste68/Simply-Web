@@ -599,5 +599,244 @@ describe('Factures (e2e)', () => {
       const refus = await emettre(f.PK_UUID).expect(409);
       expect(refus.body.message).toContain('date du serveur');
     });
+
+    describe('règlements', () => {
+      const jour = () => {
+        const d = new Date();
+        return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+          .map((n) => String(n).padStart(2, '0'))
+          .join('-');
+      };
+      const paiement = (Montant: number, corps: object = {}) => ({
+        Montant,
+        DateEmission: jour(),
+        TypePaiement: 'Virement',
+        NumeroCheque: '',
+        Banque: '',
+        CodeImputation: '',
+        CotisationSociale: false,
+        ...corps,
+      });
+      const regler = (id: string, montant: number, corps: object = {}) =>
+        appel('post', `/factures/${id}/reglements`, paiement(montant, corps));
+      const emise = async () => {
+        await reglerAssociation();
+        const membreId = await client();
+        const id = (await creer(membreId)).PK_UUID as string;
+        await emettre(id).expect(200);
+        return { id, membreId };
+      };
+      const sommeCaisse = async () => {
+        const { _sum } = await prisma.caisse.aggregate({
+          _sum: { MontantTTC: true, MontantTVA: true, MontantHT: true },
+        });
+        return [_sum.MontantHT, _sum.MontantTVA, _sum.MontantTTC].map((d) =>
+          (d?.toNumber() ?? 0).toFixed(2),
+        );
+      };
+
+      it('passe de « émise » à « payée », avec la caisse et sa TVA', async () => {
+        const { id } = await emise();
+        const impayees = async () =>
+          (await appel('get', '/factures?filtre=impayees').expect(200)).body;
+        expect(await impayees()).toMatchObject([{ Reste: TTC, Statut: 2 }]);
+        const un = await regler(id, 50, {
+          TypePaiement: 'Chèque',
+          NumeroCheque: ' 123 ',
+          Banque: 'Banque A',
+          CodeImputation: '706',
+          CotisationSociale: true,
+        }).expect(201);
+        expect(un.body).toMatchObject({ Statut: 3, Reste: 149.45, TTC });
+        expect(un.body.Reglements).toMatchObject([
+          {
+            Acompte: false,
+            Montant: 50,
+            NumeroCheque: '123',
+            Banque: 'Banque A',
+            Fige: false,
+          },
+        ]);
+        const [mouvement] = await prisma.caisse.findMany();
+        expect(mouvement).toMatchObject({
+          ReglementUUID: un.body.Reglements[0].PK_UUID,
+          Recette: true,
+          CodeImputation: '706',
+          CotisationSociale: true,
+          Description: `${un.body.IDFacture} - Chèque 123`,
+        });
+        await regler(id, 149.46)
+          .expect(400)
+          .expect((r) => expect(r.body.message).toContain('149,45'));
+        expect(await impayees()).toHaveLength(1);
+        const deux = await regler(id, 149.45).expect(201);
+        expect(deux.body).toMatchObject({ Statut: 4, Reste: 0 });
+        expect(await sommeCaisse()).toEqual(['176.34', '23.11', '199.45']);
+        expect(await impayees()).toHaveLength(0);
+        await regler(id, 1).expect(409);
+        const codes = await appel('get', '/factures/imputations').expect(200);
+        expect(codes.body).toEqual(['706']);
+        await http().get('/factures/imputations').expect(401);
+        await http().post(`/factures/${id}/reglements`).expect(401);
+      });
+
+      it('refuse les saisies incorrectes', async () => {
+        const { id } = await emise();
+        await regler(id, 0).expect(400);
+        await regler(id, -1).expect(400);
+        await regler(id, 1.001).expect(400);
+        await regler(id, 1, { DateEmission: '2999-01-01' }).expect(400);
+        await regler(id, 1, { DateEmission: '2026-02-30' }).expect(400);
+        await regler(id, 1, { TypePaiement: 'Troc' }).expect(400);
+        await regler('F'.repeat(32), 1).expect(404);
+        expect(await prisma.caisse.count()).toBe(0);
+      });
+
+      it('n’accepte jamais plus que le reste, même en même temps', async () => {
+        const { id } = await emise();
+        const reponses = await Promise.all(
+          Array.from({ length: 5 }, () => regler(id, 60)),
+        );
+        expect(reponses.filter((r) => r.status === 201)).toHaveLength(3);
+        expect((await sommeCaisse())[2]).toBe('180.00');
+        expect(await prisma.reglements.count()).toBe(3);
+      });
+
+      it('corrige ou retire un règlement avec une trace, sauf s’il est vérifié', async () => {
+        const { id } = await emise();
+        const { body } = await regler(id, TTC).expect(201);
+        const url = `/factures/${id}/reglements/${body.Reglements[0].PK_UUID}`;
+        const { Checksum } = await prisma.factures.findFirstOrThrow();
+        await appel('put', url, paiement(100)).expect(400);
+        await appel('put', url, { ...paiement(100), Motif: ' ' }).expect(400);
+        await appel('put', url, { ...paiement(200), Motif: 'x' }).expect(400);
+        await appel('put', url, { ...paiement(TTC), Motif: 'x' }).expect(400);
+        const corrige = await appel('put', url, {
+          ...paiement(100),
+          Motif: 'Erreur de montant',
+        }).expect(200);
+        expect(corrige.body).toMatchObject({
+          Statut: 3,
+          Reste: 99.45,
+          Corrections: [
+            {
+              Par: 'JD',
+              Motif: 'Erreur de montant',
+              Date: jour(),
+              Avant: { Montant: TTC },
+              Apres: { Montant: 100 },
+            },
+          ],
+        });
+        expect((await sommeCaisse())[2]).toBe('100.00');
+        await prisma.caisse.updateMany({ data: { Verifie: true } });
+        await appel('put', url, { ...paiement(50), Motif: 'x' }).expect(409);
+        await appel('post', `${url}/retrait`, { Motif: 'x' }).expect(409);
+        await prisma.caisse.updateMany({ data: { Verifie: false } });
+        await appel('post', `${url}/retrait`, {}).expect(400);
+        const retire = await appel('post', `${url}/retrait`, {
+          Motif: 'Mauvaise facture',
+        }).expect(200);
+        expect(retire.body).toMatchObject({
+          Statut: 2,
+          Reste: TTC,
+          Reglements: [],
+        });
+        expect(retire.body.Corrections).toHaveLength(2);
+        expect(await prisma.caisse.count()).toBe(0);
+        await appel('post', `${url}/retrait`, { Motif: 'x' }).expect(404);
+        // Le sceau de la facture ne dépend pas des règlements
+        expect((await prisma.factures.findFirstOrThrow()).Checksum).toBe(
+          Checksum,
+        );
+      });
+
+      it('acompte : saisi sur le brouillon, imprimé puis figé à l’émission', async () => {
+        await reglerAssociation();
+        const membreId = await client();
+        const id = (await creer(membreId)).PK_UUID as string;
+        await regler(id, 199.46).expect(400);
+        const f = await regler(id, 60, { TypePaiement: 'Espèce' }).expect(201);
+        expect(f.body).toMatchObject({ Statut: 0, Acompte: 60, Reste: 139.45 });
+        const [acompte] = f.body.Reglements;
+        expect(acompte).toMatchObject({ Acompte: true, Fige: false });
+        const url = `/factures/${id}/reglements/${acompte.PK_UUID}`;
+        const corrige = await appel('put', url, {
+          ...paiement(50),
+          Motif: 'Erreur',
+        }).expect(200);
+        expect(corrige.body.Acompte).toBe(50);
+        const [avant] = await prisma.caisse.findMany();
+        expect(avant.Description).not.toMatch(/martin/i);
+        // De l'argent est en caisse : ni le brouillon ni le client ne se suppriment
+        await appel('delete', `/factures/${id}`).expect(409);
+        await appel('delete', `/membres/${membreId}`).expect(409);
+        const { body } = await emettre(id).expect(200);
+        expect(body).toMatchObject({ Statut: 2, Acompte: 50, Reste: 149.45 });
+        expect(body.Reglements).toMatchObject([{ Fige: true }]);
+        const [apres] = await prisma.caisse.findMany();
+        expect(apres.Description).toBe(
+          `Acompte facture ${body.IDFacture} - Virement`,
+        );
+        await appel('put', url, { ...paiement(10), Motif: 'x' }).expect(409);
+        await regler(id, 149.45).expect(201);
+        expect(await sommeCaisse()).toEqual(['176.34', '23.11', '199.45']);
+      });
+
+      it('acompte égal au total : facture payée dès l’émission', async () => {
+        await reglerAssociation();
+        const id = (await creer(await client())).PK_UUID as string;
+        await regler(id, TTC).expect(201);
+        const { body } = await emettre(id).expect(200);
+        expect(body).toMatchObject({ Statut: 4, Reste: 0 });
+      });
+
+      it('reçu : seulement si tout est payé, gardé, annulé par une correction', async () => {
+        const { id, membreId } = await emise();
+        const url = `/factures/${id}/recu`;
+        await regler(id, 100).expect(201);
+        await appel('post', url).expect(409);
+        await appel('get', url).expect(404);
+        const { body } = await regler(id, 99.45).expect(201);
+        const [a, b] = await Promise.all([
+          appel('post', url),
+          appel('post', url),
+        ]);
+        expect([a.status, b.status]).toEqual([200, 200]);
+        expect(a.body.QuittanceNumero).toBe(1);
+        const lire = () => appel('get', url).buffer(true).expect(200);
+        const pdf = await lire();
+        expect(pdf.body.toString('latin1')).toMatch(/^%PDF-/);
+        // Le PDF de la facture reste celui de la facture
+        const facture = await appel('get', `/factures/${id}/pdf`).buffer(true);
+        expect(facture.body.toString('latin1')).toContain('factur-x.xml');
+        const corrige = await appel(
+          'put',
+          `/factures/${id}/reglements/${body.Reglements[0].PK_UUID}`,
+          {
+            ...paiement(body.Reglements[0].Montant, { TypePaiement: 'CB' }),
+            Motif: 'Nature',
+          },
+        ).expect(200);
+        expect(corrige.body).toMatchObject({ Statut: 4, QuittanceNumero: 0 });
+        await appel('get', url).expect(404);
+        const nouveau = await appel('post', url).expect(200);
+        expect(nouveau.body.QuittanceNumero).toBe(2);
+        expect(await prisma.documents.count({ where: { RefTable: 17 } })).toBe(
+          2,
+        );
+        // Client supprimé : le reçu enregistré reste lisible
+        await appel('delete', `/membres/${membreId}`).expect(204);
+        await lire();
+      });
+
+      it('membre : un reçu ne remplace pas le PDF de sa facture', async () => {
+        const { id, membreId } = await emise();
+        await regler(id, TTC).expect(201);
+        await appel('post', `/factures/${id}/recu`).expect(200);
+        await prisma.documents.deleteMany({ where: { RefTable: 16 } });
+        await appel('delete', `/membres/${membreId}`).expect(409);
+      });
+    });
   });
 });

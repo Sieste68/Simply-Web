@@ -31,6 +31,9 @@ import {
   totalLignes,
   Totaux,
 } from './factures.regles';
+import { STATUT_PARTIEL } from './reglements.regles';
+import type { Encaissements } from './reglements.service';
+import { ReglementsService, resteCentimes } from './reglements.service';
 
 const CHAMPS_CLIENT = {
   PK_UUID: true,
@@ -49,6 +52,8 @@ const CHAMPS_LISTE = {
   TotalHT: true,
   TotalTVA: true,
   RemiseCalculee: true,
+  Acompte: true,
+  allReglements: { select: { Montant: true } },
   oneRegroupement: { select: CHAMPS_CLIENT },
 } satisfies Prisma.FacturesSelect;
 
@@ -79,6 +84,8 @@ export interface FactureListe {
   HT: number;
   TVA: number;
   TTC: number;
+  /** Reste à payer, acompte et règlements déduits. */
+  Reste: number;
 }
 
 /** Objet simple, de même contenu que le DTO. */
@@ -94,7 +101,10 @@ export interface TVAARevoir {
   Brouillons: number;
 }
 
-export interface FicheFacture extends FactureListe {
+export interface FicheFacture extends FactureListe, Encaissements {
+  Acompte: number;
+  /** Reçu en cours ; 0 s'il n'y en a pas. */
+  QuittanceNumero: number;
   Remise: number;
   RemiseCalculee: number;
   Remarque: string;
@@ -128,6 +138,7 @@ export class FacturesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parametres: ParametresService,
+    private readonly reglements: ReglementsService,
   ) {}
 
   async lister(dto: ListerFacturesDto): Promise<FactureListe[]> {
@@ -135,6 +146,8 @@ export class FacturesService {
 
     if (dto.filtre === 'brouillons') {
       conditions.push({ Statut: { lt: STATUT_EMISE } });
+    } else if (dto.filtre === 'impayees') {
+      conditions.push({ Statut: { in: [STATUT_EMISE, STATUT_PARTIEL] } });
     }
 
     if (dto.membre) {
@@ -187,6 +200,7 @@ export class FacturesService {
         ...CHAMPS_LISTE,
         Remise: true,
         Remarque: true,
+        QuittanceNumero: true,
         oneRegroupement: {
           select: {
             ...CHAMPS_CLIENT,
@@ -234,6 +248,9 @@ export class FacturesService {
       Remise: facture.Remise.toNumber(),
       RemiseCalculee,
       Remarque: facture.Remarque ?? '',
+      Acompte: facture.Acompte.toNumber(),
+      QuittanceNumero: facture.QuittanceNumero,
+      ...(await this.reglements.lister(id)),
       Client: {
         Adresse: client?.allAdresses[0] ?? null,
         Email: client?.allContacts[0]?.Coordonnee ?? null,
@@ -474,5 +491,6 @@ function publierListe(f: LigneListe): FactureListe {
     HT: ht.toNumber(),
     TVA: f.TotalTVA.toNumber(),
     TTC: ht.plus(f.TotalTVA).toNumber(),
+    Reste: resteCentimes(f) / 100,
   };
 }

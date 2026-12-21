@@ -11,6 +11,8 @@ export const TYPES: Record<number, string> = {
   386: "Facture d'acompte",
 };
 
+export const STATUT_PAYEE = 4;
+
 const STATUTS = [
   { label: 'Brouillon', color: 'blue' },
   { label: 'Brouillon', color: 'blue' },

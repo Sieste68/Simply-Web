@@ -23,8 +23,9 @@ import { formaterEuros } from '../montants';
 import { formaterTaux } from '../taux';
 import type { FicheFacture, Lien, MembreListe, TotauxFacture } from '../types';
 import { cheminPdf, confirmerEmission } from './emission';
+import { FenetreReglement, Reglements } from './Reglements';
 import { LignesFacture, type LigneSaisie } from './LignesFacture';
-import { STATUT_EMISE, TYPES } from './statuts';
+import { STATUT_EMISE, STATUT_PAYEE, TYPES } from './statuts';
 
 interface Saisie {
   MembreUUID?: string;
@@ -81,6 +82,8 @@ export function FenetreFacture({
   // Change à chaque enregistrement : le formulaire repart des valeurs du serveur
   const [version, setVersion] = useState(0);
   const [erreur, setErreur] = useState<string>();
+  /** Fenêtre d'ajout d'un règlement ou d'un acompte. */
+  const [ajout, setAjout] = useState(false);
   const modifiee = useRef(false);
 
   useEffect(() => {
@@ -122,17 +125,47 @@ export function FenetreFacture({
     surEnregistrement();
   };
 
+  const emise = facture !== undefined && facture.Statut >= STATUT_EMISE;
+
+  /** Sans changer `version` : une saisie en cours dans le formulaire est gardée. */
+  const changerReglements = (aJour: FicheFacture) => {
+    setFacture(aJour);
+    surEnregistrement();
+  };
+
+  const reglements = facture && (
+    <Reglements facture={facture} surChangement={changerReglements} />
+  );
+
   const titre =
     !id && !facture
       ? 'Nouvelle facture'
-      : facture && facture.Statut >= STATUT_EMISE
+      : emise
         ? `${TYPES[facture.Type] ?? 'Facture'} ${facture.IDFacture}`
         : 'Brouillon de facture';
 
   return (
-    <Drawer open size={960} title={titre} onClose={fermer}>
+    <Drawer
+      open
+      size={960}
+      title={titre}
+      onClose={fermer}
+      extra={
+        facture &&
+        facture.Statut < STATUT_PAYEE && (
+          <Button
+            type={emise ? 'primary' : 'default'}
+            icon={ICONES.reglement}
+            onClick={() => setAjout(true)}
+          >
+            {emise ? 'Ajouter un règlement' : 'Ajouter un acompte'}
+          </Button>
+        )
+      }
+    >
       {erreur && <Alert type="error" showIcon title={erreur} />}
       {id && !facture && !erreur && <Spin />}
+      {emise && reglements}
       {(!id || facture) && (
         <Formulaire
           key={version}
@@ -144,6 +177,19 @@ export function FenetreFacture({
             message.success('Brouillon enregistré');
             surEnregistrement();
             surFermeture();
+          }}
+        />
+      )}
+      {!emise && reglements}
+      {ajout && facture && (
+        <FenetreReglement
+          facture={facture}
+          surFermeture={() => setAjout(false)}
+          surChangement={(aJour) => {
+            changerReglements(aJour);
+            message.success(
+              emise ? 'Règlement enregistré' : 'Acompte enregistré',
+            );
           }}
         />
       )}

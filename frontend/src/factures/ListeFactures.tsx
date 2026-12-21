@@ -8,6 +8,7 @@ import { useFactures } from './useFactures';
 const FILTRES = [
   { value: 'toutes', label: 'Toutes' },
   { value: 'brouillons', label: 'Brouillons' },
+  { value: 'impayees', label: 'Non payées' },
 ];
 
 export function ListeFactures() {

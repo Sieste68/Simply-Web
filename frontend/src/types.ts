@@ -161,6 +161,8 @@ export interface FactureListe {
   HT: number;
   TVA: number;
   TTC: number;
+  /** Reste à payer, acompte et règlements déduits. */
+  Reste: number;
 }
 
 /** Ce qu'il faut savoir avant d'émettre un brouillon. */
@@ -192,7 +194,39 @@ export interface TotauxFacture {
   Groupes: { TauxTVA: number; Base: number; TVA: number }[];
 }
 
+export interface Reglement {
+  PK_UUID: string;
+  /** Versé avant l'émission, et imprimé sur la facture. */
+  Acompte: boolean;
+  DateEmission: string | null;
+  TypePaiement: string;
+  NumeroCheque: string;
+  Banque: string;
+  CodeImputation: string;
+  CotisationSociale: boolean;
+  Montant: number;
+  /** Ne se corrige plus. */
+  Fige: boolean;
+}
+
+/** Trace d'un règlement corrigé ou retiré. */
+export interface CorrectionReglement {
+  PK_UUID: string;
+  Date: string | null;
+  /** Initiales de l'utilisateur. */
+  Par: string;
+  Motif: string;
+  Avant: Omit<Reglement, 'Fige' | 'Acompte'>;
+  /** Null : règlement retiré. */
+  Apres: Omit<Reglement, 'Fige' | 'Acompte'> | null;
+}
+
 export interface FicheFacture extends FactureListe {
+  Acompte: number;
+  /** Reçu en cours ; 0 s'il n'y en a pas. */
+  QuittanceNumero: number;
+  Reglements: Reglement[];
+  Corrections: CorrectionReglement[];
   /** En pourcentage ; 0 : remise saisie en euros. */
   Remise: number;
   RemiseCalculee: number;

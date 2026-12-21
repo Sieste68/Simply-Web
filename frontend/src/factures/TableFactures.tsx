@@ -1,11 +1,13 @@
 import { App, Button, Table, Typography } from 'antd';
+import { useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import type { FactureListe } from '../types';
 import { cheminPdf } from './emission';
-import { Statut, STATUT_EMISE, TYPES } from './statuts';
+import { FenetreReglement } from './Reglements';
+import { Statut, STATUT_EMISE, STATUT_PAYEE, TYPES } from './statuts';
 
 /** Liste de factures, avec leurs totaux : écran Factures et fiche du membre. */
 export function TableFactures({
@@ -24,9 +26,14 @@ export function TableFactures({
   surChangement: () => void;
 }) {
   const { message, modal } = App.useApp();
-  const total = (champ: 'HT' | 'TVA' | 'TTC') =>
+  /** Facture dont on ajoute un règlement, sans l'ouvrir. */
+  const [aRegler, setARegler] = useState<FactureListe>();
+  const total = (champ: 'HT' | 'TVA' | 'TTC' | 'Reste') =>
     // Sommes en centimes : pas d'écart d'arrondi
-    factures.reduce((s, f) => s + Math.round(f[champ] * 100), 0) / 100;
+    factures
+      // Un brouillon n'est pas encore à payer
+      .filter((f) => champ !== 'Reste' || f.Statut >= STATUT_EMISE)
+      .reduce((s, f) => s + Math.round(f[champ] * 100), 0) / 100;
 
   const supprimer = (f: FactureListe) =>
     modal.confirm({
@@ -49,129 +56,165 @@ export function TableFactures({
   const montant = (champ: 'HT' | 'TVA' | 'TTC', title: string) => ({
     title,
     align: 'right' as const,
-    width: 120,
+    width: 105,
     render: (_: unknown, f: FactureListe) => formaterEuros(f[champ]),
   });
 
   return (
-    <Table<FactureListe>
-      rowKey="PK_UUID"
-      size={sansClient ? 'small' : 'middle'}
-      loading={chargement}
-      dataSource={factures}
-      scroll={{ x: sansClient ? 700 : 1000 }}
-      pagination={{
-        defaultPageSize: 50,
-        hideOnSinglePage: sansClient,
-        showTotal: (nb) => `${nb} facture${nb > 1 ? 's' : ''}`,
-      }}
-      locale={{ emptyText: vide }}
-      columns={[
-        {
-          title: 'Numéro',
-          width: 130,
-          // Le n° n'est donné qu'à l'émission
-          render: (_, f) =>
-            f.Statut < STATUT_EMISE ? (
-              <Typography.Text type="secondary">à l'émission</Typography.Text>
-            ) : (
-              f.IDFacture
-            ),
-        },
-        ...(sansClient
-          ? []
-          : [
-              {
-                title: 'Client',
-                render: (_: unknown, f: FactureListe) =>
-                  f.NomClient || (
-                    <Typography.Text type="secondary">
-                      Client supprimé
-                    </Typography.Text>
-                  ),
-              },
-            ]),
-        {
-          title: 'Date',
-          width: 110,
-          render: (_, f) => dateFr(f.DateEmission),
-        },
-        {
-          title: 'État',
-          width: 130,
-          render: (_, f) => (
-            <>
-              <Statut statut={f.Statut} />
-              {f.Type !== 380 && <div>{TYPES[f.Type]}</div>}
-            </>
-          ),
-        },
-        montant('HT', 'HT'),
-        montant('TVA', 'TVA'),
-        montant('TTC', 'TTC'),
-        {
-          title: 'Actions',
-          align: 'right',
-          width: 210,
-          render: (_, f) =>
-            f.Statut < STATUT_EMISE ? (
+    <>
+      <Table<FactureListe>
+        rowKey="PK_UUID"
+        size={sansClient ? 'small' : 'middle'}
+        loading={chargement}
+        dataSource={factures}
+        scroll={{ x: sansClient ? 700 : 1130 }}
+        pagination={{
+          defaultPageSize: 50,
+          hideOnSinglePage: sansClient,
+          showTotal: (nb) => `${nb} facture${nb > 1 ? 's' : ''}`,
+        }}
+        locale={{ emptyText: vide }}
+        columns={[
+          {
+            title: 'Numéro',
+            width: 110,
+            // Le n° n'est donné qu'à l'émission
+            render: (_, f) =>
+              f.Statut < STATUT_EMISE ? (
+                <Typography.Text type="secondary">à l'émission</Typography.Text>
+              ) : (
+                f.IDFacture
+              ),
+          },
+          ...(sansClient
+            ? []
+            : [
+                {
+                  title: 'Client',
+                  render: (_: unknown, f: FactureListe) =>
+                    f.NomClient || (
+                      <Typography.Text type="secondary">
+                        Client supprimé
+                      </Typography.Text>
+                    ),
+                },
+              ]),
+          {
+            title: 'Date',
+            width: 110,
+            render: (_, f) => dateFr(f.DateEmission),
+          },
+          {
+            title: 'État',
+            width: 130,
+            render: (_, f) => (
               <>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.modifier}
-                  onClick={() => surOuverture(f.PK_UUID)}
-                >
-                  Modifier
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={ICONES.supprimer}
-                  onClick={() => supprimer(f)}
-                >
-                  Supprimer
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.afficher}
-                  onClick={() => surOuverture(f.PK_UUID)}
-                >
-                  Afficher
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.pdf}
-                  href={cheminPdf(f.PK_UUID)}
-                  target="_blank"
-                >
-                  PDF
-                </Button>
+                <Statut statut={f.Statut} />
+                {f.Type !== 380 && <div>{TYPES[f.Type]}</div>}
               </>
             ),
-        },
-      ]}
-      summary={() =>
-        factures.length > 1 && (
-          <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={sansClient ? 3 : 4}>
-              <strong>Total de la liste</strong>
-            </Table.Summary.Cell>
-            {(['HT', 'TVA', 'TTC'] as const).map((champ, i) => (
-              <Table.Summary.Cell key={champ} index={i + 1} align="right">
-                <strong>{formaterEuros(total(champ))}</strong>
+          },
+          // Fiche du membre, plus étroite : HT et TVA se lisent dans la facture
+          ...(sansClient ? [] : [montant('HT', 'HT'), montant('TVA', 'TVA')]),
+          montant('TTC', 'TTC'),
+          {
+            title: 'Reste à payer',
+            align: 'right',
+            width: 115,
+            render: (_, f) =>
+              f.Statut < STATUT_EMISE ? '-' : formaterEuros(f.Reste),
+          },
+          {
+            title: 'Actions',
+            align: 'right',
+            width: sansClient ? 240 : 265,
+            render: (_, f) =>
+              f.Statut < STATUT_EMISE ? (
+                <>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={ICONES.modifier}
+                    onClick={() => surOuverture(f.PK_UUID)}
+                  >
+                    Modifier
+                  </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    icon={ICONES.supprimer}
+                    onClick={() => supprimer(f)}
+                  >
+                    Supprimer
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {f.Statut < STATUT_PAYEE && (
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={ICONES.reglement}
+                      onClick={() => setARegler(f)}
+                    >
+                      Régler
+                    </Button>
+                  )}
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={ICONES.afficher}
+                    onClick={() => surOuverture(f.PK_UUID)}
+                  >
+                    Afficher
+                  </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={ICONES.pdf}
+                    href={cheminPdf(f.PK_UUID)}
+                    target="_blank"
+                  >
+                    PDF
+                  </Button>
+                </>
+              ),
+          },
+        ]}
+        summary={() =>
+          factures.length > 1 && (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={sansClient ? 3 : 4}>
+                <strong>Total de la liste</strong>
               </Table.Summary.Cell>
-            ))}
-            <Table.Summary.Cell index={4} />
-          </Table.Summary.Row>
-        )
-      }
-    />
+              {(sansClient
+                ? (['TTC', 'Reste'] as const)
+                : (['HT', 'TVA', 'TTC', 'Reste'] as const)
+              ).map((champ, i) => (
+                <Table.Summary.Cell key={champ} index={i + 1} align="right">
+                  <strong>{formaterEuros(total(champ))}</strong>
+                </Table.Summary.Cell>
+              ))}
+              <Table.Summary.Cell index={5} />
+            </Table.Summary.Row>
+          )
+        }
+      />
+      {aRegler && (
+        <FenetreReglement
+          facture={aRegler}
+          surFermeture={() => setARegler(undefined)}
+          surChangement={({ Statut: statut, IDFacture }) => {
+            message.success(
+              statut === STATUT_PAYEE
+                ? `Facture ${IDFacture} entièrement payée`
+                : 'Règlement enregistré',
+            );
+            surChangement();
+          }}
+        />
+      )}
+    </>
   );
 }

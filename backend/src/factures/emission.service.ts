@@ -16,6 +16,7 @@ import type {
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
+import { actualiserCaisse } from './caisse-facture';
 import { problemes } from './controles';
 import {
   DocumentFacture,
@@ -28,6 +29,7 @@ import { construirePdf, problemeImage } from './facture-pdf';
 import { calculer, enCentimes, STATUT_EMISE } from './factures.regles';
 import { construireXml } from './facturx-xml';
 import { codePays } from './pays';
+import { statutSelonReglements } from './reglements.regles';
 import { CHAMPS_SCELLES, sceller } from './sceau';
 
 /** Numéro de la table Factures dans 4D (`Documents.RefTable`). */
@@ -220,7 +222,8 @@ export class EmissionService {
             data: {
               IDFacture: numero,
               DateEmission: lireDate(jour),
-              Statut: STATUT_EMISE,
+              // Déjà payée si l'acompte couvre tout (4D attendait un règlement)
+              Statut: statutSelonReglements(Totaux.TTC - document.Acompte, 0),
               TotalHT: Totaux.Lignes / 100,
               TotalTVA: Totaux.TVA / 100,
             },
@@ -232,6 +235,8 @@ export class EmissionService {
               Checksum: sceller(figee, contenu, precedente?.Checksum ?? ''),
             },
           });
+          // Numéro et TVA définitifs dans les mouvements des acomptes
+          await actualiserCaisse(tx, id);
         },
         { maxWait: 10_000, timeout: 60_000 },
       );

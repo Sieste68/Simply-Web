@@ -793,7 +793,7 @@ describe('Membres (e2e)', () => {
         await prisma.reglements.createMany({
           data: { PK_UUID: cle('7'), FactureUUID: cle('C') },
         });
-        await refusee(/règlement en caisse \(Brouillon 3\)/);
+        await refusee(/règlement ou un acompte en caisse \(Brouillon 3\)/);
       });
     });
 

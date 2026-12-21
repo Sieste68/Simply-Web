@@ -30,7 +30,7 @@ const Identifiant = () =>
 const Decimal = (message: string) =>
   IsNumber({ maxDecimalPlaces: 2 }, { message });
 
-export const FILTRES_FACTURES = ['toutes', 'brouillons'] as const;
+export const FILTRES_FACTURES = ['toutes', 'brouillons', 'impayees'] as const;
 
 export class ListerFacturesDto {
   @IsOptional()
