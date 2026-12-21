@@ -51,6 +51,7 @@ const FACTURATION_PAR_DEFAUT: Facturation = {
   Assureur: '',
   PoliceAssurance: '',
   ExonerationTVA: 'aucune',
+  MotifExoneration: '261-7',
   // Taux français en vigueur (absents de 4D, où le taux se saisit sur chaque activité)
   TauxTVA: [20, 10, 5.5, 2.1, 0],
   TauxTVADefaut: 20,

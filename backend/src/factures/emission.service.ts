@@ -51,6 +51,7 @@ const CHAMPS = {
       Prenom: true,
       Entreprise: true,
       SIREN: true,
+      EstUnProspect: true,
       DateSuppression: true,
       allAdresses: { where: { DefautFacturation: true }, take: 1 },
       allContacts: {
@@ -68,6 +69,7 @@ const CHAMPS = {
       Quantite: true,
       MontantHT: true,
       TauxTVA: true,
+      MotifTVA: true,
     },
     orderBy: [{ Ordre: 'asc' }, { PK_UUID: 'asc' }],
   },
@@ -113,12 +115,7 @@ export class EmissionService {
     return {
       Problemes: [...reglages.Problemes, ...problemes(document)],
       SansEmail: document.Client.Email === '',
-      Avertissements:
-        facture.oneRegroupement?.Entreprise && !document.Client.SIREN
-          ? [
-              "Le client est une entreprise sans SIREN : à ajouter dans sa fiche s'il en a un",
-            ]
-          : [],
+      Avertissements: avertissements(facture, document),
     };
   }
 
@@ -350,6 +347,7 @@ export class EmissionService {
       Quantite: l.Quantite,
       PrixUnitaire: enCentimes(l.MontantHT.toNumber()),
       TauxTVA: l.TauxTVA.toNumber(),
+      MotifTVA: l.MotifTVA,
     }));
     return {
       Numero,
@@ -391,7 +389,10 @@ export class EmissionService {
       Lignes,
       Totaux: calculer(Lignes, enCentimes(facture.RemiseCalculee.toNumber())),
       Acompte: enCentimes(facture.Acompte.toNumber()),
-      Exoneration: facturation.ExonerationTVA,
+      Regime: {
+        ExonerationTVA: facturation.ExonerationTVA,
+        MotifExoneration: facturation.MotifExoneration,
+      },
       MoyenPaiement: facturation.MoyenPaiement,
       Banque: n(facturation.Banque),
       IBAN: facturation.IBAN,
@@ -402,6 +403,31 @@ export class EmissionService {
       ImageRib,
     };
   }
+}
+
+/** Points à vérifier par l'utilisateur, sans effet sur l'émission. */
+function avertissements(
+  { oneRegroupement: client }: FactureLue,
+  document: DocumentFacture,
+): string[] {
+  const liste: string[] = [];
+
+  if (client?.Entreprise && !document.Client.SIREN) {
+    liste.push(
+      "Le client est une entreprise sans SIREN : à ajouter dans sa fiche s'il en a un",
+    );
+  }
+
+  if (
+    client?.EstUnProspect &&
+    document.Lignes.some((l) => l.MotifTVA === '261-7')
+  ) {
+    liste.push(
+      "Le client n'est pas membre : l'exonération de l'article 261, 7-1°-a est réservée aux services rendus aux membres",
+    );
+  }
+
+  return liste;
 }
 
 interface DerniereFacture {

@@ -21,21 +21,15 @@ import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import { formaterTaux } from '../taux';
-import type {
-  FicheFacture,
-  LigneFacture,
-  Lien,
-  MembreListe,
-  TotauxFacture,
-} from '../types';
+import type { FicheFacture, Lien, MembreListe, TotauxFacture } from '../types';
 import { cheminPdf, confirmerEmission } from './emission';
-import { LignesFacture } from './LignesFacture';
+import { LignesFacture, type LigneSaisie } from './LignesFacture';
 import { STATUT_EMISE, TYPES } from './statuts';
 
 interface Saisie {
   MembreUUID?: string;
   Type: number;
-  Lignes: LigneFacture[];
+  Lignes: LigneSaisie[];
   /** Remise en % ou en euros, selon `UniteRemise`. */
   ValeurRemise: number | null;
   UniteRemise: '%' | '€';
@@ -47,7 +41,12 @@ function valeurs(facture?: FicheFacture, client?: Lien): Saisie {
   return {
     MembreUUID: client?.PK_UUID,
     Type: facture?.Type ?? 380,
-    Lignes: (facture?.Lignes ?? []).map(({ PK_UUID: _, ...ligne }) => ligne),
+    Lignes: (facture?.Lignes ?? []).map(
+      ({ PK_UUID: _, TauxTVA, MotifTVA, ...ligne }) => ({
+        ...ligne,
+        TVA: { TauxTVA, MotifTVA },
+      }),
+    ),
     ValeurRemise: enEuros ? facture.RemiseCalculee : (facture?.Remise ?? 0),
     UniteRemise: enEuros ? '€' : '%',
     Remarque: facture?.Remarque ?? '',
@@ -58,7 +57,7 @@ function valeurs(facture?: FicheFacture, client?: Lien): Saisie {
 function pourCalcul({ Lignes, ValeurRemise, UniteRemise }: Saisie) {
   const remise = ValeurRemise ?? 0;
   return {
-    Lignes,
+    Lignes: Lignes.map(({ TVA: tva, ...ligne }) => ({ ...ligne, ...tva })),
     Remise: UniteRemise === '%' ? remise : 0,
     RemiseCalculee: UniteRemise === '€' ? remise : 0,
   };
@@ -139,7 +138,6 @@ export function FenetreFacture({
           key={version}
           facture={facture}
           client={client}
-          estModifiee={() => modifiee.current}
           surModification={() => (modifiee.current = true)}
           surActualisation={actualiser}
           surEnregistrement={() => {
@@ -156,14 +154,12 @@ export function FenetreFacture({
 function Formulaire({
   facture,
   client,
-  estModifiee,
   surModification,
   surActualisation,
   surEnregistrement,
 }: {
   facture?: FicheFacture;
   client?: Lien;
-  estModifiee: () => boolean;
   surModification: () => void;
   /** Facture enregistrée ou émise, la fenêtre restant ouverte. */
   surActualisation: (facture: FicheFacture) => void;
@@ -226,11 +222,11 @@ function Formulaire({
           return;
         }
 
-        const enregistree =
-          facture && !estModifiee() ? facture : await enregistrer(saisie);
+        // Toujours enregistré : la TVA suit ainsi le régime actuel
+        const enregistree = await enregistrer(saisie);
         if (onglet) onglet.location.href = cheminPdf(enregistree.PK_UUID);
         else message.warning("Le navigateur a bloqué l'ouverture du PDF");
-        if (enregistree !== facture) surActualisation(enregistree);
+        surActualisation(enregistree);
       } catch (e) {
         onglet?.close();
         throw e;
@@ -242,7 +238,7 @@ function Formulaire({
     executer('emission', async () => {
       const saisie = await lireSaisie();
       if (!saisie) return;
-      // Toujours enregistré : la TVA suit ainsi les paramètres du jour
+      // Toujours enregistré : la TVA suit ainsi le régime actuel
       const enregistree = await enregistrer(saisie);
       const emise = await confirmerEmission(modal, enregistree);
       if (emise) message.success(`Facture ${emise.IDFacture} émise`);
@@ -273,7 +269,7 @@ function Formulaire({
           }))}
         />
       </Form.Item>
-      <LignesFacture surModification={surModification} />
+      <LignesFacture figees={emise} surModification={surModification} />
       <Row gutter={24}>
         <Col xs={24} md={12}>
           <Flex gap={8}>

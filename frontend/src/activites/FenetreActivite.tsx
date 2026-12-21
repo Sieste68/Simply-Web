@@ -1,18 +1,22 @@
-import { Col, Form, Input, InputNumber, Radio, Row, Select } from 'antd';
+import { Col, Form, Input, InputNumber, Radio, Row } from 'antd';
 import { useEffect } from 'react';
 import { appeler } from '../api';
 import { ChampDate } from '../dates';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
-import { optionsTaux, useReglagesTVA } from '../taux';
+import { SelecteurTVA } from '../SelecteurTVA';
+import { useReglagesTVA, type TVA } from '../taux';
 import type { Activite } from '../types';
 
-type Saisie = Omit<Activite, 'PK_UUID' | 'NbParticipations'>;
+type Saisie = Omit<
+  Activite,
+  'PK_UUID' | 'NbParticipations' | 'TauxTVA' | 'MotifTVA'
+> & { TVA: TVA };
 
 const PAR_DEFAUT: Saisie = {
   Code: '',
   Description: '',
   Tarif: 0,
-  TauxTVA: 0,
+  TVA: { TauxTVA: 0, MotifTVA: '' },
   Prestation: false,
   DateDebut: null,
   DateFin: null,
@@ -29,13 +33,24 @@ export function FenetreActivite({
   surFermeture: () => void;
   surEnregistrement: (nouvelle: boolean) => void;
 }) {
-  const { PK_UUID, NbParticipations: _, ...valeurs } = activite;
+  const {
+    PK_UUID,
+    NbParticipations: _,
+    TauxTVA,
+    MotifTVA = '',
+    ...valeurs
+  } = activite;
 
   return (
     <FenetreSaisie<Saisie>
       titre={PK_UUID ? "Modifier l'activité" : 'Nouvelle activité'}
-      valeurs={{ ...PAR_DEFAUT, ...valeurs }}
-      enregistrer={async (saisie) => {
+      valeurs={{
+        ...PAR_DEFAUT,
+        ...valeurs,
+        ...(TauxTVA !== undefined && { TVA: { TauxTVA, MotifTVA } }),
+      }}
+      enregistrer={async ({ TVA: tva, ...reste }) => {
+        const saisie = { ...reste, ...tva };
         await (PK_UUID
           ? appeler('PUT', `/activites/${PK_UUID}`, saisie)
           : appeler('POST', '/activites', saisie));
@@ -117,7 +132,7 @@ export function FenetreActivite({
           />
         </Col>
         <Col xs={24} sm={8}>
-          <TauxTVA nouvelle={!PK_UUID && valeurs.TauxTVA === undefined} />
+          <ChampTVA nouvelle={!PK_UUID && TauxTVA === undefined} />
         </Col>
         <Col xs={24} sm={8}>
           <Nombre name="Duree" label="Quantité" max={1_000_000} decimales={0} />
@@ -164,43 +179,46 @@ function Nombre({
   );
 }
 
-/** Taux choisi dans la liste des paramètres ; celui par défaut pour une nouvelle activité. */
-function TauxTVA({ nouvelle }: { nouvelle: boolean }) {
+/** Taux ou motif d'exonération ; choix par défaut des paramètres pour une nouvelle activité. */
+function ChampTVA({ nouvelle }: { nouvelle: boolean }) {
   const form = Form.useFormInstance<Saisie>();
-  const actuel = Form.useWatch('TauxTVA', form);
   const reglages = useReglagesTVA();
-  const exoneree = reglages?.exoneree ?? false;
-  const parDefaut = reglages?.TauxTVADefaut;
 
   useEffect(() => {
-    if (exoneree) {
-      // Exonérée : toujours 0, même sur une activité existante (WIndependantSetTVA)
-      form.setFieldsValue({ TauxTVA: 0 });
-    } else if (
-      parDefaut !== undefined &&
-      nouvelle &&
-      !form.isFieldTouched('TauxTVA')
-    ) {
-      // Une duplication garde le taux de l'activité copiée
-      form.setFieldsValue({ TauxTVA: parDefaut });
+    if (!reglages) return;
+
+    if (nouvelle && !form.isFieldTouched('TVA')) {
+      // Une duplication garde la TVA de l'activité copiée
+      form.setFieldValue('TVA', reglages.parDefaut);
+    } else {
+      // Le régime a pu changer depuis l'enregistrement (WIndependantSetTVA)
+      form.setFieldValue(
+        'TVA',
+        reglages.appliquer(form.getFieldValue('TVA') as TVA),
+      );
     }
-  }, [form, nouvelle, exoneree, parDefaut]);
+  }, [form, nouvelle, reglages]);
 
   return (
     <Form.Item
-      name="TauxTVA"
-      label="Taux de TVA"
+      name="TVA"
+      label="TVA"
       extra={
-        exoneree
+        reglages?.imposee
           ? 'Association exonérée de TVA (voir Paramètres, Facturation).'
           : undefined
       }
-      rules={[{ required: true, message: 'Choisissez un taux' }]}
+      rules={[
+        {
+          validator: async (_, tva: TVA) => {
+            if (reglages?.mixte && tva.TauxTVA === 0 && !tva.MotifTVA) {
+              throw new Error('Choisissez un taux ou une exonération');
+            }
+          },
+        },
+      ]}
     >
-      <Select
-        disabled={exoneree}
-        options={optionsTaux(reglages?.TauxTVA, actuel)}
-      />
+      <SelecteurTVA reglages={reglages} />
     </Form.Item>
   );
 }

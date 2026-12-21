@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import {
   DocumentFacture,
   libelleMoyen,
-  MOTIFS_EXONERATION,
+  mentionsTVA,
   Partie,
   TITRES,
 } from './document-facture';
@@ -225,6 +225,14 @@ export async function construirePdf(
     if (avecEntete) entete();
   };
 
+  const motifs = mentionsTVA(f.Lignes);
+  /** Colonne TVA : taux, ou renvoi à la mention s'il y en a plusieurs. */
+  const tva = (l: DocumentFacture['Lignes'][number]) => {
+    if (!l.MotifTVA.startsWith('261')) return pourcent(l.TauxTVA);
+    const rang = motifs.findIndex((m) => m.Motif === l.MotifTVA) + 1;
+    return motifs.length > 1 ? `Exo. (${rang})` : 'Exonéré';
+  };
+
   entete();
 
   for (const l of f.Lignes) {
@@ -233,7 +241,7 @@ export async function construirePdf(
       l.Description,
       nombre(l.Quantite, {}),
       montant(l.PrixUnitaire),
-      pourcent(l.TauxTVA),
+      tva(l),
       montant(l.Quantite * l.PrixUnitaire),
     ];
     ecrire('normal', 9);
@@ -264,6 +272,13 @@ export async function construirePdf(
       `TVA ${pourcent(g.TauxTVA)} sur ${montant(g.Base)}`,
       montant(g.TVA),
     ]);
+  }
+
+  // Facture en partie taxée : la part exonérée est dite aussi
+  const exonere = t.Groupes.find((g) => g.TauxTVA === 0);
+
+  if (exonere && t.Groupes.length > 1) {
+    recap.push([`Exonéré de TVA sur ${montant(exonere.Base)}`, montant(0)]);
   }
 
   recap.push(['Total TTC', montant(t.TTC), true]);
@@ -302,9 +317,9 @@ export async function construirePdf(
 
   paragraphe(f.Remarque, 9);
 
-  if (f.Exoneration !== 'aucune') {
-    paragraphe(MOTIFS_EXONERATION[f.Exoneration].Texte, 9);
-  }
+  motifs.forEach((m, i) =>
+    paragraphe(motifs.length > 1 ? `(${i + 1}) ${m.Texte}` : m.Texte, 9),
+  );
 
   if (f.MoyenPaiement !== '1') {
     paragraphe(`Paiement : ${libelleMoyen(f.MoyenPaiement)}`, 9);

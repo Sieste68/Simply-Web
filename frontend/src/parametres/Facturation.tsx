@@ -14,7 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
-import { formaterTaux } from '../taux';
+import { formaterTaux, MOTIFS_EXONERATION } from '../taux';
 import { Formulaire } from './Formulaire';
 
 interface Saisie {
@@ -26,6 +26,7 @@ interface Saisie {
   Assureur: string;
   PoliceAssurance: string;
   ExonerationTVA: string;
+  MotifExoneration: string;
   TauxTVA: number[];
   TauxTVADefaut: number;
 }
@@ -35,6 +36,8 @@ const VIREMENTS = ['30', '58'];
 
 export function Facturation() {
   const { message } = App.useApp();
+  // Change à chaque enregistrement : relit ce qui est à revoir
+  const [version, setVersion] = useState(0);
   const [moyens, setMoyens] = useState<{ value: string; label: string }[]>([]);
 
   useEffect(() => {
@@ -53,6 +56,7 @@ export function Facturation() {
   return (
     <Formulaire<Saisie>
       chemin="/parametres/facturation"
+      surEnregistrement={() => setVersion((v) => v + 1)}
       lire={(reponse) => {
         const fiche = reponse as Saisie;
         return { ...fiche, IBAN: fiche.IBAN.replace(/(.{4})(?=.)/g, '$1 ') };
@@ -60,22 +64,33 @@ export function Facturation() {
     >
       {() => (
         <>
-          <Form.Item name="ExonerationTVA" label="TVA">
+          <Form.Item
+            name="ExonerationTVA"
+            label="Régime de TVA"
+            extra="Le logiciel applique votre choix sans pouvoir dire si une activité a droit à l'exonération : en cas de doute, demandez à un comptable ou au service des impôts."
+          >
             <Radio.Group
               orientation="vertical"
               options={[
-                { value: 'aucune', label: 'Association soumise à la TVA' },
+                { value: 'aucune', label: 'Tout est soumis à la TVA' },
                 {
                   value: '293B',
                   label: 'Franchise en base (article 293 B du CGI)',
                 },
                 {
                   value: '261',
-                  label: 'Exonération (article 261, 7-1°-a du CGI)',
+                  label: 'Tout est exonéré (article 261 du CGI)',
+                },
+                {
+                  value: 'mixte',
+                  label:
+                    "Mixte : certaines activités sont taxées, d'autres exonérées (choix sur chaque activité)",
                 },
               ]}
             />
           </Form.Item>
+          <MotifUnique />
+          <TVAARevoir version={version} />
           <TauxTVA />
           <Form.Item name="MoyenPaiement" label="Moyen de paiement habituel">
             <Select options={moyens} />
@@ -139,13 +154,89 @@ export function Facturation() {
   );
 }
 
+/** Motif de l'exonération quand elle vaut pour tout ; gardé, mais masqué, dans les autres régimes. */
+function MotifUnique() {
+  const form = Form.useFormInstance<Saisie>();
+  return (
+    <Form.Item
+      name="MotifExoneration"
+      label="Motif de l'exonération"
+      hidden={Form.useWatch('ExonerationTVA', form) !== '261'}
+    >
+      <Radio.Group
+        orientation="vertical"
+        options={MOTIFS_EXONERATION.map(({ value, label }) => ({
+          value,
+          label,
+        }))}
+      />
+    </Form.Item>
+  );
+}
+
+/** Après un changement de régime : ce qui ne peut plus être facturé tel quel. */
+function TVAARevoir({ version }: { version: number }) {
+  const { message } = App.useApp();
+  const [aRevoir, setARevoir] = useState<{
+    Activites: string[];
+    Brouillons: number;
+  }>();
+
+  useEffect(() => {
+    appeler<{ Activites: string[]; Brouillons: number }>(
+      'GET',
+      '/factures/tva-a-revoir',
+    )
+      .then((lu) => {
+        setARevoir(lu);
+
+        // Enregistré depuis le bas de la page : l'alerte ci-dessous n'est pas visible
+        if (version > 0 && (lu.Activites.length > 0 || lu.Brouillons > 0)) {
+          message.warning(
+            'Des activités ou des brouillons ont une TVA à revoir : voir en haut de cette page',
+            6,
+          );
+        }
+      })
+      .catch(() => undefined); // Simple aide : l'émission fait le même contrôle
+  }, [version, message]);
+
+  const { Activites = [], Brouillons = 0 } = aRevoir ?? {};
+  const codes = Activites.slice(0, 20).join(', ');
+  const autres = Activites.length - 20;
+
+  return (
+    (Activites.length > 0 || Brouillons > 0) && (
+      <Alert
+        type="warning"
+        showIcon
+        title="TVA à 0 % sans motif : à revoir avant de facturer"
+        description={
+          <>
+            {codes && (
+              <div>
+                Activités : {codes}
+                {autres > 0 && ` et ${autres} autres`}
+              </div>
+            )}
+            {Brouillons > 0 && <div>Brouillons de factures : {Brouillons}</div>}
+          </>
+        }
+        style={{ marginBottom: 24 }}
+      />
+    )
+  );
+}
+
 /** Taux proposés pour les activités, et celui d'une nouvelle activité. */
 function TauxTVA() {
   const form = Form.useFormInstance<Saisie>();
   const taux = (Form.useWatch('TauxTVA', form) ?? []).filter(
     (t): t is number => typeof t === 'number',
   );
-  const exoneree = Form.useWatch('ExonerationTVA', form) !== 'aucune';
+  const exoneree = ['293B', '261'].includes(
+    Form.useWatch('ExonerationTVA', form),
+  );
 
   return (
     <>

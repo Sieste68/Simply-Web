@@ -30,6 +30,7 @@ const Lignes = [
     Quantite: 3,
     PrixUnitaire: 3333,
     TauxTVA: 20,
+    MotifTVA: '',
   },
 ];
 const facture = (corps: Partial<DocumentFacture> = {}): DocumentFacture => ({
@@ -45,7 +46,7 @@ const facture = (corps: Partial<DocumentFacture> = {}): DocumentFacture => ({
   Lignes,
   Totaux: calculer(corps.Lignes ?? Lignes, 0),
   Acompte: 0,
-  Exoneration: 'aucune',
+  Regime: { ExonerationTVA: 'aucune', MotifExoneration: '261-7' },
   MoyenPaiement: '20',
   Banque: '',
   IBAN: '',
@@ -112,7 +113,10 @@ describe('Émission des factures', () => {
     refuse({ Lignes: [] }, 'aucune ligne');
     refuse({ Lignes: [{ ...Lignes[0], PrixUnitaire: 0 }] }, 'nul');
     refuse({ Lignes: [{ ...Lignes[0], TauxTVA: 0 }] }, 'TVA à 0 %');
-    refuse({ Exoneration: '293B' }, 'exonérée');
+    refuse(
+      { Regime: { ExonerationTVA: '293B', MotifExoneration: '261-7' } },
+      'régime de TVA a changé',
+    );
     refuse(
       { Lignes: [{ ...Lignes[0], Description: 'Fête 🎉' }] },
       'la ligne 1 : 🎉',
@@ -146,6 +150,26 @@ describe('Émission des factures', () => {
       ]);
     expect(problemeImage(jpeg(3))).toBeNull();
     expect(problemeImage(jpeg(4))).toContain('CMJN');
+  });
+
+  it('réunit les motifs d’exonération dans un seul bloc du XML', () => {
+    const exo = (MotifTVA: string) => ({ ...Lignes[0], TauxTVA: 0, MotifTVA });
+    const Regime = {
+      ExonerationTVA: 'mixte',
+      MotifExoneration: '261-7',
+    } as const;
+    const un = facture({ Regime, Lignes: [Lignes[0], exo('261-4')] });
+    expect(problemes(un)).toEqual([]);
+    expect(construireXml(un)).toContain('VATEX-FR-CGI261-4');
+    const deux = facture({ Regime, Lignes: [exo('261-7'), exo('261-4')] });
+    expect(problemes(deux)).toEqual([]);
+    const xml = construireXml(deux);
+    expect(xml.match(/<ram:ExemptionReason>/g)).toHaveLength(1);
+    expect(xml).toContain('7-1°-a du CGI ; Exonération');
+    expect(xml).not.toContain('VATEX');
+    expect(problemes(facture({ Regime, Lignes: [exo('')] })).join()).toContain(
+      'choisir un taux ou un motif',
+    );
   });
 
   it('joint le XML au PDF définitif, jamais au brouillon', async () => {

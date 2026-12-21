@@ -16,7 +16,7 @@ import { telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
-import { formaterTaux } from '../taux';
+import { formaterTVA, MOTIFS_EXONERATION } from '../taux';
 import type { Activite } from '../types';
 import { FenetreActivite } from './FenetreActivite';
 import { Participants } from './Participants';
@@ -182,8 +182,8 @@ export function ListeActivites() {
           {
             title: 'TVA',
             align: 'right',
-            width: 90,
-            render: (_, a) => formaterTaux(a.TauxTVA),
+            width: 130,
+            render: (_, a) => formaterTVA(a),
           },
           {
             title: 'Actions',
@@ -271,6 +271,7 @@ function exporter(activites: Activite[]): void {
       'Quantité',
       'Tarif HT',
       'Taux de TVA (%)',
+      'Exonération',
       'Inscrits',
     ],
     activites.map((a) => [
@@ -282,6 +283,7 @@ function exporter(activites: Activite[]): void {
       a.Duree,
       a.Tarif,
       a.TauxTVA,
+      MOTIFS_EXONERATION.find((m) => m.value === a.MotifTVA)?.label ?? '',
       a.NbParticipations,
     ]),
   );

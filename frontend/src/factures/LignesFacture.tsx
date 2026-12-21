@@ -16,25 +16,31 @@ import { appeler } from '../api';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
-import { optionsTaux, useReglagesTVA } from '../taux';
+import { SelecteurTVA } from '../SelecteurTVA';
+import { useReglagesTVA, type ReglagesTVA, type TVA } from '../taux';
 import type { Activite, LigneFacture } from '../types';
 
 /** Même limite que le serveur. */
 const QUANTITE_MAX = 100_000;
 
-type Reglages = ReturnType<typeof useReglagesTVA>;
+/** Ligne à l'écran : taux et motif forment un seul choix. */
+export type LigneSaisie = Omit<LigneFacture, 'TauxTVA' | 'MotifTVA'> & {
+  TVA: TVA;
+};
 
 /** Lignes de la facture : choisies dans les activités, ou libres. */
 export function LignesFacture({
+  figees,
   surModification,
 }: {
+  /** Facture émise : le régime de TVA actuel ne s'y applique pas. */
+  figees: boolean;
   /** Appelée pour un ajout ou un retrait, que le formulaire ne signale pas toujours. */
   surModification: () => void;
 }) {
-  const form = Form.useFormInstance<{ Lignes: LigneFacture[] }>();
+  const form = Form.useFormInstance<{ Lignes: LigneSaisie[] }>();
   const { message } = App.useApp();
   const reglages = useReglagesTVA();
-  const exoneree = reglages?.exoneree ?? false;
   const [activites, setActivites] = useState<Activite[]>([]);
 
   useEffect(() => {
@@ -44,20 +50,20 @@ export function LignesFacture({
   }, []);
 
   useEffect(() => {
-    // Exonérée : le serveur force aussi les taux à 0
-    if (exoneree) {
-      const lignes = form.getFieldValue('Lignes') as LigneFacture[];
+    // Le régime a pu changer depuis l'enregistrement : le serveur l'appliquera aussi
+    if (reglages && !figees) {
+      const lignes = form.getFieldValue('Lignes') as LigneSaisie[];
       form.setFieldsValue({
-        Lignes: lignes.map((l) => ({ ...l, TauxTVA: 0 })),
+        Lignes: lignes.map((l) => ({ ...l, TVA: reglages.appliquer(l.TVA) })),
       });
     }
-  }, [form, exoneree]);
+  }, [form, reglages, figees]);
 
   return (
     <Form.List name="Lignes">
       {(champs, { add, remove }) => {
-        const ajouter = (ligne: LigneFacture) => {
-          add(exoneree ? { ...ligne, TauxTVA: 0 } : ligne);
+        const ajouter = (ligne: LigneSaisie) => {
+          add(ligne);
           surModification();
         };
 
@@ -66,14 +72,16 @@ export function LignesFacture({
          * Description, prix ou TVA modifiés sur la ligne : nouvelle ligne.
          */
         const ajouterActivite = (a: Activite) => {
-          const tauxTVA = exoneree ? 0 : a.TauxTVA;
-          const lignes = form.getFieldValue('Lignes') as LigneFacture[];
+          const { TauxTVA, MotifTVA } = a;
+          const tva = reglages?.appliquer(a) ?? { TauxTVA, MotifTVA };
+          const lignes = form.getFieldValue('Lignes') as LigneSaisie[];
           const rang = lignes.findIndex(
             (l) =>
               l.CodeActivite === a.Code &&
               l.Description === a.Description &&
               l.MontantHT === a.Tarif &&
-              l.TauxTVA === tauxTVA &&
+              l.TVA.TauxTVA === tva.TauxTVA &&
+              l.TVA.MotifTVA === tva.MotifTVA &&
               (l.Quantite ?? 0) < QUANTITE_MAX,
           );
           if (rang < 0) {
@@ -82,7 +90,7 @@ export function LignesFacture({
               Description: a.Description,
               Quantite: 1, // comme dans 4D
               MontantHT: a.Tarif,
-              TauxTVA: tauxTVA,
+              TVA: tva,
             });
             return;
           }
@@ -143,7 +151,7 @@ export function LignesFacture({
                     Description: '',
                     Quantite: 1,
                     MontantHT: 0,
-                    TauxTVA: reglages?.TauxTVADefaut ?? 0,
+                    TVA: reglages?.parDefaut ?? { TauxTVA: 0, MotifTVA: '' },
                   })
                 }
               >
@@ -163,12 +171,12 @@ function Ligne({
   surRetrait,
 }: {
   rang: number;
-  reglages: Reglages;
+  reglages?: ReglagesTVA;
   surRetrait: () => void;
 }) {
-  const form = Form.useFormInstance<{ Lignes: LigneFacture[] }>();
+  const form = Form.useFormInstance<{ Lignes: LigneSaisie[] }>();
   const ligne = Form.useWatch(['Lignes', rang], form) as
-    LigneFacture | undefined;
+    LigneSaisie | undefined;
   const total =
     ligne?.Quantite != null && ligne.MontantHT != null
       ? formaterEuros(
@@ -249,17 +257,8 @@ function Ligne({
           </Form.Item>
         </Col>
         <Col xs={12} sm={5}>
-          <Form.Item
-            name={[rang, 'TauxTVA']}
-            label="TVA"
-            style={serre}
-            rules={obligatoire('Choisissez un taux')}
-          >
-            <Select
-              // undefined laisse agir le formulaire (facture émise)
-              disabled={reglages?.exoneree || undefined}
-              options={optionsTaux(reglages?.TauxTVA, ligne?.TauxTVA)}
-            />
+          <Form.Item name={[rang, 'TVA']} label="TVA" style={serre}>
+            <SelecteurTVA reglages={reglages} />
           </Form.Item>
         </Col>
         <Col xs={12} sm={8}>

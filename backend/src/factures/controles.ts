@@ -1,4 +1,5 @@
 import { ibanValide, siretValide } from '../parametres/parametres.regles';
+import { tvaApplicable, tvaIncomplete } from '../parametres/tva.regles';
 import type { DocumentFacture, Partie } from './document-facture';
 import { caracteresAbsents, problemeImage } from './facture-pdf';
 
@@ -15,7 +16,8 @@ export function problemes(f: DocumentFacture): string[] {
     if (condition) liste.push(message);
   };
   const { Vendeur, Client, Totaux } = f;
-  const exoneree = f.Exoneration !== 'aucune';
+  const regime = f.Regime.ExonerationTVA;
+  const taxable = regime === 'aucune' || regime === 'mixte';
 
   // Association
   refuser(
@@ -35,7 +37,7 @@ export function problemes(f: DocumentFacture): string[] {
     "E-mail de l'association absent (Paramètres, Association)",
   );
   refuser(
-    !exoneree && !Vendeur.NumTVA,
+    taxable && !Vendeur.NumTVA,
     "N° de TVA absent alors que l'association est soumise à la TVA (Paramètres, Association ou Facturation)",
   );
   refuser(
@@ -81,13 +83,18 @@ export function problemes(f: DocumentFacture): string[] {
       l.Quantite < 1 || l.PrixUnitaire < 0,
       `${ligne} : quantité nulle ou montant négatif`,
     );
+    const attendue = tvaApplicable(f.Regime, l);
     refuser(
-      exoneree && l.TauxTVA !== 0,
-      `${ligne} : TVA alors que l'association est exonérée ; enregistrer de nouveau le brouillon`,
+      attendue.TauxTVA !== l.TauxTVA || attendue.MotifTVA !== l.MotifTVA,
+      `${ligne} : le régime de TVA a changé ; vérifier la ligne et enregistrer de nouveau le brouillon`,
     );
     refuser(
-      !exoneree && l.TauxTVA === 0,
-      `${ligne} : TVA à 0 % alors qu'aucune exonération n'est choisie (Paramètres, Facturation)`,
+      tvaIncomplete(l),
+      `${ligne} : TVA à 0 % sans motif ; ${
+        regime === 'mixte'
+          ? "choisir un taux ou un motif d'exonération"
+          : 'choisir un taux, ou un régime de TVA avec exonération (Paramètres, Facturation)'
+      }`,
     );
   });
   refuser(Totaux.Remise > Totaux.Lignes, 'La remise dépasse le total HT');

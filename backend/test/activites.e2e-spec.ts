@@ -93,6 +93,7 @@ describe('Activités (e2e)', () => {
   it('crée, relit et modifie une activité', async () => {
     const { body } = await agir('post', '', activite).expect(201);
     expect(body).toEqual({
+      MotifTVA: '',
       ...activite,
       PK_UUID: expect.stringMatching(/^[0-9A-F]{32}$/),
       Description: 'Cours De Yoga',

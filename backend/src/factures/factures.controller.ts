@@ -25,6 +25,7 @@ import type {
   FactureListe,
   FicheFacture,
   TotauxEuros,
+  TVAARevoir,
 } from './factures.service';
 import { FacturesService } from './factures.service';
 
@@ -45,6 +46,12 @@ export class FacturesController {
   @HttpCode(200)
   totaux(@Body() dto: CalculerFactureDto): Promise<TotauxEuros> {
     return this.service.totaux(dto);
+  }
+
+  /** Ce que le régime de TVA actuel ne permet pas de facturer tel quel. */
+  @Get('tva-a-revoir')
+  tvaARevoir(): Promise<TVAARevoir> {
+    return this.service.tvaARevoir();
   }
 
   @Get(':id')

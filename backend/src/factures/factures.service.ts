@@ -12,6 +12,7 @@ import {
   nomComplet,
 } from '../membres/membres.regles';
 import { ParametresService } from '../parametres/parametres.service';
+import { tvaApplicable, tvaIncomplete } from '../parametres/tva.regles';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
@@ -58,6 +59,7 @@ const CHAMPS_LIGNE = {
   Quantite: true,
   MontantHT: true,
   TauxTVA: true,
+  MotifTVA: true,
 } satisfies Prisma.LignesFactureSelect;
 
 type LigneListe = Prisma.FacturesGetPayload<{ select: typeof CHAMPS_LISTE }>;
@@ -85,6 +87,13 @@ type Champs<T> = { [K in keyof T]: T[K] };
 /** Totaux en euros. */
 export type TotauxEuros = Totaux;
 
+export interface TVAARevoir {
+  /** Codes des activités. */
+  Activites: string[];
+  /** Nombre de brouillons de factures. */
+  Brouillons: number;
+}
+
 export interface FicheFacture extends FactureListe {
   Remise: number;
   RemiseCalculee: number;
@@ -108,6 +117,7 @@ export interface FicheFacture extends FactureListe {
     Quantite: number;
     MontantHT: number;
     TauxTVA: number;
+    MotifTVA: string;
   }[];
   Totaux: TotauxEuros;
 }
@@ -236,6 +246,30 @@ export class FacturesService {
     };
   }
 
+  /** Activités et brouillons à 0 % sans motif, après un changement de régime : à revoir un par un. */
+  async tvaARevoir(): Promise<TVAARevoir> {
+    const reglages = await this.parametres.lireFacturation();
+    const zero = { TauxTVA: 0 };
+    const incomplete = ({ MotifTVA }: { MotifTVA: string }) =>
+      tvaIncomplete(tvaApplicable(reglages, { TauxTVA: 0, MotifTVA }));
+    const [activites, lignes] = await Promise.all([
+      this.prisma.activites.findMany({
+        where: zero,
+        select: { Code: true, MotifTVA: true },
+        orderBy: { Code: 'asc' },
+      }),
+      this.prisma.lignesFacture.findMany({
+        where: { ...zero, oneFacture: { Statut: { lt: STATUT_EMISE } } },
+        select: { FactureUUID: true, MotifTVA: true },
+      }),
+    ]);
+    return {
+      Activites: activites.filter(incomplete).map((a) => a.Code),
+      Brouillons: new Set(lignes.filter(incomplete).map((l) => l.FactureUUID))
+        .size,
+    };
+  }
+
   /** Totaux d'une saisie en cours, sans rien enregistrer. */
   async totaux(dto: CalculerFactureDto): Promise<TotauxEuros> {
     return enEuros((await this.preparer(dto)).totaux);
@@ -354,16 +388,18 @@ export class FacturesService {
     });
   }
 
-  /** Lignes et totaux à enregistrer. Association exonérée : taux toujours à 0 (WIndependantSetTVA). */
+  /** Lignes et totaux à enregistrer. TVA selon le régime actuel de l'association (WIndependantSetTVA). */
   private async preparer(dto: CalculerFactureDto) {
-    const { ExonerationTVA } = await this.parametres.lireFacturation();
-    const exoneree = ExonerationTVA !== 'aucune';
+    const reglages = await this.parametres.lireFacturation();
     const lignes = dto.Lignes.map((l) => ({
       CodeActivite: l.CodeActivite,
       Description: l.Description,
       Quantite: l.Quantite,
       MontantHT: l.MontantHT,
-      TauxTVA: exoneree ? 0 : l.TauxTVA,
+      ...tvaApplicable(reglages, {
+        TauxTVA: l.TauxTVA,
+        MotifTVA: l.MotifTVA ?? '',
+      }),
     }));
     const calcul = lignes.map(pourCalcul);
     const total = totalLignes(calcul);

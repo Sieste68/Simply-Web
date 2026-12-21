@@ -7,6 +7,7 @@ import {
 import { Prisma } from '../generated/prisma/client';
 import { aujourdhui, ecrireDate, lireDate } from '../membres/membres.regles';
 import { ParametresService } from '../parametres/parametres.service';
+import { tvaApplicable, tvaIncomplete } from '../parametres/tva.regles';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import { ActiviteDto, ListerActivitesDto } from './dto/activites.dto';
@@ -26,6 +27,8 @@ export interface Activite {
   Description: string;
   Tarif: number;
   TauxTVA: number;
+  /** Motif d'exonération ; vide si le taux s'applique. */
+  MotifTVA: string;
   Prestation: boolean;
   DateDebut: string | null;
   DateFin: string | null;
@@ -140,9 +143,19 @@ export class ActivitesService {
 
   /** Association exonérée de TVA : taux toujours à 0, comme WIndependantSetTVA dans 4D. */
   private async preparer(dto: ActiviteDto) {
-    const { ExonerationTVA } = await this.parametres.lireFacturation();
-    const champs = preparer(dto);
-    return ExonerationTVA === 'aucune' ? champs : { ...champs, TauxTVA: 0 };
+    const reglages = await this.parametres.lireFacturation();
+    const tva = tvaApplicable(reglages, {
+      TauxTVA: dto.TauxTVA,
+      MotifTVA: dto.MotifTVA ?? '',
+    });
+
+    if (reglages.ExonerationTVA === 'mixte' && tvaIncomplete(tva)) {
+      throw new BadRequestException(
+        "Choisir un taux de TVA ou un motif d'exonération",
+      );
+    }
+
+    return { ...preparer(dto), ...tva };
   }
 
   /** Le code est unique en base, sans tenir compte de la casse ni des accents. */
@@ -191,7 +204,6 @@ function preparer(dto: ActiviteDto) {
     Code: dto.Code,
     Description: dto.Description,
     Tarif: dto.Tarif,
-    TauxTVA: dto.TauxTVA,
     Duree: dto.Duree,
     DateDebut,
     DateFin,

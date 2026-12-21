@@ -200,6 +200,7 @@ model Activites {
   Description String @default("") @db.VarChar(255)
   Tarif Decimal @default(0) @db.Decimal(12, 2)
   TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  MotifTVA String @default("") @db.VarChar(10) // propre à Simply Web : motif d'exonération (à conserver si le schéma est régénéré)
   Prestation Boolean @default(false)
   DateDebut DateTime? @db.Date // date nulle 4D -> NULL
   DateFin DateTime? @db.Date // date nulle 4D -> NULL
@@ -259,6 +260,7 @@ model LignesFacture {
   Quantite Int @default(0)
   MontantHT Decimal @default(0) @db.Decimal(12, 2)
   TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  MotifTVA String @default("") @db.VarChar(10) // propre à Simply Web : motif d'exonération (à conserver si le schéma est régénéré)
   Ordre Int @default(0) // propre à Simply Web : rang de la ligne dans la facture (à conserver si le schéma est régénéré)
   oneFacture Factures? @relation("LignesFacture_FactureUUID", fields: [FactureUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
@@ -421,6 +423,7 @@ model LignesDevis {
   Quantite Int @default(0)
   MontantHT Decimal @default(0) @db.Decimal(12, 2)
   TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  MotifTVA String @default("") @db.VarChar(10) // propre à Simply Web : motif d'exonération (à conserver si le schéma est régénéré)
   oneDevis Devis? @relation("LignesDevis_DevisUUID", fields: [DevisUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([DevisUUID])

@@ -1,7 +1,7 @@
 import {
   DocumentFacture,
   libelleMoyen,
-  MOTIFS_EXONERATION,
+  mentionsTVA,
   Partie,
 } from './document-facture';
 
@@ -62,8 +62,13 @@ function partie(p: Partie, vendeurExonere = false): string {
 /** XML CII d'une facture (Factur-X, profil EN 16931), à joindre au PDF sous le nom factur-x.xml. */
 export function construireXml(f: DocumentFacture): string {
   const t = f.Totaux;
-  const motif =
-    f.Exoneration === 'aucune' ? null : MOTIFS_EXONERATION[f.Exoneration];
+  // La norme n'accepte qu'un bloc « exonéré » (BR-E-01) : plusieurs motifs y sont réunis,
+  // en texte seulement, le code n'en désignant qu'un
+  const motifs = mentionsTVA(f.Lignes);
+  const exoneration = {
+    Texte: motifs.map((m) => m.Texte).join(' ; '),
+    Code: motifs.length === 1 ? motifs[0].Code : '',
+  };
   const taxe = (taux: number, avant = '', milieu = '', motifCode = '') =>
     [
       avant,
@@ -106,7 +111,7 @@ export function construireXml(f: DocumentFacture): string {
   );
 
   const taxes = t.Groupes.map((g) => {
-    const exonere = g.TauxTVA > 0 ? null : motif;
+    const exonere = g.TauxTVA > 0 ? null : exoneration;
     return bloc(
       'ApplicableTradeTax',
       taxe(
@@ -159,7 +164,7 @@ export function construireXml(f: DocumentFacture): string {
     ...lignes,
     bloc(
       'ApplicableHeaderTradeAgreement',
-      bloc('SellerTradeParty', partie(f.Vendeur, motif !== null)),
+      bloc('SellerTradeParty', partie(f.Vendeur, motifs.length > 0)),
       bloc('BuyerTradeParty', partie(f.Client)),
     ),
     bloc(

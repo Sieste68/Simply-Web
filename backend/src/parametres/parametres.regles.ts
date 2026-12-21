@@ -16,9 +16,6 @@ export const MOYENS_PAIEMENT = [
   { Code: 'ZZZ', Libelle: 'Moyen de paiement provisoire défini entre partenaires commerciaux' },
 ];
 
-/** aucune = soumise à la TVA ; 293B = franchise en base ; 261 = exonération, art. 261, 7-1°-a du CGI. */
-export const EXONERATIONS_TVA = ['aucune', '293B', '261'] as const;
-
 /** BIC de 8 ou 11 caractères, ou vide. */
 export const BIC_REGEX = /^$|^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 

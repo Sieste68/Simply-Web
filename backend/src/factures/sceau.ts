@@ -21,6 +21,7 @@ export const CHAMPS_SCELLES = {
       Quantite: true,
       MontantHT: true,
       TauxTVA: true,
+      MotifTVA: true,
     },
     orderBy: [{ Ordre: 'asc' }, { PK_UUID: 'asc' }],
   },
@@ -59,6 +60,8 @@ export function sceller(
       l.Quantite,
       l.MontantHT.toFixed(2),
       l.TauxTVA.toFixed(4),
+      // Absent des premières factures, dont le sceau ne change donc pas
+      ...(l.MotifTVA ? [l.MotifTVA] : []),
     ]),
     createHash('sha256').update(pdf).digest('hex'),
     sceauPrecedent,

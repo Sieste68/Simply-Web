@@ -49,6 +49,7 @@ describe('Paramètres (e2e)', () => {
     Assureur: 'MAIF',
     PoliceAssurance: 'n° 123',
     ExonerationTVA: '293B',
+    MotifExoneration: '261-7',
     TauxTVA: [20, 10],
     TauxTVADefaut: 10,
   };
@@ -107,6 +108,7 @@ describe('Paramètres (e2e)', () => {
     expect((await lire('facturation')).body).toMatchObject({
       MoyenPaiement: '1',
       ExonerationTVA: 'aucune',
+      MotifExoneration: '261-7',
       TauxTVA: [20, 10, 5.5, 2.1, 0],
       TauxTVADefaut: 20,
     });
@@ -180,6 +182,7 @@ describe('Paramètres (e2e)', () => {
     { BIC: 'ABC' },
     { MoyenPaiement: '99' },
     { ExonerationTVA: 'toutes' },
+    { MotifExoneration: '261-9' },
     { TauxTVA: [] },
     { TauxTVA: [101] },
     { TauxTVA: [5.555] },

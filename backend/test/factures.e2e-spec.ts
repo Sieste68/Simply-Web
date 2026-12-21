@@ -34,6 +34,7 @@ describe('Factures (e2e)', () => {
     (await appel('post', '/membres', { Actif: true, ...corps }).expect(201))
       .body.PK_UUID as string;
   const ligne = (corps: object = {}) => ({
+    MotifTVA: '',
     CodeActivite: 'YOGA',
     Description: 'Yoga',
     Quantite: 3,
@@ -449,6 +450,76 @@ describe('Factures (e2e)', () => {
       const document = await prisma.documents.findFirstOrThrow();
       expect(document).toMatchObject({ Nom: `${annee}-00001`, RefTable: 16 });
       await http().get(`/factures/${f.PK_UUID}/pdf`).expect(401);
+    });
+
+    it('régime mixte : lignes taxées et exonérées sur une même facture', async () => {
+      await reglerAssociation();
+      const regime = async (ExonerationTVA: string) => {
+        const { body } = await appel('get', '/parametres/facturation');
+        await appel('put', '/parametres/facturation', {
+          ...body,
+          ExonerationTVA,
+        }).expect(200);
+      };
+      const activite = (Code: string, TauxTVA: number, MotifTVA?: string) =>
+        appel('post', '/activites', {
+          Code,
+          Description: Code,
+          Tarif: 10,
+          TauxTVA,
+          MotifTVA,
+          Prestation: true,
+          Duree: 1,
+        });
+      await prisma.activites.deleteMany();
+      await activite('Zero', 0).expect(201);
+      await regime('mixte');
+      await activite('Rien', 0).expect(400);
+      await activite('Cours', 20, '261-7').expect((r) =>
+        expect(r.body).toMatchObject({ TauxTVA: 0, MotifTVA: '261-7' }),
+      );
+      const id = await client();
+      const Lignes = [
+        ligne({ Quantite: 1, MontantHT: 100 }),
+        ligne({ Quantite: 1, MontantHT: 50, MotifTVA: '261-7' }),
+        ligne({ Quantite: 1, MontantHT: 50, TauxTVA: 0 }),
+      ];
+      const f = await creer(id, { Lignes, Remise: 0 });
+      expect(f.Totaux).toMatchObject({ HT: 200, TVA: 20, TTC: 220 });
+      expect(f.Lignes.map((l: { MotifTVA: string }) => l.MotifTVA)).toEqual([
+        '',
+        '261-7',
+        '',
+      ]);
+      const aRevoir = async () =>
+        (await appel('get', '/factures/tva-a-revoir').expect(200)).body;
+      expect(await aRevoir()).toEqual({ Activites: ['Zero'], Brouillons: 1 });
+      await emettre(f.PK_UUID, { TTC: 220 })
+        .expect(409)
+        .expect((r) => expect(r.body.message).toContain('Ligne 3'));
+      Lignes[2].MotifTVA = '261-4';
+      await appel(
+        'put',
+        `/factures/${f.PK_UUID}`,
+        saisie({ Lignes, Remise: 0 }),
+      ).expect(200);
+      expect((await aRevoir()).Brouillons).toBe(0);
+      // Régime changé sur un autre poste : brouillon à enregistrer de nouveau
+      await regime('aucune');
+      await emettre(f.PK_UUID, { TTC: 220 })
+        .expect(409)
+        .expect((r) => expect(r.body.message).toContain('régime de TVA'));
+      await regime('mixte');
+      await prisma.membres.updateMany({ data: { EstUnProspect: true } });
+      const controle = await appel('get', `/factures/${f.PK_UUID}/controle`);
+      expect(controle.body.Problemes).toEqual([]);
+      expect(controle.body.Avertissements.join()).toContain("n'est pas membre");
+      const emise = await emettre(f.PK_UUID, { TTC: 220 }).expect(200);
+      // Émise : un changement de régime ne la touche pas
+      await regime('293B');
+      const relue = await appel('get', `/factures/${f.PK_UUID}`).expect(200);
+      expect(relue.body).toEqual(emise.body);
+      await prisma.activites.deleteMany();
     });
 
     it('demande un accord pour un client sans e-mail', async () => {

@@ -22,10 +22,11 @@ import {
 } from '../../utilisateurs/utilisateurs.regles';
 import {
   BIC_REGEX,
-  EXONERATIONS_TVA,
   MOYENS_PAIEMENT,
   sansEspaces,
 } from '../parametres.regles';
+import type { MotifExoneration, RegimeTVA } from '../tva.regles';
+import { MOTIFS_EXONERATION, REGIMES_TVA } from '../tva.regles';
 
 const Transformer = (fonction: (valeur: string) => string) =>
   Transform(({ value }: { value: unknown }): unknown =>
@@ -124,8 +125,12 @@ export class ModifierFacturationDto {
   @MaxLength(255)
   PoliceAssurance: string;
 
-  @IsIn(EXONERATIONS_TVA, { message: 'Exonération de TVA inconnue' })
-  ExonerationTVA: (typeof EXONERATIONS_TVA)[number];
+  @IsIn(REGIMES_TVA, { message: 'Régime de TVA inconnu' })
+  ExonerationTVA: RegimeTVA;
+
+  /** Motif appliqué à tout si le régime est « 261 » ; les activités le choisissent si « mixte ». */
+  @IsIn(MOTIFS_EXONERATION, { message: "Motif d'exonération inconnu" })
+  MotifExoneration: MotifExoneration;
 
   /** Taux proposés pour les activités, en pourcentage (20 pour 20 %). */
   @IsArray()

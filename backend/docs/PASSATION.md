@@ -103,7 +103,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   **Association**, **Facturation**, **Options**, et Messagerie. Écriture par `FichesXDataService` (verrou, une seule fiche).
 - Routes `GET` et `PUT` : `/parametres/association`, `/facturation`, `/options`, `/inactivite` ; `GET /parametres/moyens-paiement`.
 - Association : SIREN tiré du SIRET ; n° de TVA calculé si `NumTVA` est absent de la requête, sinon contrôlé.
-- Facturation : `ExonerationTVA` = `aucune`, `293B` ou `261` (remplace Windependant et horsChampTVA) ; `Penalite` vide = texte
+- Facturation : `ExonerationTVA` = régime de TVA `aucune`, `293B`, `261` ou `mixte` (remplace Windependant et horsChampTVA ; voir « Régimes de TVA ») ; `Penalite` vide = texte
   légal par défaut ; `MoyenPaiement` = code BT-81. `TauxTVA` : taux proposés (web, absent de 4D ; 20, 10, 5,5, 2,1 et 0 au départ),
   triés sans doublon ; `TauxTVADefaut` (dans la liste) : taux d'une nouvelle activité, 0 si l'association est exonérée.
 - À contrôler **à l'émission de la facture** (comme Facture_controleCoherence) : IBAN obligatoire pour un virement (30, 58),
@@ -192,8 +192,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Prestation = sans dates ; une activité sans aucune date devient une prestation (4D). Fin avant début refusée (accepté dans 4D).
 - Duplication : faite par l'interface, code à saisir (4D met « - », impossible deux fois avec un code unique).
 - `DELETE` supprime aussi les participations, comme 4D, mais seulement si `?participations=` donne leur nombre exact, sinon 409.
-- TVA : association exonérée → taux forcé à 0 par le serveur, zone grisée à l'écran (`WIndependantSetTVA`). Les activités
-  enregistrées avant l'exonération gardent leur taux jusqu'à modification : **les factures devront aussi forcer 0**.
+- TVA : taux ou motif d'exonération, selon le régime de l'association (voir « Régimes de TVA »).
 - **Participations** (`participations.service.ts`) :
   - Côté activité : `GET /activites/:id/participations`, `GET /activites/:id/candidats` (`recherche`, `sansEntreprises`),
     `POST /activites/:id/participations` (`Membres`, déjà inscrits ignorés), `POST .../participations/retirer`,
@@ -207,6 +206,19 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   recherche compris, toutes pages). `frontend/src/csv.ts`, à réutiliser pour factures, caisse et dons : `;`, virgule décimale,
   UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
   Écart avec 4D : titres de colonnes en clair, colonne « Inscrits » ajoutée.
+
+## Régimes de TVA (fait, `src/parametres/tva.regles.ts`)
+- Demandés le 21/12/2026 pour que le logiciel serve à toutes les associations. `aucune` : tout est taxé ; `293B` : franchise ; `261` : tout est
+  exonéré, motif commun `MotifExoneration` ; `mixte` : chaque activité et chaque ligne a un taux **ou** un motif. Fondement du mixte :
+  l'article 261 du CGI exonère opération par opération ; BOI-TVA-CHAMP-30-10-30-10, § 440 (opérations accessoires imposées au droit commun).
+- `MotifTVA` : `261-7` (services aux membres), `261-4` (formation, 4-4°-a), `293B`, ou vide si un taux s'applique. Colonne web dans
+  `Activites`, `LignesFacture` et `LignesDevis`, **à conserver si le schéma est régénéré**. À la reprise 4D : `293B` ou `261-7` selon l'option.
+- `tvaApplicable` : seule règle, appliquée par le serveur à l'enregistrement d'une activité ou d'un brouillon (même règle dans `frontend/src/taux.ts`).
+  Après un changement de régime, rien n'est modifié d'office : `GET /factures/tva-a-revoir` (alerte dans Paramètres, Facturation) et refus à l'émission.
+- 0 % sans motif : refusé à l'émission, et dès la fiche activité en régime mixte. Client non membre avec `261-7` : simple avertissement.
+- XML : un seul bloc « exonéré » permis (BR-E-01) ; deux motifs = deux textes réunis, sans code. PDF : renvois (1) et (2).
+- Non géré : franchise 293 B **et** exonération 261 chez une même association (mention 293 B partout) ; droits à déduction (comptabilité).
+- Textes des mentions à faire valider par un comptable.
 
 ## Module Factures (étapes 1 à 3 faites, `src/factures`)
 - Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
@@ -227,7 +239,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
     année), PDF écrit sur le disque et dans `Documents` (`RefTable` 16, `Nom` = numéro, **sans le nom du client**), totaux, sceau.
     Refusée si la dernière facture est datée après le jour du serveur. **Fuseau horaire à régler dans Docker** (`TZ=Europe/Paris`).
   - `document-facture.ts` : contenu unique dont viennent le PDF (`facture-pdf.ts`, `pdfkit`) et le XML (`facturx-xml.ts`).
-  - Sceau (`sceau.ts`, `Checksum` = `v1:` + SHA-256) : données, lignes, PDF et sceau de la facture précédente. Contrôle à l'étape 7.
+  - Sceau (`sceau.ts`, `Checksum` = `v1:` + SHA-256) : données, lignes (motif de TVA seulement s'il existe), PDF et sceau de la facture précédente. Contrôle à l'étape 7.
     **Ne pas changer sa composition** sans passer à `v2`.
   - Écarts avec 4D : adresse du client obligatoire ; pays converti en code (`pays.ts`, inconnu = refus) ; échéance à 30 jours comme
     dans 4D, non enregistrée. Taux 0 % sans exonération refusé, comme dans 4D. Logo en couleurs CMJN refusé (PDF/A).

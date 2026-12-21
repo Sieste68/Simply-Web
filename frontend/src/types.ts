@@ -83,6 +83,8 @@ export interface Activite {
   Tarif: number;
   /** En pourcentage : 20 pour 20 %. */
   TauxTVA: number;
+  /** Motif d'exonération ; vide si le taux s'applique. */
+  MotifTVA: string;
   /** Vrai : prestation, sans dates. */
   Prestation: boolean;
   DateDebut: string | null;
@@ -176,6 +178,8 @@ export interface LigneFacture {
   /** Prix unitaire HT. */
   MontantHT: number;
   TauxTVA: number;
+  /** Motif d'exonération ; vide si le taux s'applique. */
+  MotifTVA: string;
 }
 
 export interface TotauxFacture {

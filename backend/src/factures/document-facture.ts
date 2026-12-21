@@ -25,6 +25,8 @@ export interface LigneDocument {
   /** HT, en centimes. */
   PrixUnitaire: number;
   TauxTVA: number;
+  /** Motif d'exonération ; vide si le taux s'applique. */
+  MotifTVA: string;
 }
 
 /** Contenu complet d'une facture : seule source du PDF et du XML, qui disent donc la même chose. */
@@ -45,7 +47,7 @@ export interface DocumentFacture {
   Totaux: Totaux;
   /** Déjà versé, en centimes. */
   Acompte: number;
-  Exoneration: Facturation['ExonerationTVA'];
+  Regime: Pick<Facturation, 'ExonerationTVA' | 'MotifExoneration'>;
   MoyenPaiement: string;
   Banque: string;
   IBAN: string;
@@ -62,17 +64,28 @@ export const TITRES: Record<number, string> = {
   386: "Facture d'acompte",
 };
 
-/** Motifs BT-120 et codes BT-121. */
-export const MOTIFS_EXONERATION = {
+/** Textes BT-120 et codes BT-121 des motifs. */
+const MENTIONS_TVA: Record<string, { Code: string; Texte: string }> = {
   '293B': {
     Code: 'VATEX-FR-FRANCHISE',
     Texte: 'TVA non applicable, art. 293 B du CGI',
   },
-  '261': {
+  '261-7': {
     Code: 'VATEX-FR-CGI261-7',
     Texte: 'Exonération de TVA, article 261, 7-1°-a du CGI',
   },
-} as const;
+  '261-4': {
+    Code: 'VATEX-FR-CGI261-4',
+    Texte: 'Exonération de TVA, article 261, 4-4°-a du CGI',
+  },
+};
+
+/** Mentions des motifs présents dans la facture, chacune une fois, dans l'ordre des lignes. */
+export function mentionsTVA(lignes: LigneDocument[]) {
+  return [...new Set(lignes.map((l) => l.MotifTVA))]
+    .filter((motif) => Object.hasOwn(MENTIONS_TVA, motif))
+    .map((Motif) => ({ Motif, ...MENTIONS_TVA[Motif] }));
+}
 
 /** Mêmes textes que dans 4D ; `penalite` remplace celui des pénalités s'il est renseigné. */
 export function mentions(penalite: string): DocumentFacture['Mentions'] {

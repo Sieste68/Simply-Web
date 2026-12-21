@@ -12,6 +12,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import type { MotifTVA } from '../../parametres/tva.regles';
+import { MOTIFS_TVA } from '../../parametres/tva.regles';
 import {
   capitaliserMots,
   nettoyer,
@@ -71,6 +73,11 @@ export class ActiviteDto {
   @Min(0, { message: 'Le taux de TVA doit être compris entre 0 et 100' })
   @Max(100, { message: 'Le taux de TVA doit être compris entre 0 et 100' })
   TauxTVA: number;
+
+  /** Motif d'exonération ; vide ou absent si le taux s'applique. */
+  @IsOptional()
+  @IsIn(MOTIFS_TVA, { message: "Motif d'exonération inconnu" })
+  MotifTVA?: MotifTVA;
 
   /** Vrai : prestation, sans dates. */
   @IsBoolean()
