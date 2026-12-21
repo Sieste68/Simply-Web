@@ -113,6 +113,11 @@ export class SuppressionMembreService {
       await tx.contacts.deleteMany(duMembre);
       // Seulement ses propres adresses : celles du membre « Facturation à » sont à ce dernier
       await tx.adresses.deleteMany(duMembre);
+      // Dons gardés avec le nom du donateur (contrôle fiscal des reçus, six ans) ; seul le lien est coupé
+      await tx.donateurs.updateMany({
+        ...duMembre,
+        data: { MembreUUID: null },
+      });
       await tx.infoBancaire.deleteMany({ where: { PK_UUID: id } });
 
       const maintenant = new Date();

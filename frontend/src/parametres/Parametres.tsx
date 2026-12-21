@@ -8,6 +8,7 @@ import { Images } from './Images';
 import { LettresTypes } from './LettresTypes';
 import { Messagerie } from './Messagerie';
 import { Options } from './Options';
+import { RecusFiscaux } from './RecusFiscaux';
 import { Securite } from './Securite';
 
 export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
@@ -50,6 +51,12 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
             label: 'Messagerie',
             icon: ICONES.messagerie,
             children: <Messagerie email={utilisateur.Email} />,
+          },
+          {
+            key: 'recus',
+            label: 'Reçus fiscaux',
+            icon: ICONES.organisme,
+            children: <RecusFiscaux />,
           },
           {
             key: 'options',

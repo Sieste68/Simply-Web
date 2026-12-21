@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { appeler, envoyerFichier, messageErreur } from '../api';
 import { ICONES } from '../icones';
 
-type Presentes = Record<'logo' | 'rib', boolean>;
+export type Presentes = Record<'logo' | 'rib' | 'signature', boolean>;
 
 /** Images de l'association, enregistrées dès qu'elles sont choisies. */
 export function Images() {
@@ -60,7 +60,7 @@ export function Images() {
   );
 }
 
-function Image({
+export function Image({
   nom,
   titre,
   article,

@@ -8,6 +8,7 @@ import { AppService } from './app.service';
 import { CaisseModule } from './caisse/caisse.module';
 import { ConnexionModule } from './connexion/connexion.module';
 import { DevisModule } from './devis/devis.module';
+import { DonsModule } from './dons/dons.module';
 import { EnvoisModule } from './envois/envois.module';
 import { FacturesModule } from './factures/factures.module';
 import { MembresModule } from './membres/membres.module';
@@ -48,6 +49,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     FacturesModule,
     CaisseModule,
     DevisModule,
+    DonsModule,
     EnvoisModule,
   ],
   controllers: [AppController],

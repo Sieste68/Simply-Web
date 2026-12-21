@@ -13,6 +13,7 @@ export function FenetreSaisie<T extends object>({
   valeurs,
   enregistrer,
   surFermeture,
+  largeur,
   action = {
     texte: 'Enregistrer',
     icone: ICONES.enregistrer,
@@ -24,6 +25,8 @@ export function FenetreSaisie<T extends object>({
   /** La fenêtre reste ouverte, avec le message, si l'enregistrement échoue. */
   enregistrer: (saisie: T) => Promise<unknown>;
   surFermeture: () => void;
+  /** En pixels ; celle d'Ant Design par défaut. */
+  largeur?: number;
   /** Bouton de validation, si ce n'est pas un simple enregistrement. */
   action?: { texte: string; icone: ReactNode; danger?: boolean };
   children: ReactNode;
@@ -49,6 +52,7 @@ export function FenetreSaisie<T extends object>({
     <Modal
       open
       title={titre}
+      width={largeur}
       okText={action.texte}
       okButtonProps={{ danger: action.danger, icon: action.icone }}
       confirmLoading={envoi}

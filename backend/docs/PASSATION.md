@@ -1,7 +1,8 @@
-# Simply Web — passation (état au 20/12/2026)
+# Simply Asso Web — passation (état au 21/12/2026)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
-installée chez chaque association. Ce fichier reprend les décisions prises et l'état du projet.
+installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
+dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changement à décider avec la distribution). Ce fichier reprend les décisions prises et l'état du projet.
 
 ## Règles de travail (à respecter)
 - Répondre en français, de façon concise.
@@ -319,7 +320,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - **Mouvement inverse** : `POST /caisse/:id/annulation` (`Motif`), mouvement vérifié seulement, une seule fois ; même sens, montants négatifs, daté du jour, vérifié aussitôt.
   Facture émise : un `Reglements` **négatif** compense le règlement (ou l'acompte imprimé), la somme redevient due, le reçu est annulé. Facture déjà annulée : la somme à
   rembourser sur l'avoir baisse ; refusé si elle a déjà été remboursée. Le PDF de l'avoir garde l'ancienne somme.
-  Les paires annulées sont exclues du statut, de la répartition de TVA et du reçu (`sansAnnulations`). Mouvement venu d'un don : refusé, à voir avec les dons.
+  Les paires annulées sont exclues du statut, de la répartition de TVA et du reçu (`sansAnnulations`). Mouvement venu d'un don : le don devient annulé.
 - Colonnes web, **à conserver si le schéma est régénéré** : `Caisse.RangVerification`, `Caisse.AnnuleUUID`, `Reglements.AnnuleUUID`.
 - **Justificatifs** (`justificatifs.service.ts`, absents de 4D) : `GET`, `POST /caisse/:id/justificatifs`, `GET`, `DELETE .../:idDocument`. Table `Documents`, `RefTable` 19.
   PDF, JPEG, PNG ou WebP reconnus au contenu, 20 Mo au plus, affichés dans le navigateur ; même nom : « nom (2) », jamais de remplacement. Aussi à la création d'un mouvement.
@@ -330,7 +331,25 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   Mouvements vérifiés et règlements compris ; variantes de casse et d'accents réunies ; code d'arrivée déjà utilisé : 409 sans `Fusion`. Trace XData « Renommage imputation »,
   avec l'ancien code de chaque ligne. Les mouvements vérifiés dans 4D et renommés ici ne seraient plus contrôlables dans 4D (son sceau contient l'imputation).
 - **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
-  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres de 4D : pas faits.
+  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres de 4D : pas faits. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
+
+## Module Dons (étape 1 faite, `src/dons`)
+- Lire `docs/ANALYSE_DONS.md` : cadre légal, décisions A à G (21/12/2026), étapes.
+- Routes : `GET /dons` (`annee`, `recherche` : chaque mot dans nom, prénom ou numéro), `GET`, `PUT /dons/:id`, `POST /dons`,
+  `POST /dons/:id/retrait` (`Motif`, mouvement non vérifié), `POST /dons/:id/annulation` (`Motif`, mouvement vérifié : mouvement inverse).
+- Colonnes web de `Donateurs`, **à conserver si le schéma est régénéré** : `Entreprise` (`Nom` = dénomination) et `MembreUUID` (vidé à la suppression du membre ;
+  le don garde nom et adresse, justificatif fiscal). Le reste dans `cerfaDon` (format web : adresse, nature, forme, détail, paiement ; **à convertir à la reprise 4D**).
+- Numéro `00001` : plus grand + 1 (numéros retirés compris, trace XData « Retrait don »), verrou. 4D : nombre de fiches + 1, doublons possibles.
+- Natures : numéraire, titres cotés, abandon de revenus, frais de bénévole, en nature ou autre (description obligatoire). Entreprise : numéraire ou nature.
+- **Caisse** : don en numéraire = mouvement dès l'enregistrement (décision C ; 4D : à l'impression du CERFA), sauf `DonSansCaisse`. `ReglementUUID` = don,
+  description « Don n° 00001 » **sans le nom**, TVA nulle. Corrigé depuis le don, tracé dans les corrections de la caisse. Mouvement vérifié : montant, date, nature,
+  paiement et imputation figés ; nom et adresse corrigeables ; annulation par mouvement inverse (relié au don, qui devient « annulé »). Verrous : don, puis caisse.
+- **Réglages des reçus** (`recus-fiscaux.service.ts`, fiche XData « Reçus fiscaux ») : `GET`, `PUT /parametres/recus-fiscaux`, `GET .../organismes`. RNA, pays,
+  objet, type d'organisme (`organismes.ts` : textes des modèles 11580*05 et 16216*03), dates propres au type, articles 200, 978, 238 bis, signataire,
+  confirmation du droit (datée, initiales ; à refaire si le type ou les articles changent). `Manques` : ce qui bloquera les reçus. Signature : image
+  `signature` de `/parametres/images` (absente de 4D). Écran Paramètres, Reçus fiscaux.
+- Interface : rubrique Dons (si `DonActif`), liste (année, recherche, totaux hors dons annulés, export CSV), fenêtre de saisie (membre facultatif, coordonnées
+  recopiées), bouton « Don n° … » en caisse. Reste : reçus (étapes 2 à 4 de l'analyse).
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).
@@ -353,7 +372,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
-4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (analyse faite, décisions prises : `docs/ANALYSE_DONS.md`) → autres.
+4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (étape 1 faite : `docs/ANALYSE_DONS.md`) → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
 

@@ -25,10 +25,13 @@ const PAUSE_LOCALISATION = 1_500;
 export function ChampsAdresse({
   adresse,
   association = false,
+  roles = !association,
 }: {
   adresse: Partial<Adresse>;
   /** Adresse de l'association : en France, sans rôle par défaut. */
   association?: boolean;
+  /** Cases « adresse par défaut » ; absentes pour un donateur. */
+  roles?: boolean;
 }) {
   const form = Form.useFormInstance<Adresse>();
   const Adresse1 = Form.useWatch('Adresse1', form);
@@ -173,23 +176,34 @@ export function ChampsAdresse({
           <Form.Item name="Pays" label="Pays">
             <Input maxLength={30} />
           </Form.Item>
-          <Form.Item label="Adresse par défaut pour">
-            {(['DefautCourrier', 'DefautFacturation'] as const).map((role) => (
-              <Form.Item key={role} name={role} valuePropName="checked" noStyle>
-                {/* Il en faut toujours une : on change en cochant une autre adresse */}
-                <Checkbox
-                  disabled={adresse[role]}
-                  title={
-                    adresse[role]
-                      ? 'Pour changer, cochez cette case sur une autre adresse'
-                      : undefined
-                  }
-                >
-                  {role === 'DefautCourrier' ? 'le courrier' : 'la facturation'}
-                </Checkbox>
-              </Form.Item>
-            ))}
-          </Form.Item>
+          {roles && (
+            <Form.Item label="Adresse par défaut pour">
+              {(['DefautCourrier', 'DefautFacturation'] as const).map(
+                (role) => (
+                  <Form.Item
+                    key={role}
+                    name={role}
+                    valuePropName="checked"
+                    noStyle
+                  >
+                    {/* Il en faut toujours une : on change en cochant une autre adresse */}
+                    <Checkbox
+                      disabled={adresse[role]}
+                      title={
+                        adresse[role]
+                          ? 'Pour changer, cochez cette case sur une autre adresse'
+                          : undefined
+                      }
+                    >
+                      {role === 'DefautCourrier'
+                        ? 'le courrier'
+                        : 'la facturation'}
+                    </Checkbox>
+                  </Form.Item>
+                ),
+              )}
+            </Form.Item>
+          )}
         </>
       )}
       {position && position !== 'echec' && (

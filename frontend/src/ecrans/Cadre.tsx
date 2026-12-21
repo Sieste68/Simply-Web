@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ICONES } from '../icones';
 import { ListeActivites } from '../activites/ListeActivites';
 import { ListeCaisse } from '../caisse/ListeCaisse';
+import { ListeDons } from '../dons/ListeDons';
 import { ListeDevis } from '../devis/ListeDevis';
 import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
@@ -18,6 +19,7 @@ const MENU = [
   { key: 'devis', label: 'Devis', icon: ICONES.devis },
   { key: 'factures', label: 'Factures', icon: ICONES.factures },
   { key: 'caisse', label: 'Caisse', icon: ICONES.caisse },
+  { key: 'dons', label: 'Dons', icon: ICONES.dons },
   { key: 'utilisateurs', label: 'Utilisateurs', icon: ICONES.utilisateurs },
   { key: 'parametres', label: 'Paramètres', icon: ICONES.parametres },
 ];
@@ -34,11 +36,16 @@ export function Cadre({
   surSortie: (avis?: string) => void;
 }) {
   // Sur téléphone, la place est gardée pour le menu
-  const large = Grid.useBreakpoint().md;
+  const ecran = Grid.useBreakpoint();
+  const large = ecran.md;
   const [rubrique, setRubrique] = useState('membres');
   // Relu à chaque rubrique : l'option a pu changer dans les paramètres
-  const devisActif = useOptions(rubrique)?.DevisActif;
-  const menu = MENU.filter(({ key }) => key !== 'devis' || devisActif);
+  const options = useOptions(rubrique);
+  const menu = MENU.filter(
+    ({ key }) =>
+      (key !== 'devis' || options?.DevisActif) &&
+      (key !== 'dons' || options?.DonActif),
+  );
 
   useInactivite(
     useCallback(
@@ -68,7 +75,7 @@ export function Cadre({
               strong
               style={{ fontSize: 18, whiteSpace: 'nowrap' }}
             >
-              Simply Web
+              Simply Asso Web
             </Typography.Text>
           )}
           {large ? (
@@ -94,7 +101,8 @@ export function Cadre({
             </Dropdown>
           )}
           <Flex align="center" gap={8} style={{ minWidth: 0 }}>
-            {large && (
+            {/* Sur un écran moyen, la place va au menu : le nom reste dans l'infobulle */}
+            {ecran.xxl && (
               <Typography.Text type="secondary" ellipsis>
                 {utilisateur.Prenom} {utilisateur.Nom}
               </Typography.Text>
@@ -103,7 +111,7 @@ export function Cadre({
               type="text"
               icon={ICONES.deconnexion}
               aria-label="Se déconnecter"
-              title="Se déconnecter"
+              title={`Se déconnecter (${utilisateur.Prenom} ${utilisateur.Nom})`}
               onClick={() => surSortie()}
             >
               {large && 'Se déconnecter'}
@@ -117,6 +125,7 @@ export function Cadre({
         {rubrique === 'devis' && <ListeDevis />}
         {rubrique === 'factures' && <ListeFactures />}
         {rubrique === 'caisse' && <ListeCaisse />}
+        {rubrique === 'dons' && <ListeDons />}
         {rubrique === 'utilisateurs' && (
           <ListeUtilisateurs
             connecte={utilisateur}

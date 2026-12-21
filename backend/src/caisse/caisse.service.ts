@@ -60,6 +60,11 @@ export interface FactureLiee {
   IDFacture: string;
 }
 
+export interface DonLie {
+  PK_UUID: string;
+  ID_Don: string;
+}
+
 export interface Mouvement extends Valeurs {
   PK_UUID: string;
   /** Vérifié : plus rien ne se modifie. */
@@ -71,6 +76,7 @@ export interface Mouvement extends Valeurs {
   /** Vient d'une facture ou d'un don : montant, date et description s'y corrigent. */
   Lie: boolean;
   Facture: FactureLiee | null;
+  Don: DonLie | null;
 }
 
 export interface MouvementListe extends Mouvement {
@@ -150,7 +156,7 @@ export class CaisseService {
       });
     }
 
-    const [lignes, factures, inverses, joints] = await Promise.all([
+    const [lignes, factures, dons, inverses, joints] = await Promise.all([
       this.prisma.caisse.findMany({
         where: { AND: conditions },
         orderBy: [
@@ -159,6 +165,7 @@ export class CaisseService {
         ],
       }),
       facturesLiees(this.prisma),
+      donsLies(this.prisma),
       this.prisma.caisse.findMany({
         where: { AnnuleUUID: { not: null } },
         select: { AnnuleUUID: true },
@@ -172,7 +179,8 @@ export class CaisseService {
     const nombres = new Map(joints.map((j) => [j.RefUUID, j._count]));
     const annules = new Set(inverses.map((l) => l.AnnuleUUID));
     return lignes.map((l) => ({
-      ...publier(l, factures.get(l.PK_UUID), annules.has(l.PK_UUID)),
+      ...publier(l, factures.get(l.PK_UUID), dons.get(l.PK_UUID)),
+      ...(annules.has(l.PK_UUID) && { Annulation: 'annule' as const }),
       NbJustificatifs: nombres.get(l.PK_UUID) ?? 0,
     }));
   }
@@ -292,7 +300,7 @@ export class CaisseService {
         });
       }
 
-      return publier(apres, facture);
+      return publier(apres, facture, (await donsLies(tx, id)).get(id));
     });
   }
 
@@ -351,6 +359,18 @@ async function facturesLiees(
   );
 }
 
+/** Don de chaque mouvement qui en vient. */
+async function donsLies(
+  tx: Prisma.TransactionClient,
+  id: string | null = null,
+): Promise<Map<string, DonLie>> {
+  const liens = await tx.$queryRaw<({ Mouvement: string } & DonLie)[]>`
+    SELECT c."PK_UUID" AS "Mouvement", d."PK_UUID", d."ID_Don"
+    FROM "Caisse" c JOIN "Donateurs" d ON d."PK_UUID" = c."ReglementUUID"
+    WHERE ${id}::text IS NULL OR c."PK_UUID" = ${id}`;
+  return new Map(liens.map(({ Mouvement, ...don }) => [Mouvement, don]));
+}
+
 /** Verrouille le mouvement : ni vérification ni autre correction en même temps. */
 export async function verrouiller(
   tx: Prisma.TransactionClient,
@@ -380,7 +400,7 @@ function exigerSaisieManuelle(ligne: Ligne): void {
 }
 
 /** Enregistre et garde les anciennes valeurs ; rien n'est tracé si rien ne change. */
-async function enregistrer(
+export async function enregistrer(
   tx: Prisma.TransactionClient,
   ligne: Ligne,
   data: Prisma.CaisseUpdateInput,
@@ -518,16 +538,13 @@ export const valeurs = (l: Ligne): Valeurs => ({
   CotisationSociale: l.CotisationSociale,
 });
 
-const publier = (
-  l: Ligne,
-  facture?: FactureLiee,
-  annule = false,
-): Mouvement => ({
+const publier = (l: Ligne, facture?: FactureLiee, don?: DonLie): Mouvement => ({
   PK_UUID: l.PK_UUID,
   ...valeurs(l),
   Verifie: estFige(l),
   DateVerification: l.DateCloture && ecrireDate(l.DateCloture),
-  Annulation: l.AnnuleUUID ? 'inverse' : annule ? 'annule' : null,
+  Annulation: l.AnnuleUUID ? 'inverse' : null,
   Lie: l.ReglementUUID !== null,
   Facture: facture ?? null,
+  Don: don ?? null,
 });

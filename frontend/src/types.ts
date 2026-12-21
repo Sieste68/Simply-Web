@@ -336,6 +336,7 @@ export interface Mouvement {
   Lie: boolean;
   /** `IDFacture` vide pour un brouillon. */
   Facture: LienFacture | null;
+  Don: { PK_UUID: string; ID_Don: string } | null;
   NbJustificatifs: number;
 }
 
@@ -348,6 +349,7 @@ type ValeursCorrigees = Omit<
   | 'Annulation'
   | 'Lie'
   | 'Facture'
+  | 'Don'
   | 'NbJustificatifs'
   | 'MontantHT'
   | 'MontantTVA'
@@ -364,4 +366,43 @@ export interface CorrectionCaisse {
   Avant: ValeursCorrigees;
   /** Null : mouvement retiré. */
   Apres: ValeursCorrigees | null;
+}
+
+/** Nature du don, comme sur le modèle de reçu des particuliers. */
+export type NatureDon = 'numeraire' | 'titres' | 'abandon' | 'frais' | 'autres';
+export type FormeDon = 'manuel' | 'authentique' | 'seing' | 'autres';
+
+export interface Don {
+  PK_UUID: string;
+  /** Numéro du don, différent de celui du reçu fiscal. */
+  ID_Don: string;
+  MembreUUID: string | null;
+  /** Vrai : `Nom` est la dénomination. */
+  Entreprise: boolean;
+  Civilite: string;
+  Nom: string;
+  Prenom: string;
+  FormeJuridique: string;
+  SIREN: string;
+  Email: string;
+  Adresse1: string;
+  Adresse2: string;
+  CP: string;
+  Ville: string;
+  Pays: string;
+  DateDuDon: string | null;
+  Montant: number;
+  Nature: NatureDon;
+  Forme: FormeDon;
+  Detail: string;
+  TypePaiement: string;
+  NumeroCheque: string;
+  /** null : pas d'argent, ou option « don sans mouvement de caisse ». */
+  Mouvement: {
+    PK_UUID: string;
+    CodeImputation: string;
+    Verifie: boolean;
+  } | null;
+  /** Compensé par un mouvement inverse : ne compte plus. */
+  Annule: boolean;
 }

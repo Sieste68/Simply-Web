@@ -38,7 +38,7 @@ export class MessagerieService {
     return this.envoyerUneFois(
       destinataire,
       'Test de la messagerie',
-      'La messagerie de Simply Asso est correctement réglée.',
+      'La messagerie de Simply Asso Web est correctement réglée.',
     );
   }
 

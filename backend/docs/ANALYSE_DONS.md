@@ -77,7 +77,7 @@ sceaux chaînés, justificatifs, envoi par e-mail, export CSV, impression, graph
 - Écriture comptable des dons en nature et des frais abandonnés : hors de la caisse, à voir avec le comptable.
 
 ## Étapes
-1. Réglages du reçu, puis dons : liste, saisie, lien membre, caisse. 2. Reçu des particuliers : émission, PDF, sceau, envoi, annulation.
+1. ~~Réglages du reçu, puis dons : liste, saisie, lien membre, caisse~~ (fait le 21/12/2026). 2. Reçu des particuliers : émission, PDF, sceau, envoi, annulation.
 3. Reçu des entreprises et reçu annuel. 4. Bilan pour la déclaration, registre, export, graphique.
 
 ## Décisions prises (21/12/2026) : tous les conseils acceptés
@@ -90,3 +90,8 @@ sceaux chaînés, justificatifs, envoi par e-mail, export CSV, impression, graph
 - **G. Signature** : nom et qualité du signataire, avec image de signature facultative dans les réglages (conseillé), ou signature à la main sur papier.
 
 Plus tard, si besoin : reçu pour une cotisation sans contrepartie réelle (permis dans certains cas).
+
+## Suivi des formulaires officiels (demandé le 21/12/2026, à faire avec l'étape 2)
+Les reçus sont dessinés par le logiciel (décision A) : un nouveau modèle demande une mise à jour du logiciel, pas un simple téléchargement.
+Proposé : chaque mois, lecture des pages impots.gouv.fr des deux formulaires (numéro cerfa et millésime) ; si l'un change, alerte dans
+Paramètres, Reçus fiscaux, et pour l'éditeur. Rien n'est envoyé (aucune donnée de l'association). Sans Internet : rien ne bloque.

@@ -34,8 +34,8 @@ export async function construireRecu(r: DocumentRecu): Promise<Buffer> {
     info: {
       Title: titre,
       Author: r.Association.Nom,
-      Creator: 'Simply Asso',
-      Producer: 'Simply Asso',
+      Creator: 'Simply Asso Web',
+      Producer: 'Simply Asso Web',
     },
   } as PDFKit.PDFDocumentOptions);
   const morceaux: Buffer[] = [];

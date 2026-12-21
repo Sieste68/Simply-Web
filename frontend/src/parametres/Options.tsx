@@ -13,7 +13,7 @@ export function Options() {
           <Alert
             type="info"
             showIcon
-            title="Les choix sur le bureau, les dons et les Post-it s'appliqueront quand ces modules seront ajoutés."
+            title="Les choix sur le bureau et les Post-it s'appliqueront quand ces modules seront ajoutés."
             style={{ marginBottom: 16 }}
           />
           <Form.Item
@@ -53,7 +53,7 @@ export function Options() {
           <Interrupteur
             name="DonSansCaisse"
             label="Don sans mouvement de caisse"
-            extra="À activer uniquement en cas de don mensuel, quand un seul formulaire de dons annuel est émis."
+            extra="Activée : un don en argent n'entre pas en caisse. À n'utiliser que si les dons y sont saisis autrement (par exemple un seul mouvement mensuel)."
             selon="DonActif"
           />
           <Interrupteur name="PostItActifs" label="Post-it" />

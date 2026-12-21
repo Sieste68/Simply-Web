@@ -16,7 +16,7 @@ import type { FichierRecu } from '../fichiers/fichiers.service';
 import type { NomImage } from './images-parametres.service';
 import { ImagesParametresService } from './images-parametres.service';
 
-/** `nom` : « logo » ou « rib » ; champ multipart « fichier ». */
+/** `nom` : « logo », « rib » ou « signature » ; champ multipart « fichier ». */
 @Controller('parametres/images')
 export class ImagesParametresController {
   constructor(private readonly images: ImagesParametresService) {}

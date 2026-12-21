@@ -18,5 +18,6 @@ import { VerificationService } from './verification.service';
     ImputationsService,
     FichiersService,
   ],
+  exports: [VerificationService],
 })
 export class CaisseModule {}

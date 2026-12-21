@@ -1,0 +1,391 @@
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Flex,
+  Form,
+  Input,
+  Select,
+  Statistic,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { appeler } from '../api';
+import { enEuros, telechargerCsv } from '../csv';
+import { dateFr } from '../dates';
+import { Motif } from '../factures/Reglements';
+import { ICONES } from '../icones';
+import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { formaterEuros } from '../montants';
+import type { Don } from '../types';
+import { useListe } from '../useListe';
+import { FenetreDon } from './FenetreDon';
+import { libelleForme, libelleNature, nomDonateur } from './libelles';
+
+type Fenetre =
+  | { genre: 'saisie'; don?: Don }
+  | { genre: 'retrait' | 'annulation'; don: Don };
+
+/** Dons reçus ; les reçus fiscaux viendront ensuite. */
+export function ListeDons() {
+  const { message } = App.useApp();
+  const [saisie, setSaisie] = useState('');
+  const [recherche, setRecherche] = useState('');
+  const [annee, setAnnee] = useState<number>();
+  const [fenetre, setFenetre] = useState<Fenetre>();
+  const { lignes, chargement, erreur, recharger } = useListe<Don>(
+    '/dons',
+    recherche ? { recherche } : {},
+  );
+
+  useEffect(() => {
+    const minuterie = window.setTimeout(() => setRecherche(saisie.trim()), 250);
+    return () => window.clearTimeout(minuterie);
+  }, [saisie]);
+
+  const annees = useMemo(
+    () =>
+      [...new Set(lignes.map((d) => Number(d.DateDuDon?.slice(0, 4))))]
+        .filter(Boolean)
+        .sort((a, b) => b - a),
+    [lignes],
+  );
+  const affiches = annee
+    ? lignes.filter((d) => d.DateDuDon?.startsWith(String(annee)))
+    : lignes;
+  const comptes = affiches.filter((d) => !d.Annule);
+  const total = (dons: Don[]) =>
+    dons.reduce((s, d) => s + Math.round(d.Montant * 100), 0) / 100;
+  const fermer = () => setFenetre(undefined);
+
+  return (
+    <Card>
+      <Flex align="center" justify="space-between" gap={16} wrap>
+        <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
+          Dons
+        </Typography.Title>
+        <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.exporter}
+            disabled={chargement || !affiches.length}
+            onClick={() => exporter(affiches)}
+          >
+            Exporter la liste
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setFenetre({ genre: 'saisie' })}
+          >
+            Nouveau don
+          </Button>
+        </Flex>
+      </Flex>
+      <Flex gap={16} wrap style={{ marginBlock: 16 }}>
+        <Select
+          allowClear
+          aria-label="Année du don"
+          placeholder="Toutes les années"
+          style={{ width: 180 }}
+          options={annees.map((a) => ({ value: a, label: String(a) }))}
+          value={annee}
+          onChange={setAnnee}
+        />
+        <Input.Search
+          allowClear
+          aria-label="Rechercher un don"
+          placeholder="Nom, prénom ou numéro"
+          maxLength={100}
+          style={{ width: 260 }}
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+        />
+      </Flex>
+      {erreur && (
+        <Alert
+          type="error"
+          showIcon
+          title={erreur}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <Flex gap={48} wrap role="group" aria-label="Totaux de la liste">
+        {(
+          [
+            ['Dons', String(comptes.length)],
+            ['Total', formaterEuros(total(comptes))],
+            [
+              'Dont en argent',
+              formaterEuros(
+                total(comptes.filter((d) => d.Nature === 'numeraire')),
+              ),
+            ],
+          ] as const
+        ).map(([titre, valeur]) => (
+          <Statistic
+            key={titre}
+            title={titre}
+            value={valeur}
+            styles={{ content: { fontSize: 20 } }}
+          />
+        ))}
+      </Flex>
+      <Table<Don>
+        rowKey="PK_UUID"
+        loading={chargement}
+        dataSource={affiches}
+        style={{ marginTop: 16 }}
+        pagination={{
+          defaultPageSize: 50,
+          showTotal: (nb) => `${nb} don${nb > 1 ? 's' : ''}`,
+        }}
+        locale={{
+          emptyText:
+            recherche || annee
+              ? 'Aucun résultat pour ces critères'
+              : 'Aucun don enregistré',
+        }}
+        columns={[
+          { title: 'N°', dataIndex: 'ID_Don', width: 80 },
+          {
+            title: 'Date',
+            width: 105,
+            render: (_, d) => dateFr(d.DateDuDon),
+          },
+          {
+            title: 'Donateur',
+            render: (_, d) => (
+              <>
+                <div>
+                  {nomDonateur(d)}
+                  {d.Entreprise && (
+                    <Tag style={{ marginInlineStart: 8 }}>Entreprise</Tag>
+                  )}
+                  {d.MembreUUID && (
+                    <Tag color="blue" style={{ marginInlineStart: 8 }}>
+                      Membre
+                    </Tag>
+                  )}
+                </div>
+                <Typography.Text type="secondary">
+                  {[d.CP, d.Ville].filter(Boolean).join(' ')}
+                </Typography.Text>
+              </>
+            ),
+          },
+          {
+            title: 'Nature',
+            render: (_, d) => (
+              <>
+                <div>{libelleNature(d.Nature)}</div>
+                <Typography.Text type="secondary">
+                  {[d.TypePaiement, d.NumeroCheque].filter(Boolean).join(' ')}
+                </Typography.Text>
+              </>
+            ),
+          },
+          {
+            title: 'Montant',
+            align: 'right',
+            width: 120,
+            render: (_, d) =>
+              d.Annule ? (
+                <Typography.Text delete>
+                  {formaterEuros(d.Montant)}
+                </Typography.Text>
+              ) : (
+                formaterEuros(d.Montant)
+              ),
+          },
+          {
+            title: 'Caisse',
+            width: 120,
+            render: (_, d) =>
+              d.Annule ? (
+                <Tag color="red">Annulé</Tag>
+              ) : !d.Mouvement ? (
+                <Typography.Text type="secondary">-</Typography.Text>
+              ) : d.Mouvement.Verifie ? (
+                <Tag color="green">Vérifié</Tag>
+              ) : (
+                <Tag>À vérifier</Tag>
+              ),
+          },
+          {
+            title: 'Actions',
+            align: 'right',
+            width: 210,
+            render: (_, d) => (
+              <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={d.Annule ? ICONES.afficher : ICONES.modifier}
+                  onClick={() => setFenetre({ genre: 'saisie', don: d })}
+                >
+                  {d.Annule ? 'Voir' : 'Modifier'}
+                </Button>
+                {!d.Annule &&
+                  (d.Mouvement?.Verifie ? (
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={ICONES.inverser}
+                      onClick={() =>
+                        setFenetre({ genre: 'annulation', don: d })
+                      }
+                    >
+                      Annuler
+                    </Button>
+                  ) : (
+                    <Button
+                      type="link"
+                      size="small"
+                      danger
+                      icon={ICONES.supprimer}
+                      onClick={() => setFenetre({ genre: 'retrait', don: d })}
+                    >
+                      Retirer
+                    </Button>
+                  ))}
+              </>
+            ),
+          },
+        ]}
+      />
+      {fenetre?.genre === 'saisie' && (
+        <FenetreDon
+          don={fenetre.don}
+          surFermeture={fermer}
+          surEnregistrement={recharger}
+        />
+      )}
+      {fenetre?.genre === 'retrait' && (
+        <FenetreSaisie<{ Motif: string }>
+          titre="Retirer ce don ?"
+          action={{ texte: 'Retirer', icone: ICONES.supprimer, danger: true }}
+          valeurs={{}}
+          surFermeture={fermer}
+          enregistrer={async (motif) => {
+            await appeler(
+              'POST',
+              `/dons/${fenetre.don.PK_UUID}/retrait`,
+              motif,
+            );
+            message.success('Don retiré');
+            recharger();
+          }}
+        >
+          <p>
+            Don n° {fenetre.don.ID_Don} de {nomDonateur(fenetre.don)} :{' '}
+            <strong>{formaterEuros(fenetre.don.Montant)}</strong>. Son mouvement
+            de caisse est retiré aussi ; son numéro ne sera pas réutilisé.
+          </p>
+          <Motif />
+        </FenetreSaisie>
+      )}
+      {fenetre?.genre === 'annulation' && (
+        <FenetreSaisie<{ Motif: string }>
+          titre="Annuler ce don ?"
+          action={{ texte: 'Annuler le don', icone: ICONES.inverser }}
+          valeurs={{}}
+          surFermeture={fermer}
+          enregistrer={async (motif) => {
+            await appeler(
+              'POST',
+              `/dons/${fenetre.don.PK_UUID}/annulation`,
+              motif,
+            );
+            message.success('Don annulé');
+            recharger();
+          }}
+        >
+          <p>
+            Don n° {fenetre.don.ID_Don} de {nomDonateur(fenetre.don)} :{' '}
+            <strong>{formaterEuros(fenetre.don.Montant)}</strong>.
+          </p>
+          <Alert
+            type="warning"
+            showIcon
+            title="Son mouvement de caisse est vérifié : un mouvement inverse, daté d'aujourd'hui et vérifié aussitôt, le compense. Sans retour possible."
+            style={{ marginBottom: 16 }}
+          />
+          <Form.Item
+            name="Motif"
+            label="Motif"
+            extra="Écrit dans la description du mouvement inverse."
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: 'Le motif est obligatoire',
+              },
+            ]}
+          >
+            <Input autoFocus maxLength={100} placeholder="Chèque refusé…" />
+          </Form.Item>
+        </FenetreSaisie>
+      )}
+    </Card>
+  );
+}
+
+/** Exporte la liste affichée, toutes pages comprises (Export_Don dans 4D). */
+function exporter(dons: Don[]): void {
+  telechargerCsv(
+    'Dons',
+    [
+      'N°',
+      'Date',
+      'Civilité',
+      'Nom ou dénomination',
+      'Prénom',
+      'Entreprise',
+      'Forme juridique',
+      'SIREN',
+      'Adresse',
+      "Complément d'adresse",
+      'Code postal',
+      'Ville',
+      'Pays',
+      'E-mail',
+      'Montant',
+      'Nature',
+      'Forme',
+      'Détail',
+      'Paiement',
+      'N° de chèque',
+      'Imputation',
+      'Caisse vérifiée',
+      'Annulé',
+    ],
+    dons.map((d) => [
+      d.ID_Don,
+      dateFr(d.DateDuDon),
+      d.Civilite,
+      d.Nom,
+      d.Prenom,
+      d.Entreprise,
+      d.FormeJuridique,
+      d.SIREN,
+      d.Adresse1,
+      d.Adresse2,
+      d.CP,
+      d.Ville,
+      d.Pays,
+      d.Email,
+      enEuros(d.Montant),
+      libelleNature(d.Nature),
+      libelleForme(d.Forme),
+      d.Detail,
+      d.TypePaiement,
+      d.NumeroCheque,
+      d.Mouvement?.CodeImputation ?? '',
+      !!d.Mouvement?.Verifie,
+      d.Annule,
+    ]),
+  );
+}

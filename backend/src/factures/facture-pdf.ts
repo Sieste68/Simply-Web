@@ -136,8 +136,8 @@ export async function construirePdf(
       Title: reference,
       Author: f.Vendeur.Nom,
       Subject: reference,
-      Creator: 'Simply Asso',
-      Producer: 'Simply Asso',
+      Creator: 'Simply Asso Web',
+      Producer: 'Simply Asso Web',
     },
   } as PDFKit.PDFDocumentOptions);
   const morceaux: Buffer[] = [];

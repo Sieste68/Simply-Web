@@ -275,9 +275,9 @@ describe('Paramètres (e2e)', () => {
         .expect(200);
       expect(lu.headers['content-type']).toBe('image/png');
       expect(lu.body).toEqual(PNG);
-      expect((await lire('images')).body).toEqual({ logo: true, rib: true });
+      expect((await lire('images')).body).toEqual({ logo: true, rib: true, signature: false });
       await http().delete(url('logo')).set('Cookie', cookie).expect(204);
-      expect((await lire('images')).body).toEqual({ logo: false, rib: true });
+      expect((await lire('images')).body).toEqual({ logo: false, rib: true, signature: false });
       expect(await fichiers()).toBe(avant + 1);
     });
 

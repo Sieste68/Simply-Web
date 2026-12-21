@@ -15,8 +15,9 @@ export function aujourdhui(): string {
 /** Zone date dont la valeur est un texte AAAA-MM-JJ, ou null si elle est vide. */
 export function ChampDate({
   futurPermis = false,
+  desactive = false,
   ...item
-}: FormItemProps & { futurPermis?: boolean }) {
+}: FormItemProps & { futurPermis?: boolean; desactive?: boolean }) {
   return (
     <Form.Item
       {...item}
@@ -26,6 +27,7 @@ export function ChampDate({
       normalize={(valeur: Dayjs | null) => valeur?.format('YYYY-MM-DD') ?? null}
     >
       <DatePicker
+        disabled={desactive}
         // Entrée valide la date, sans envoyer tout le formulaire
         onKeyDown={(evenement) => {
           if (evenement.key === 'Enter') evenement.preventDefault();

@@ -87,10 +87,12 @@ export function FenetreInverse({
         showIcon
         title="Le mouvement inverse est vérifié aussitôt, sans retour possible."
         description={
-          m.Facture &&
-          (m.MontantTTC < 0
-            ? "Le remboursement est annulé : la somme est de nouveau à rembourser sur l'avoir."
-            : `Le paiement est annulé : la somme est de nouveau à payer sur la facture${m.Facture.IDFacture && ` ${m.Facture.IDFacture}`}. Un reçu déjà créé est annulé.`)
+          m.Don
+            ? `Le don n° ${m.Don.ID_Don} est annulé : il ne compte plus.`
+            : m.Facture &&
+              (m.MontantTTC < 0
+                ? "Le remboursement est annulé : la somme est de nouveau à rembourser sur l'avoir."
+                : `Le paiement est annulé : la somme est de nouveau à payer sur la facture${m.Facture.IDFacture && ` ${m.Facture.IDFacture}`}. Un reçu déjà créé est annulé.`)
         }
         style={{ marginBottom: 16 }}
       />

@@ -17,6 +17,7 @@ import type { Key } from 'react';
 import { appeler } from '../api';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
+import { FenetreDon } from '../dons/FenetreDon';
 import { FenetreFacture } from '../factures/FenetreFacture';
 import { Motif } from '../factures/Reglements';
 import { ICONES } from '../icones';
@@ -65,7 +66,7 @@ type Fenetre =
       genre: 'classement' | 'retrait' | 'inverse' | 'justificatifs';
       mouvement: Mouvement;
     }
-  | { genre: 'facture'; id: string }
+  | { genre: 'facture' | 'don'; id: string }
   | { genre: 'verification'; mouvements: Mouvement[] }
   | { genre: 'corrections' | 'imputations' | 'graphique' };
 
@@ -407,6 +408,13 @@ export function ListeCaisse() {
           surEnregistrement={actualiser}
         />
       )}
+      {fenetre?.genre === 'don' && (
+        <FenetreDon
+          id={fenetre.id}
+          surFermeture={fermer}
+          surEnregistrement={actualiser}
+        />
+      )}
       {fenetre?.genre === 'graphique' && <Graphique surFermeture={fermer} />}
       {fenetre?.genre === 'imputations' && (
         <Imputations
@@ -459,6 +467,11 @@ function Actions({
         bouton('Facture', 'afficher', {
           genre: 'facture',
           id: m.Facture.PK_UUID,
+        })}
+      {m.Don &&
+        bouton(`Don n° ${m.Don.ID_Don}`, 'dons', {
+          genre: 'don',
+          id: m.Don.PK_UUID,
         })}
       {/* Copier un règlement de facture compterait deux fois la même somme */}
       {!m.Lie &&

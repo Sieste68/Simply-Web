@@ -306,6 +306,10 @@ model Donateurs {
   cerfaDon Json?
   Checksum String @default("") @db.VarChar(255)
   ID_Don String @default("") @db.VarChar(255)
+  Entreprise Boolean @default(false) // propre à Simply Web : `Nom` est alors la dénomination (à conserver si le schéma est régénéré)
+  MembreUUID String? @db.Char(32) // propre à Simply Web : membre donateur, vidé s'il est supprimé (à conserver si le schéma est régénéré)
+
+  @@index([MembreUUID])
 }
 
 model CA {

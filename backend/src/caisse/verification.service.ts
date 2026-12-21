@@ -101,6 +101,10 @@ export class VerificationService {
     await this.prisma.$transaction(
       async (tx) => {
         const facture = await verrouillerFactures(tx, [id]);
+        // Don d'où vient le mouvement : verrouillé avant la caisse, comme dans DonsService
+        await tx.$queryRaw`
+          SELECT 1 FROM "Donateurs" WHERE "PK_UUID" =
+            (SELECT "ReglementUUID" FROM "Caisse" WHERE "PK_UUID" = ${id}) FOR UPDATE`;
         await tx.$queryRaw`SELECT 1 FROM "Caisse" WHERE "PK_UUID" = ${id} FOR UPDATE`;
         const ligne = await tx.caisse.findUnique({ where: { PK_UUID: id } });
 
@@ -122,12 +126,6 @@ export class VerificationService {
 
         if (await tx.caisse.findUnique({ where: { AnnuleUUID: id } })) {
           throw new ConflictException('Ce mouvement est déjà annulé');
-        }
-
-        if (ligne.ReglementUUID && !facture) {
-          throw new ConflictException(
-            "Ce mouvement vient d'un don : son annulation n'est pas encore possible",
-          );
         }
 
         const creer = async (ReglementUUID: string | null) => {
@@ -155,7 +153,7 @@ export class VerificationService {
 
         await (facture
           ? this.reglements.annulerPaiement(tx, facture, ligne, creer)
-          : creer(null));
+          : creer(ligne.ReglementUUID)); // Don : relié aussi, le don est alors annulé
       },
       { maxWait: 10_000, timeout: 30_000 },
     );

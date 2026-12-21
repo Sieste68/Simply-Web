@@ -12,6 +12,8 @@ import { FichesXDataService } from './fiches-xdata.service';
 const FICHES = {
   logo: { XNom: 'Logo', XType: 'Configuration' },
   rib: { XNom: 'RIB', XType: 'Configuration' },
+  // Absente de 4D : signature imprimée sur les reçus fiscaux
+  signature: { XNom: 'Signature', XType: 'Configuration' },
 };
 
 export type NomImage = keyof typeof FICHES;
@@ -28,11 +30,16 @@ export class ImagesParametresService {
   ) {}
 
   async presentes(): Promise<Record<NomImage, boolean>> {
-    const [logo, rib] = await Promise.all([
+    const [logo, rib, signature] = await Promise.all([
       this.fiches.lireImage(FICHES.logo),
       this.fiches.lireImage(FICHES.rib),
+      this.fiches.lireImage(FICHES.signature),
     ]);
-    return { logo: logo !== null, rib: rib !== null };
+    return {
+      logo: logo !== null,
+      rib: rib !== null,
+      signature: signature !== null,
+    };
   }
 
   async lire(nom: string): Promise<{ contenu: Buffer; type: string }> {

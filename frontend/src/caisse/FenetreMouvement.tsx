@@ -298,7 +298,8 @@ export function FenetreClassement({
         <strong>{formaterEuros(mouvement.MontantTTC)}</strong>
         <br />
         <Typography.Text type="secondary">
-          Le montant, la date et le paiement se corrigent dans la facture.
+          Le montant, la date et le paiement se corrigent dans{' '}
+          {mouvement.Don ? 'le don' : 'la facture'}.
         </Typography.Text>
       </p>
       <ChampImputation />

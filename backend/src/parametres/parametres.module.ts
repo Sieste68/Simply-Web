@@ -6,16 +6,19 @@ import { ImagesParametresController } from './images-parametres.controller';
 import { ImagesParametresService } from './images-parametres.service';
 import { ParametresController } from './parametres.controller';
 import { ParametresService } from './parametres.service';
+import { RecusFiscauxController } from './recus-fiscaux.controller';
+import { RecusFiscauxService } from './recus-fiscaux.service';
 
 @Module({
   imports: [ConnexionModule],
-  controllers: [ParametresController, ImagesParametresController],
+  controllers: [ParametresController, ImagesParametresController, RecusFiscauxController],
   providers: [
     FichesXDataService,
     ParametresService,
     ImagesParametresService,
+    RecusFiscauxService,
     FichiersService,
   ],
-  exports: [ParametresService, ImagesParametresService],
+  exports: [ParametresService, ImagesParametresService, RecusFiscauxService],
 })
 export class ParametresModule {}

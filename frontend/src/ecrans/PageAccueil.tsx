@@ -17,7 +17,7 @@ export function PageAccueil({
       style={{ minHeight: '100vh', padding: 16, background: '#f5f5f5' }}
     >
       <Card style={{ width: 420, maxWidth: '100%' }}>
-        <Typography.Text type="secondary">Simply Web</Typography.Text>
+        <Typography.Text type="secondary">Simply Asso Web</Typography.Text>
         <Typography.Title level={1} style={{ fontSize: 24, marginTop: 4 }}>
           {titre}
         </Typography.Title>
