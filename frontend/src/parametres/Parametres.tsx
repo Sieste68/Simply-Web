@@ -2,7 +2,7 @@ import { Card, Grid, Tabs, Typography } from 'antd';
 import { ICONES } from '../icones';
 import type { Utilisateur } from '../types';
 import { Association } from './Association';
-import { ControleFactures } from './ControleFactures';
+import { Controles } from './Controles';
 import { Facturation } from './Facturation';
 import { Images } from './Images';
 import { LettresTypes } from './LettresTypes';
@@ -65,9 +65,9 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
           },
           {
             key: 'controle',
-            label: 'Contrôle des factures',
+            label: 'Contrôle des sceaux',
             icon: ICONES.controle,
-            children: <ControleFactures />,
+            children: <Controles />,
           },
         ]}
       />

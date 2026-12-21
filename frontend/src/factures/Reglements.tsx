@@ -152,11 +152,15 @@ export function Reglements({
               render: (_, r) =>
                 r.Fige ? (
                   <Typography.Text type="secondary">
-                    {annulee
-                      ? 'Facture annulée'
-                      : r.Acompte && emise
-                        ? 'Sur la facture'
-                        : 'Vérifié'}
+                    {r.Annule
+                      ? r.Montant < 0
+                        ? 'Annulation'
+                        : 'Annulé'
+                      : annulee
+                        ? 'Facture annulée'
+                        : r.Acompte && emise
+                          ? 'Sur la facture'
+                          : 'Vérifié'}
                   </Typography.Text>
                 ) : (
                   <>

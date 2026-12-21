@@ -1,5 +1,8 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
   IsIn,
   IsNumber,
@@ -23,7 +26,12 @@ const DateJour = () =>
     message: '$property doit être au format AAAA-MM-JJ',
   });
 
-export const FILTRES_CAISSE = ['tous', 'recettes', 'depenses'] as const;
+export const FILTRES_CAISSE = [
+  'tous',
+  'recettes',
+  'depenses',
+  'averifier',
+] as const;
 
 export class ListerCaisseDto {
   @IsOptional()
@@ -112,6 +120,27 @@ export class MouvementDto extends ClasserMouvementDto {
 
   @IsBoolean()
   CotisationSociale: boolean;
+}
+
+export class VerifierMouvementsDto {
+  @IsArray()
+  @ArrayNotEmpty({ message: 'Choisir au moins un mouvement' })
+  @ArrayMaxSize(1000, { message: '1 000 mouvements au plus à la fois' })
+  @Matches(/^[0-9A-F]{32}$/, { each: true, message: 'Mouvement inconnu' })
+  Mouvements: string[];
+
+  /** Recettes moins dépenses affichées, en euros : refus si un montant a changé. */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  Total: number;
+}
+
+export class AnnulerMouvementDto {
+  /** Court : il est écrit dans la description du mouvement inverse. */
+  @Texte()
+  @IsString()
+  @Matches(/\S/, { message: 'Le motif est obligatoire' })
+  @MaxLength(100)
+  Motif: string;
 }
 
 export class RetirerMouvementDto {

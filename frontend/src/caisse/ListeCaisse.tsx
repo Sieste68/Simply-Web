@@ -15,6 +15,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
+import type { Key } from 'react';
 import { appeler } from '../api';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
@@ -27,12 +28,14 @@ import { useImputations } from '../paiement';
 import type { Mouvement } from '../types';
 import { useListe } from '../useListe';
 import { Corrections } from './Corrections';
+import { FenetreInverse, FenetreVerification } from './Verification';
 import { FenetreClassement, FenetreMouvement } from './FenetreMouvement';
 
 const FILTRES = [
   { value: 'tous', label: 'Tous' },
   { value: 'recettes', label: 'Recettes' },
   { value: 'depenses', label: 'Dépenses' },
+  { value: 'averifier', label: 'À vérifier' },
 ];
 
 type Champ = 'MontantHT' | 'MontantTVA' | 'MontantTTC';
@@ -46,12 +49,19 @@ const somme = (mouvements: Mouvement[], champ: Champ) =>
   mouvements.reduce((s, m) => s + Math.round(valeur(m, champ) * 100), 0) / 100;
 
 const nature = (m: Mouvement) =>
-  !m.Recette ? 'Dépense' : m.MontantTTC < 0 ? 'Remboursement' : 'Recette';
+  m.Annulation === 'inverse'
+    ? 'Annulation'
+    : !m.Recette
+      ? 'Dépense'
+      : m.MontantTTC < 0
+        ? 'Remboursement'
+        : 'Recette';
 
 type Fenetre =
   | { genre: 'saisie'; mouvement?: Partial<Mouvement> }
-  | { genre: 'classement' | 'retrait'; mouvement: Mouvement }
+  | { genre: 'classement' | 'retrait' | 'inverse'; mouvement: Mouvement }
   | { genre: 'facture'; id: string }
+  | { genre: 'verification'; mouvements: Mouvement[] }
   | { genre: 'corrections' };
 
 /** Journal des recettes et des dépenses, tous moyens de paiement confondus. */
@@ -63,6 +73,7 @@ export function ListeCaisse() {
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [fenetre, setFenetre] = useState<Fenetre>();
+  const [choisis, setChoisis] = useState<Key[]>([]);
   const [version, setVersion] = useState(0);
   const imputations = useImputations(version);
   const criteres = { filtre, ...periode, imputation, recherche };
@@ -79,10 +90,15 @@ export function ListeCaisse() {
   }, [saisie]);
 
   const actualiser = () => {
+    setChoisis([]);
     setVersion((v) => v + 1);
     recharger();
   };
   const fermer = () => setFenetre(undefined);
+  // Un mouvement caché par un filtre n'est jamais vérifié sans être vu
+  const aVerifier = lignes.filter(
+    (m) => !m.Verifie && choisis.includes(m.PK_UUID),
+  );
   const recettes = lignes.filter((m) => m.Recette);
   const depenses = lignes.filter((m) => !m.Recette);
 
@@ -112,6 +128,16 @@ export function ListeCaisse() {
             onClick={() => exporter(lignes)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.present}
+            disabled={chargement || !aVerifier.length}
+            title="Cochez d'abord les mouvements dans la liste"
+            onClick={() =>
+              setFenetre({ genre: 'verification', mouvements: aVerifier })
+            }
+          >
+            Vérifier{aVerifier.length > 0 && ` (${aVerifier.length})`}
           </Button>
           <Button
             type="primary"
@@ -203,8 +229,17 @@ export function ListeCaisse() {
         rowKey="PK_UUID"
         loading={chargement}
         dataSource={lignes}
-        scroll={{ x: 1150 }}
+        scroll={{ x: 1170 }}
         style={{ marginTop: 16 }}
+        rowSelection={{
+          columnWidth: 40,
+          selectedRowKeys: aVerifier.map((m) => m.PK_UUID),
+          onChange: setChoisis,
+          getCheckboxProps: (m) => ({
+            disabled: m.Verifie,
+            'aria-label': `Choisir ${m.Description}`,
+          }),
+        }}
         pagination={{
           defaultPageSize: 50,
           showTotal: (nb) => `${nb} mouvement${nb > 1 ? 's' : ''}`,
@@ -225,13 +260,28 @@ export function ListeCaisse() {
             title: 'Sens',
             width: 140,
             render: (_, m) => (
-              <Tag
-                color={
-                  !m.Recette ? 'red' : m.MontantTTC < 0 ? 'orange' : 'green'
-                }
-              >
-                {nature(m)}
-              </Tag>
+              <>
+                <Tag
+                  color={
+                    m.Annulation === 'inverse'
+                      ? 'default'
+                      : !m.Recette
+                        ? 'red'
+                        : m.MontantTTC < 0
+                          ? 'orange'
+                          : 'green'
+                  }
+                >
+                  {nature(m)}
+                </Tag>
+                {m.Verifie && (
+                  <div title={`Vérifié le ${dateFr(m.DateVerification)}`}>
+                    <Typography.Text type="secondary">
+                      {m.Annulation === 'annule' ? 'Annulé' : 'Vérifié'}
+                    </Typography.Text>
+                  </div>
+                )}
+              </>
             ),
           },
           {
@@ -248,7 +298,6 @@ export function ListeCaisse() {
                         .join(' '),
                     m.PieceNumero && `Pièce ${m.PieceNumero}`,
                     m.CotisationSociale && 'Soumis à cotisation',
-                    m.Verifie && 'Vérifié',
                   ]
                     .filter(Boolean)
                     .join(' - ')}
@@ -263,14 +312,14 @@ export function ListeCaisse() {
           {
             title: 'Actions',
             align: 'right',
-            width: 312,
+            width: 305,
             render: (_, m) => <Actions mouvement={m} surChoix={setFenetre} />,
           },
         ]}
         summary={() =>
           lignes.length > 1 && (
             <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4}>
+              <Table.Summary.Cell index={0} colSpan={5}>
                 <strong>Résultat de la liste</strong>
               </Table.Summary.Cell>
               {(['MontantHT', 'MontantTVA', 'MontantTTC'] as const).map(
@@ -326,6 +375,20 @@ export function ListeCaisse() {
           <Motif />
         </FenetreSaisie>
       )}
+      {fenetre?.genre === 'verification' && (
+        <FenetreVerification
+          mouvements={fenetre.mouvements}
+          surFermeture={fermer}
+          surVerification={actualiser}
+        />
+      )}
+      {fenetre?.genre === 'inverse' && (
+        <FenetreInverse
+          mouvement={fenetre.mouvement}
+          surFermeture={fermer}
+          surAnnulation={actualiser}
+        />
+      )}
       {fenetre?.genre === 'facture' && (
         <FenetreFacture
           id={fenetre.id}
@@ -377,6 +440,7 @@ function Actions({
         })}
       {/* Copier un règlement de facture compterait deux fois la même somme */}
       {!m.Lie &&
+        m.Annulation !== 'inverse' &&
         bouton('Dupliquer', 'dupliquer', {
           genre: 'saisie',
           mouvement: {
@@ -386,6 +450,9 @@ function Actions({
             PieceNumero: '',
           },
         })}
+      {m.Verifie &&
+        !m.Annulation &&
+        bouton('Inverser', 'inverser', { genre: 'inverse', mouvement: m })}
       {!m.Verifie &&
         !m.Lie &&
         bouton(
@@ -414,7 +481,8 @@ function exporter(mouvements: Mouvement[]): void {
       'Imputation',
       'N° de pièce',
       'Soumis à cotisation',
-      'Vérifié',
+      'Vérifié le',
+      'Annulé',
     ],
     mouvements.map((m) => [
       dateFr(m.DateEmission),
@@ -428,7 +496,8 @@ function exporter(mouvements: Mouvement[]): void {
       m.CodeImputation,
       m.PieceNumero,
       m.CotisationSociale,
-      m.Verifie,
+      dateFr(m.DateVerification) || (m.Verifie ? 'Oui' : ''),
+      m.Annulation === 'annule',
     ]),
   );
 }

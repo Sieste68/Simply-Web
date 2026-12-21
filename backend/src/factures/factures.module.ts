@@ -21,7 +21,7 @@ import { SceauxService } from './sceaux.service';
     SceauxService,
     FichiersService,
   ],
-  // Mêmes calculs, contrôles et PDF pour les devis
-  exports: [FacturesService, EmissionService],
+  // Mêmes calculs, contrôles et PDF pour les devis ; règlements annulés depuis la caisse
+  exports: [FacturesService, EmissionService, ReglementsService],
 })
 export class FacturesModule {}

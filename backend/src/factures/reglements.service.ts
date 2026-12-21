@@ -18,6 +18,7 @@ import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import { annulerRecu } from './recu.service';
 import {
   resteCentimes,
+  sansAnnulations,
   STATUT_ANNULEE,
   STATUT_PAYEE,
   statutSelonReglements,
@@ -55,12 +56,14 @@ export interface Reglement {
   CotisationSociale: boolean;
   /** En euros. */
   Montant: number;
-  /** Vérifié en caisse, exercice clos, ou acompte d'une facture émise : ne se corrige plus. */
+  /** Annulé par un mouvement inverse, ou inverse lui-même : les deux se compensent. */
+  Annule: boolean;
+  /** Vérifié en caisse, ou acompte d'une facture émise : ne se corrige plus. */
   Fige: boolean;
 }
 
 /** Valeurs gardées dans la trace d'une correction. */
-type Valeurs = Omit<Reglement, 'Fige' | 'Acompte'>;
+type Valeurs = Omit<Reglement, 'Fige' | 'Acompte' | 'Annule'>;
 
 export interface Correction {
   PK_UUID: string;
@@ -110,17 +113,24 @@ export class ReglementsService {
         orderBy: [{ XDate: 'desc' }, { XHeure: 'desc' }, { PK_UUID: 'asc' }],
       }),
     ]);
+    const annules = new Set(
+      [...mouvements, ...facture.allReglements].map((l) => l.AnnuleUUID),
+    );
+    const annule = (l: { PK_UUID: string; AnnuleUUID: string | null }) =>
+      l.AnnuleUUID !== null || annules.has(l.PK_UUID);
     const Reglements = [
       ...mouvements
         .filter((m) => m.ReglementUUID === id)
         .map((m) => ({
           ...valeursAcompte(m),
           Acompte: true,
+          Annule: annule(m),
           Fige: facture.Statut >= STATUT_EMISE || estFige(m),
         })),
       ...facture.allReglements.map((r) => ({
         ...valeursReglement(r),
         Acompte: false,
+        Annule: annule(r),
         Fige:
           facture.Statut === STATUT_ANNULEE ||
           r.DateCloture !== null ||
@@ -282,6 +292,76 @@ export class ReglementsService {
     });
   }
 
+  /**
+   * Annule le paiement d'un mouvement de caisse vérifié : chèque refusé, erreur. Le règlement reste,
+   * compensé par un règlement négatif, et la somme redevient due. `creer` enregistre le mouvement inverse,
+   * relié à l'origine reçue. À appeler avec la facture et son avoir déjà verrouillés.
+   */
+  async annulerPaiement(
+    tx: Prisma.TransactionClient,
+    id: string,
+    mouvement: Prisma.CaisseGetPayload<object>,
+    creer: (ReglementUUID: string) => Promise<void>,
+  ): Promise<void> {
+    const facture = await tx.factures.findUniqueOrThrow({
+      where: { PK_UUID: id },
+      select: {
+        Statut: true,
+        allReglements: true,
+        oneAvoir: { select: { PK_UUID: true } },
+      },
+    });
+
+    if (facture.Statut < STATUT_EMISE) {
+      // Acompte d'un brouillon : la somme des mouvements suffit
+      await creer(id);
+      return this.mettreAJour(tx, id, true);
+    }
+
+    const reglement = facture.allReglements.find(
+      (r) => r.PK_UUID === mouvement.ReglementUUID,
+    );
+    const PK_UUID = nouvelUuid();
+    // Acompte d'une facture émise : son montant y est imprimé, seul un règlement négatif peut le compenser
+    await tx.reglements.create({
+      data: {
+        PK_UUID,
+        FactureUUID: id,
+        AnnuleUUID: reglement?.PK_UUID ?? mouvement.PK_UUID,
+        Montant: (reglement?.Montant ?? mouvement.MontantTTC).negated(),
+        DateEmission: lireDate(aujourdhui()),
+        TypePaiement: mouvement.TypePaiement,
+        NumeroCheque: mouvement.NumeroCheque,
+        Banque: reglement?.Banque ?? '',
+        CodeImputation: mouvement.CodeImputation,
+        CotisationSociale: mouvement.CotisationSociale,
+      },
+    });
+    await creer(PK_UUID);
+
+    if (facture.Statut !== STATUT_ANNULEE) {
+      return this.mettreAJour(tx, id, true);
+    }
+
+    await annulerRecu(tx, id);
+
+    // Facture déjà annulée : c'est la somme à rembourser sur l'avoir qui baisse
+    if (facture.oneAvoir) {
+      const avoir = await tx.factures.findUniqueOrThrow({
+        where: { PK_UUID: facture.oneAvoir.PK_UUID },
+        select: CHAMPS_FACTURE,
+      });
+
+      if (resteCentimes(avoir) < 0) {
+        throw new ConflictException(
+          "Ce paiement a déjà été remboursé au client sur l'avoir de la facture : inverser d'abord ce remboursement",
+        );
+      }
+
+      await this.mettreAJour(tx, facture.oneAvoir.PK_UUID);
+    }
+  }
+
   /** Verrouille la facture : deux règlements simultanés ne peuvent pas dépasser le reste à payer. */
   private async verrouiller(
     tx: Prisma.TransactionClient,
@@ -327,13 +407,13 @@ export class ReglementsService {
 
     if (!reglement && facture.Statut >= STATUT_EMISE) {
       throw new ConflictException(
-        'Cet acompte est imprimé sur la facture émise : il ne peut plus être corrigé',
+        'Cet acompte est imprimé sur la facture émise : il ne peut plus être corrigé. Paiement refusé : vérifier son mouvement en caisse, puis l’inverser',
       );
     }
 
     if (reglement?.DateCloture || (mouvement && estFige(mouvement))) {
       throw new ConflictException(
-        'Le mouvement de caisse de ce règlement est vérifié ou clos : il ne peut plus être corrigé',
+        'Le mouvement de caisse de ce règlement est vérifié : il ne peut plus être corrigé, mais il peut être inversé en caisse',
       );
     }
 
@@ -385,7 +465,7 @@ export class ReglementsService {
         data: {
           Statut: statutSelonReglements(
             resteCentimes(facture),
-            facture.allReglements.length,
+            sansAnnulations(facture.allReglements).length,
           ),
         },
       });

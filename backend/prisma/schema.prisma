@@ -253,6 +253,7 @@ model Reglements {
   CotisationSociale Boolean @default(false)
   CodeImputation String @default("") @db.VarChar(255)
   DateEmission DateTime? @db.Date // date nulle 4D -> NULL
+  AnnuleUUID String? @unique @db.Char(32) // colonne web : règlement, ou acompte (Caisse), annulé par cette ligne négative
   oneFacture Factures? @relation("Reglements_FactureUUID", fields: [FactureUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([FactureUUID])
@@ -283,8 +284,10 @@ model Caisse {
   MontantTTC Decimal @default(0) @db.Decimal(12, 2)
   CodeImputation String @default("") @db.VarChar(255)
   Recette Boolean @default(false)
-  DateCloture DateTime? @db.Date // date nulle 4D -> NULL
+  DateCloture DateTime? @db.Date // date de vérification ; date nulle 4D -> NULL
   Verifie Boolean @default(false)
+  RangVerification Int? @unique // colonne web : ordre des sceaux ; vide pour un mouvement vérifié dans 4D
+  AnnuleUUID String? @unique @db.Char(32) // colonne web : mouvement annulé par celui-ci
   Checksum String @default("") @db.VarChar(255)
   PieceNumero String @default("") @db.VarChar(255)
   CotisationSociale Boolean @default(false)

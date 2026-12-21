@@ -21,7 +21,11 @@ import { nettoyerTexte as n } from './document-facture';
 import { caracteresAbsents, problemeImage } from './facture-pdf';
 import { enCentimes, TYPE_AVOIR } from './factures.regles';
 import { construireRecu } from './recu-pdf';
-import { STATUT_PAYEE, TABLE_RECUS } from './reglements.regles';
+import {
+  STATUT_PAYEE,
+  TABLE_RECUS,
+  sansAnnulations,
+} from './reglements.regles';
 
 /** `Factures.QuittanceNumero` est un entier court. */
 const NUMERO_MAX = 32_767;
@@ -83,6 +87,8 @@ export class RecuService {
           const acomptes = await tx.caisse.findMany({
             where: { ReglementUUID: id },
           });
+          // Paiements annulés, un chèque refusé par exemple : absents du reçu
+          const toutes = [...acomptes, ...facture.allReglements];
           const textes = {
             Association: {
               Nom: n(association.Nom),
@@ -109,14 +115,14 @@ export class RecuService {
                 : [],
             },
             Reglements: [
-              ...acomptes.map((m) => ({
+              ...sansAnnulations(acomptes, toutes).map((m) => ({
                 Date: m.DateEmission ? ecrireDate(m.DateEmission) : '',
                 Nature: n(
                   `Acompte, ${m.TypePaiement} ${m.NumeroCheque}`.trim(),
                 ),
                 Montant: enCentimes(m.MontantTTC.toNumber()),
               })),
-              ...facture.allReglements.map((r) => ({
+              ...sansAnnulations(facture.allReglements, toutes).map((r) => ({
                 Date: r.DateEmission ? ecrireDate(r.DateEmission) : '',
                 Nature: n(`${r.TypePaiement} ${r.NumeroCheque}`.trim()),
                 Montant: enCentimes(r.Montant.toNumber()),

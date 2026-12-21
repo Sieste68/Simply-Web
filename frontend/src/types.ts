@@ -259,6 +259,8 @@ export interface Reglement {
   Montant: number;
   /** Ne se corrige plus. */
   Fige: boolean;
+  /** Annulé en caisse, ou ligne négative qui annule : les deux se compensent. */
+  Annule: boolean;
 }
 
 /** Trace d'un règlement corrigé ou retiré. */
@@ -268,9 +270,9 @@ export interface CorrectionReglement {
   /** Initiales de l'utilisateur. */
   Par: string;
   Motif: string;
-  Avant: Omit<Reglement, 'Fige' | 'Acompte'>;
+  Avant: Omit<Reglement, 'Fige' | 'Acompte' | 'Annule'>;
   /** Null : règlement retiré. */
-  Apres: Omit<Reglement, 'Fige' | 'Acompte'> | null;
+  Apres: Omit<Reglement, 'Fige' | 'Acompte' | 'Annule'> | null;
 }
 
 export type LienFacture = Pick<FactureListe, 'PK_UUID' | 'IDFacture'>;
@@ -327,6 +329,9 @@ export interface Mouvement {
   CotisationSociale: boolean;
   /** Ne se modifie plus. */
   Verifie: boolean;
+  DateVerification: string | null;
+  /** `annule` : compensé par un autre mouvement ; `inverse` : celui qui compense. */
+  Annulation: 'annule' | 'inverse' | null;
   /** Vient d'une facture ou d'un don : se corrige depuis sa fiche. */
   Lie: boolean;
   /** `IDFacture` vide pour un brouillon. */
@@ -335,7 +340,7 @@ export interface Mouvement {
 
 type ValeursMouvement = Omit<
   Mouvement,
-  'PK_UUID' | 'Verifie' | 'Lie' | 'Facture'
+  'PK_UUID' | 'Verifie' | 'DateVerification' | 'Annulation' | 'Lie' | 'Facture'
 >;
 
 /** Trace d'un mouvement modifié ou retiré. */

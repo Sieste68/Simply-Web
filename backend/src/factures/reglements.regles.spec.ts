@@ -2,6 +2,7 @@ import { montantEnLettres, nombreEnLettres } from './montant-lettres';
 import {
   descriptionCaisse,
   repartirTVA,
+  sansAnnulations,
   statutSelonReglements,
 } from './reglements.regles';
 
@@ -47,6 +48,16 @@ describe('règlements', () => {
     expect(statutSelonReglements(0, 1)).toBe(4);
     // Acompte égal au total, sans règlement
     expect(statutSelonReglements(0, 0)).toBe(4);
+  });
+
+  it('écarte un paiement annulé et son inverse', () => {
+    const l = (PK_UUID: string, AnnuleUUID: string | null = null) => ({
+      PK_UUID,
+      AnnuleUUID,
+    });
+    expect(sansAnnulations([l('A'), l('B', 'A'), l('C')])).toEqual([l('C')]);
+    // Acompte annulé par un règlement
+    expect(sansAnnulations([l('A')], [l('B', 'A')])).toEqual([]);
   });
 
   it('répartit la TVA sans perdre un centime', () => {

@@ -53,6 +53,10 @@ export interface Mouvement extends Valeurs {
   PK_UUID: string;
   /** Vérifié : plus rien ne se modifie. */
   Verifie: boolean;
+  /** Format AAAA-MM-JJ. */
+  DateVerification: string | null;
+  /** `annule` : compensé par un autre mouvement ; `inverse` : celui qui compense. */
+  Annulation: 'annule' | 'inverse' | null;
   /** Vient d'une facture ou d'un don : montant, date et description s'y corrigent. */
   Lie: boolean;
   Facture: FactureLiee | null;
@@ -90,7 +94,9 @@ export class CaisseService {
 
     const conditions: Prisma.CaisseWhereInput[] = [];
 
-    if (dto.filtre && dto.filtre !== 'tous') {
+    if (dto.filtre === 'averifier') {
+      conditions.push({ Verifie: false, DateCloture: null });
+    } else if (dto.filtre && dto.filtre !== 'tous') {
       conditions.push({ Recette: dto.filtre === 'recettes' });
     }
 
@@ -118,7 +124,7 @@ export class CaisseService {
       });
     }
 
-    const [lignes, factures] = await Promise.all([
+    const [lignes, factures, inverses] = await Promise.all([
       this.prisma.caisse.findMany({
         where: { AND: conditions },
         orderBy: [
@@ -127,8 +133,15 @@ export class CaisseService {
         ],
       }),
       facturesLiees(this.prisma),
+      this.prisma.caisse.findMany({
+        where: { AnnuleUUID: { not: null } },
+        select: { AnnuleUUID: true },
+      }),
     ]);
-    return lignes.map((l) => publier(l, factures.get(l.PK_UUID)));
+    const annules = new Set(inverses.map((l) => l.AnnuleUUID));
+    return lignes.map((l) =>
+      publier(l, factures.get(l.PK_UUID), annules.has(l.PK_UUID)),
+    );
   }
 
   async corrections(): Promise<CorrectionCaisse[]> {
@@ -277,7 +290,7 @@ async function verrouiller(
 
   if (estFige(ligne)) {
     throw new ConflictException(
-      'Ce mouvement est vérifié : il ne se modifie plus',
+      'Ce mouvement est vérifié : il ne se modifie plus, mais il peut être inversé',
     );
   }
 
@@ -388,10 +401,16 @@ const valeurs = (l: Ligne): Valeurs => ({
   CotisationSociale: l.CotisationSociale,
 });
 
-const publier = (l: Ligne, facture?: FactureLiee): Mouvement => ({
+const publier = (
+  l: Ligne,
+  facture?: FactureLiee,
+  annule = false,
+): Mouvement => ({
   PK_UUID: l.PK_UUID,
   ...valeurs(l),
   Verifie: estFige(l),
+  DateVerification: l.DateCloture && ecrireDate(l.DateCloture),
+  Annulation: l.AnnuleUUID ? 'inverse' : annule ? 'annule' : null,
   Lie: l.ReglementUUID !== null,
   Facture: facture ?? null,
 });

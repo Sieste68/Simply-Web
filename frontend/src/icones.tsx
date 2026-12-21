@@ -32,6 +32,7 @@ export const ICONES = {
   historique: <Icones.HistoryOutlined aria-hidden />,
   images: <Icones.PictureOutlined aria-hidden />,
   imprimer: <Icones.PrinterOutlined aria-hidden />,
+  inverser: <Icones.UndoOutlined aria-hidden />,
   joindre: <Icones.PaperClipOutlined aria-hidden />,
   masquer: <Icones.EyeInvisibleOutlined aria-hidden />,
   membres: <Icones.TeamOutlined aria-hidden />,

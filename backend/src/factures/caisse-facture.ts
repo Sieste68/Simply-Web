@@ -1,6 +1,10 @@
 import { Prisma } from '../generated/prisma/client';
 import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
-import { descriptionCaisse, repartirTVA } from './reglements.regles';
+import {
+  descriptionCaisse,
+  repartirTVA,
+  sansAnnulations,
+} from './reglements.regles';
 
 /** Mouvement vérifié ou exercice clos : plus rien ne se modifie. */
 export const estFige = (m: { Verifie: boolean; DateCloture: Date | null }) =>
@@ -26,14 +30,18 @@ export async function actualiserCaisse(
       allReglements: { select: { PK_UUID: true } },
     },
   });
-  const mouvements = await tx.caisse.findMany({
-    where: {
-      ReglementUUID: {
-        in: [id, ...facture.allReglements.map((r) => r.PK_UUID)],
-      },
-    },
-    orderBy: [{ DateEmission: 'asc' }, { PK_UUID: 'asc' }],
-  });
+  const origines = [id, ...facture.allReglements.map((r) => r.PK_UUID)];
+  // Verrou avant la lecture : un mouvement vérifié au même moment ne doit plus changer
+  await tx.$queryRaw`
+    SELECT 1 FROM "Caisse" WHERE "ReglementUUID" IN (${Prisma.join(origines)})
+    ORDER BY "PK_UUID" FOR UPDATE`;
+  // Un mouvement annulé et son inverse se compensent : hors de la répartition
+  const mouvements = sansAnnulations(
+    await tx.caisse.findMany({
+      where: { ReglementUUID: { in: origines } },
+      orderBy: [{ DateEmission: 'asc' }, { PK_UUID: 'asc' }],
+    }),
+  );
   const centimes = (d: Prisma.Decimal) => enCentimes(d.toNumber());
   const TVA = centimes(facture.TotalTVA);
   // Remboursement : montants négatifs en caisse, comme l'annulation d'un acompte dans 4D

@@ -7,6 +7,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
+import type { Prisma } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
@@ -243,6 +244,133 @@ describe('Caisse (e2e)', () => {
     );
   });
 
+  describe('vérification', () => {
+    const verifier = (ids: string[], Total: number) =>
+      appel('post', '/caisse/verification', { Mouvements: ids, Total });
+    const controler = async () =>
+      (await appel('get', '/caisse/sceaux').expect(200)).body;
+
+    it('fige plusieurs mouvements, sans retour, et enchaîne les sceaux', async () => {
+      const a = await creer({ DateEmission: '2026-02-01' });
+      const b = await creer({ Recette: true, DateEmission: '2026-01-01' });
+      const c = await creer({ MontantTTC: 50, MontantTVA: 0 });
+      await verifier([], 0).expect(400);
+      await verifier([a.PK_UUID], -119).expect(409);
+      await verifier(['F'.repeat(32)], 0).expect(404);
+      await verifier([a.PK_UUID, b.PK_UUID], 0).expect(204);
+      await verifier([a.PK_UUID], -120).expect(409);
+      expect(await noms({ filtre: 'averifier' })).toHaveLength(1);
+      await verifier([c.PK_UUID], -50).expect(204);
+      const lignes = await prisma.caisse.findMany({
+        orderBy: { RangVerification: 'asc' },
+      });
+      expect(lignes.map((l) => l.PK_UUID)).toEqual([
+        b.PK_UUID,
+        a.PK_UUID,
+        c.PK_UUID,
+      ]);
+      expect(lignes.map((l) => l.RangVerification)).toEqual([1, 2, 3]);
+      expect(await controler()).toEqual({
+        Controles: 3,
+        NonVerifiables: 0,
+        Anomalies: [],
+      });
+      const url = `/caisse/${a.PK_UUID}`;
+      await appel('put', url, saisie()).expect(409);
+      await appel('post', `${url}/retrait`, { Motif: 'x' }).expect(409);
+    });
+
+    it('donne des rangs uniques à des vérifications simultanées', async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < 6; i++) ids.push((await creer()).PK_UUID);
+      const reponses = await Promise.all(ids.map((id) => verifier([id], -120)));
+      expect(reponses.map((r) => r.status)).toEqual(ids.map(() => 204));
+      expect(await controler()).toMatchObject({ Controles: 6, Anomalies: [] });
+    });
+
+    it.each<[string, Prisma.CaisseUpdateInput, string]>([
+      ['le sens', { Recette: true }, 'sceau'],
+      ['le montant', { MontantTTC: 1 }, 'sceau'],
+      ['la vérification', { Verifie: false }, 'retirée'],
+      ['le rang', { RangVerification: null }, 'hors du logiciel'],
+    ])(
+      'le contrôle signale un changement en base : %s',
+      async (_, data, texte) => {
+        const a = await creer();
+        const b = await creer();
+        await verifier([a.PK_UUID, b.PK_UUID], -240).expect(204);
+        await prisma.caisse.update({ where: { PK_UUID: b.PK_UUID }, data });
+        expect(JSON.stringify((await controler()).Anomalies)).toContain(texte);
+      },
+    );
+
+    it('signale une suppression, même la dernière, mais pas une imputation renommée', async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++) ids.push((await creer()).PK_UUID);
+      await verifier(ids, -360).expect(204);
+      await prisma.caisse.updateMany({ data: { CodeImputation: 'AUTRE' } });
+      expect((await controler()).Anomalies).toEqual([]);
+      await prisma.caisse.deleteMany({ where: { RangVerification: 3 } });
+      expect(JSON.stringify(await controler())).toContain(
+        'Vérifiés en dernier',
+      );
+      await prisma.caisse.deleteMany({ where: { RangVerification: 1 } });
+      expect(JSON.stringify(await controler())).toContain(
+        'Vérifiés juste avant',
+      );
+    });
+
+    it('compte à part les mouvements vérifiés dans 4D', async () => {
+      const { PK_UUID } = await creer();
+      await prisma.caisse.update({
+        where: { PK_UUID },
+        data: { Verifie: true, Checksum: 'abcdef' },
+      });
+      expect(await controler()).toEqual({
+        Controles: 0,
+        NonVerifiables: 1,
+        Anomalies: [],
+      });
+      // Annulable quand même
+      await appel('post', `/caisse/${PK_UUID}/annulation`, {
+        Motif: 'Erreur',
+      }).expect(204);
+      expect(await controler()).toMatchObject({ Controles: 1, Anomalies: [] });
+    });
+
+    it('annule par un mouvement inverse, une seule fois', async () => {
+      const { PK_UUID } = await creer();
+      const url = `/caisse/${PK_UUID}/annulation`;
+      await appel('post', url, { Motif: 'Erreur' }).expect(409);
+      await verifier([PK_UUID], -120).expect(204);
+      await appel('post', url, { Motif: ' ' }).expect(400);
+      const reponses = await Promise.all([
+        appel('post', url, { Motif: 'Erreur' }),
+        appel('post', url, { Motif: 'Erreur' }),
+      ]);
+      expect(reponses.map((r) => r.status).sort((x, y) => x - y)).toEqual([
+        204, 409,
+      ]);
+      const lignes = await lister();
+      const inverse = lignes.find((m) => m.Annulation === 'inverse')!;
+      expect(inverse).toMatchObject({
+        Recette: false,
+        MontantHT: -100,
+        MontantTVA: -20,
+        MontantTTC: -120,
+        Description: 'Annulation (Erreur) - Ballons',
+        Verifie: true,
+      });
+      expect(lignes.find((m) => m.PK_UUID === PK_UUID)?.Annulation).toBe(
+        'annule',
+      );
+      await appel('post', `/caisse/${inverse.PK_UUID as string}/annulation`, {
+        Motif: 'x',
+      }).expect(409);
+      expect(await controler()).toMatchObject({ Controles: 2, Anomalies: [] });
+    });
+  });
+
   describe("mouvement d'une facture", () => {
     let facture: string;
 
@@ -322,6 +450,137 @@ describe('Caisse (e2e)', () => {
       }).expect(200);
       const reglement = await prisma.reglements.findFirst();
       expect(reglement?.CodeImputation).toBe('YOGA');
+    });
+
+    describe('annulation du paiement', () => {
+      const payer = (Montant: number) =>
+        appel('post', `/factures/${facture}/reglements`, {
+          Montant,
+          DateEmission: '2026-03-10',
+          TypePaiement: 'Chèque',
+          NumeroCheque: '42',
+          Banque: 'BNP',
+          CodeImputation: '',
+          CotisationSociale: false,
+        }).expect(201);
+      const lire = async (id = facture) =>
+        (await appel('get', `/factures/${id}`).expect(200)).body;
+      const verifierTout = async () => {
+        const lignes = await lister({ filtre: 'averifier' });
+        await appel('post', '/caisse/verification', {
+          Mouvements: lignes.map((m) => m.PK_UUID),
+          Total: lignes.reduce((s, m) => s + (m.MontantTTC as number), 0),
+        }).expect(204);
+      };
+      const inverser = async (montant: number) => {
+        const m = (await lister()).find(
+          (l) => l.MontantTTC === montant && !l.Annulation,
+        )!;
+        return appel('post', `/caisse/${m.PK_UUID as string}/annulation`, {
+          Motif: 'Chèque refusé',
+        });
+      };
+      /** Sans passer par l'émission : le PDF n'est pas l'objet de ces tests. */
+      const emettre = () =>
+        prisma.factures.update({
+          where: { PK_UUID: facture },
+          data: { Statut: 2, IDFacture: '2026-00001' },
+        });
+      const sains = async () => {
+        const { body } = await appel('get', '/caisse/sceaux').expect(200);
+        expect(body.Anomalies).toEqual([]);
+      };
+
+      it("rend l'acompte d'un brouillon", async () => {
+        await verifierTout();
+        expect((await inverser(30)).status).toBe(204);
+        const f = await lire();
+        expect(f.Acompte).toBe(0);
+        expect(f.Reglements).toHaveLength(2);
+        expect(f.Reglements.every((r: { Annule: boolean }) => r.Annule)).toBe(
+          true,
+        );
+        await sains();
+      });
+
+      it('remet la facture à payer, puis accepte un nouveau paiement', async () => {
+        await emettre();
+        await payer(90);
+        expect(await lire()).toMatchObject({ Statut: 4, Reste: 0 });
+        await verifierTout();
+        expect((await inverser(90)).status).toBe(204);
+        expect(await lire()).toMatchObject({ Statut: 2, Reste: 90 });
+        await payer(90);
+        expect(await lire()).toMatchObject({ Statut: 4, Reste: 0 });
+        // Chaque paiement effectif porte sa part de TVA
+        const { _sum } = await prisma.caisse.aggregate({
+          _sum: { MontantTVA: true, MontantTTC: true },
+        });
+        expect([
+          _sum.MontantTVA?.toNumber(),
+          _sum.MontantTTC?.toNumber(),
+        ]).toEqual([20, 120]);
+        await sains();
+      });
+
+      it("compense l'acompte imprimé sur une facture émise", async () => {
+        await emettre();
+        await payer(90);
+        await verifierTout();
+        expect((await inverser(30)).status).toBe(204);
+        expect(await lire()).toMatchObject({
+          Statut: 3,
+          Reste: 30,
+          Acompte: 30,
+        });
+        await sains();
+      });
+
+      it('réduit la somme à rembourser si la facture est déjà annulée', async () => {
+        await emettre();
+        await payer(90);
+        await verifierTout();
+        const avoir = 'B'.repeat(32);
+        const { MembreUUID } = await prisma.factures.findUniqueOrThrow({
+          where: { PK_UUID: facture },
+        });
+        await prisma.factures.create({
+          data: {
+            PK_UUID: avoir,
+            MembreUUID,
+            Type: 381,
+            Statut: 2,
+            IDFacture: '2026-00002',
+            TotalHT: 100,
+            TotalTVA: 20,
+            FactureOrigineUUID: facture,
+          },
+        });
+        await prisma.factures.update({
+          where: { PK_UUID: facture },
+          data: { Statut: 5 },
+        });
+        expect((await lire(avoir)).Reste).toBe(120);
+        expect((await inverser(90)).status).toBe(204);
+        expect(await lire(avoir)).toMatchObject({ Statut: 2, Reste: 30 });
+        expect((await lire()).Statut).toBe(5);
+        // Reste remboursé : l'acompte ne peut plus être annulé
+        await appel('post', `/factures/${avoir}/reglements`, {
+          Montant: 30,
+          DateEmission: '2026-03-10',
+          TypePaiement: 'Virement',
+          NumeroCheque: '',
+          Banque: '',
+          CodeImputation: '',
+          CotisationSociale: false,
+        }).expect(201);
+        expect((await inverser(30)).status).toBe(409);
+        // Le remboursement refusé par la banque est de nouveau dû
+        await verifierTout();
+        expect((await inverser(-30)).status).toBe(204);
+        expect(await lire(avoir)).toMatchObject({ Statut: 2, Reste: 30 });
+        await sains();
+      });
     });
   });
 });

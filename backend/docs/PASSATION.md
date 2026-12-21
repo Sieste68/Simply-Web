@@ -248,7 +248,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
     dans 4D, non enregistrée. Taux 0 % sans exonération refusé, comme dans 4D. Logo en couleurs CMJN refusé (PDF/A).
   - Cadre BT-23 toujours `S1` (services), comme dans 4D : confirmé le 21/12/2026 (prestations, formations, activités sportives ;
     aucune vente de biens).
-- **Contrôle des sceaux** (`sceaux.service.ts`, `GET /factures/sceaux`, écran Paramètres, Contrôle des factures) : lecture seule. Signale facture, ligne ou PDF
+- **Contrôle des sceaux** (`sceaux.service.ts`, `GET /factures/sceaux`, écran Paramètres, Contrôle des sceaux) : lecture seule. Signale facture, ligne ou PDF
   modifié, numéro manquant ou double, facture remise en brouillon ou supprimée. Factures de 4D : comptées à part, non vérifiables hors de 4D.
   **Limite** : sceau sans clé secrète ; qui a accès à la base **et** connaît le calcul peut tout resceller. À voir avec la conformité (justificatif de l'éditeur).
 - **Export CSV** (`Export_Factures`) : liste affichée des factures (avoirs en négatif) ou des devis, fait par l'interface.
@@ -298,7 +298,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesDevis.Ordre` (à la reprise 4D, à remplir) et `Factures.DevisUUID`.
 - Option `DevisActif` fausse : rubrique et onglet masqués, rien d'effacé, routes toujours ouvertes.
 
-## Module Caisse (étape 1 faite, `src/caisse`)
+## Module Caisse (journal, vérification et annulation faits, `src/caisse`)
 - Lire `docs/ANALYSE_CAISSE.md` avant de continuer : règles de 4D, points faibles, décisions A à E prises, étapes.
 - Journal de **toutes** les recettes et dépenses. Routes : `GET /caisse` (`filtre` = `tous`, `recettes`, `depenses` ; `du`, `au`, `imputation`, `recherche`),
   `POST /caisse`, `PUT /caisse/:id`, `PUT /caisse/:id/classement` (pièce et imputation), `POST /caisse/:id/retrait` (`Motif`), `GET /caisse/corrections`.
@@ -306,7 +306,16 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Mouvement lié (`ReglementUUID`) : classement seul en caisse, imputation reportée sur le règlement ; le reste se corrige dans la facture. Non duplicable (4D : si).
 - Trace de chaque modification ou retrait : XData « Correction caisse » (`XAlpha` = mouvement ; avant, après, motif, initiales).
 - Verrous toujours dans l'ordre facture, puis caisse. `DateCloture` = date de **vérification** dans 4D, pas une clôture d'exercice.
-- À faire : vérification et sceaux, justificatifs, annulation par mouvement inverse, renommage des imputations, graphique.
+- **Vérification** (`verification.service.ts`) : `POST /caisse/verification` (`Mouvements`, `Total` affiché, refus s'il a changé), sans retour. Fige aussi le règlement lié.
+  `RangVerification` (suite sans trou) et `Checksum` (`sceau-caisse.ts`, `v1:` : contenu, sens compris, et sceau précédent). Imputation **hors du sceau**, pour rester
+  renommable. **Ne pas changer sa composition** sans passer à `v2`. Trace XData « Vérification caisse » (`XEntier` = dernier rang : révèle la suppression des derniers).
+- **Contrôle** : `GET /caisse/sceaux`, écran Paramètres, Contrôle des sceaux (avec les factures). Mêmes limites que celui des factures : sceau sans clé secrète.
+- **Mouvement inverse** : `POST /caisse/:id/annulation` (`Motif`), mouvement vérifié seulement, une seule fois ; même sens, montants négatifs, daté du jour, vérifié aussitôt.
+  Facture émise : un `Reglements` **négatif** compense le règlement (ou l'acompte imprimé), la somme redevient due, le reçu est annulé. Facture déjà annulée : la somme à
+  rembourser sur l'avoir baisse ; refusé si elle a déjà été remboursée. Le PDF de l'avoir garde l'ancienne somme.
+  Les paires annulées sont exclues du statut, de la répartition de TVA et du reçu (`sansAnnulations`). Mouvement venu d'un don : refusé, à voir avec les dons.
+- Colonnes web, **à conserver si le schéma est régénéré** : `Caisse.RangVerification`, `Caisse.AnnuleUUID`, `Reglements.AnnuleUUID`.
+- À faire : justificatifs joints, renommage des imputations, graphique.
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).

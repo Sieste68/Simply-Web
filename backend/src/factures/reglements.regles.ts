@@ -27,6 +27,14 @@ export const TYPES_PAIEMENT = [
   'Autre',
 ] as const;
 
+/** Retire les lignes annulées et leur inverse ; `lignes` peut n'être qu'une partie des `toutes`. */
+export function sansAnnulations<
+  T extends { PK_UUID: string; AnnuleUUID: string | null },
+>(lignes: T[], toutes: { AnnuleUUID: string | null }[] = lignes): T[] {
+  const annulees = new Set(toutes.map((l) => l.AnnuleUUID));
+  return lignes.filter((l) => !l.AnnuleUUID && !annulees.has(l.PK_UUID));
+}
+
 /** Statut d'une facture émise selon ce qui est payé ; montants en centimes. */
 export function statutSelonReglements(
   reste: number,
