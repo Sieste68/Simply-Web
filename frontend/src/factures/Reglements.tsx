@@ -19,7 +19,12 @@ import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import { formaterEuros } from '../montants';
 import type { FactureListe, FicheFacture, Reglement } from '../types';
-import { STATUT_EMISE, STATUT_PAYEE } from './statuts';
+import {
+  STATUT_ANNULEE,
+  STATUT_EMISE,
+  STATUT_PAYEE,
+  TYPE_AVOIR,
+} from './statuts';
 
 /** Mêmes natures que le serveur (et que 4D). */
 const TYPES_PAIEMENT = [
@@ -46,6 +51,14 @@ interface Saisie {
   Motif?: string;
 }
 
+/** « règlement », « acompte » sur un brouillon, « remboursement » sur un avoir. */
+export const nommer = (f: Pick<FactureListe, 'Type' | 'Statut'>) =>
+  f.Type === TYPE_AVOIR
+    ? 'remboursement'
+    : f.Statut >= STATUT_EMISE
+      ? 'règlement'
+      : 'acompte';
+
 /** Règlements d'une facture émise, ou acomptes d'un brouillon ; reçu une fois tout payé. */
 export function Reglements({
   facture,
@@ -60,6 +73,8 @@ export function Reglements({
   const [retrait, setRetrait] = useState<Reglement>();
   const [envoi, setEnvoi] = useState(false);
   const emise = facture.Statut >= STATUT_EMISE;
+  const avoir = facture.Type === TYPE_AVOIR;
+  const annulee = facture.Statut === STATUT_ANNULEE;
   const chemin = `/factures/${facture.PK_UUID}`;
 
   const creerRecu = async () => {
@@ -77,15 +92,16 @@ export function Reglements({
 
   return (
     <section
-      aria-label={emise ? 'Règlements' : 'Acomptes'}
+      aria-label={avoir ? 'Remboursements' : emise ? 'Règlements' : 'Acomptes'}
       style={emise ? { marginBottom: 32 } : { marginTop: 32 }}
     >
       <Flex align="center" justify="space-between" gap={8} wrap>
         <Typography.Title level={2} style={{ fontSize: 18, margin: 0 }}>
-          {emise ? 'Règlements' : 'Acomptes reçus'}
+          {avoir ? 'Remboursements' : emise ? 'Règlements' : 'Acomptes reçus'}
         </Typography.Title>
         <Flex gap={8} wrap>
-          {facture.Statut === STATUT_PAYEE &&
+          {!avoir &&
+            facture.Statut >= STATUT_PAYEE &&
             (facture.QuittanceNumero > 0 ? (
               <Button
                 icon={ICONES.pdf}
@@ -95,9 +111,11 @@ export function Reglements({
                 Ouvrir le reçu
               </Button>
             ) : (
-              <Button icon={ICONES.pdf} loading={envoi} onClick={creerRecu}>
-                Créer le reçu
-              </Button>
+              !annulee && (
+                <Button icon={ICONES.pdf} loading={envoi} onClick={creerRecu}>
+                  Créer le reçu
+                </Button>
+              )
             ))}
         </Flex>
       </Flex>
@@ -149,7 +167,11 @@ export function Reglements({
               render: (_, r) =>
                 r.Fige ? (
                   <Typography.Text type="secondary">
-                    {r.Acompte && emise ? 'Sur la facture' : 'Vérifié'}
+                    {annulee
+                      ? 'Facture annulée'
+                      : r.Acompte && emise
+                        ? 'Sur la facture'
+                        : 'Vérifié'}
                   </Typography.Text>
                 ) : (
                   <>
@@ -176,10 +198,14 @@ export function Reglements({
           ]}
         />
       )}
-      {(emise || facture.Acompte > 0) && (
+      {((emise && !annulee) || (!emise && facture.Acompte > 0)) && (
         <Flex justify="space-between" gap={16} style={{ marginTop: 12 }}>
           <Typography.Text strong>
-            {emise ? 'Reste à payer' : 'Total des acomptes'}
+            {avoir
+              ? 'Reste à rembourser'
+              : emise
+                ? 'Reste à payer'
+                : 'Total des acomptes'}
           </Typography.Text>
           <Typography.Text strong>
             {formaterEuros(emise ? facture.Reste : facture.Acompte)}
@@ -197,8 +223,8 @@ export function Reglements({
       )}
       {retrait && (
         <FenetreSaisie<{ Motif: string }>
-          titre={`Retirer ${emise ? 'ce règlement' : 'cet acompte'} de ${formaterEuros(retrait.Montant)} ?`}
-          retrait
+          titre={`Retirer ${emise ? 'ce' : 'cet'} ${nommer(facture)} de ${formaterEuros(retrait.Montant)} ?`}
+          action={{ texte: 'Retirer', icone: ICONES.supprimer, danger: true }}
           valeurs={{}}
           surFermeture={() => setRetrait(undefined)}
           enregistrer={async (saisie) =>
@@ -249,7 +275,7 @@ export function FenetreReglement({
 
   return (
     <FenetreSaisie<Saisie>
-      titre={`${id ? 'Corriger' : 'Ajouter'} un ${emise ? `règlement, facture ${facture.IDFacture}` : 'acompte'}`}
+      titre={`${id ? 'Corriger' : 'Ajouter'} un ${nommer(facture)}${emise ? `, ${facture.Type === TYPE_AVOIR ? 'avoir' : 'facture'} ${facture.IDFacture}` : ''}`}
       valeurs={{
         // Comme dans 4D : le reste à payer est proposé
         Montant: reglement.Montant ?? (emise ? facture.Reste : null),
@@ -279,7 +305,8 @@ export function FenetreReglement({
       {id && <AvertissementRecu facture={facture} />}
       {emise && !id && (
         <p>
-          {facture.NomClient && `${facture.NomClient}, `}reste à payer :{' '}
+          {facture.NomClient && `${facture.NomClient}, `}reste à
+          {facture.Type === TYPE_AVOIR ? ' rembourser' : ' payer'} :{' '}
           <strong>{formaterEuros(facture.Reste)}</strong>
         </p>
       )}

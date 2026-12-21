@@ -1,5 +1,6 @@
 import { ibanValide, siretValide } from '../parametres/parametres.regles';
 import { tvaApplicable, tvaIncomplete } from '../parametres/tva.regles';
+import { TYPE_AVOIR } from './factures.regles';
 import type { DocumentFacture, Partie } from './document-facture';
 import { caracteresAbsents, problemeImage } from './facture-pdf';
 
@@ -17,7 +18,11 @@ export function problemes(f: DocumentFacture): string[] {
   };
   const { Vendeur, Client, Totaux } = f;
   const regime = f.Regime.ExonerationTVA;
-  const taxable = regime === 'aucune' || regime === 'mixte';
+  // Un avoir reprend la TVA de la facture annulée, même si le régime a changé depuis
+  const avoir = f.Type === TYPE_AVOIR;
+  const taxable = avoir
+    ? f.Lignes.some((l) => l.TauxTVA > 0)
+    : regime === 'aucune' || regime === 'mixte';
 
   // Association
   refuser(
@@ -85,7 +90,8 @@ export function problemes(f: DocumentFacture): string[] {
     );
     const attendue = tvaApplicable(f.Regime, l);
     refuser(
-      attendue.TauxTVA !== l.TauxTVA || attendue.MotifTVA !== l.MotifTVA,
+      !avoir &&
+        (attendue.TauxTVA !== l.TauxTVA || attendue.MotifTVA !== l.MotifTVA),
       `${ligne} : le régime de TVA a changé ; vérifier la ligne et enregistrer de nouveau le brouillon`,
     );
     refuser(

@@ -74,10 +74,10 @@ describe('règlements', () => {
   });
 
   it('décrit le mouvement sans nom de client', () => {
-    expect(descriptionCaisse(false, '2026-00001', 'Chèque', '123')).toBe(
+    expect(descriptionCaisse('reglement', '2026-00001', 'Chèque', '123')).toBe(
       '2026-00001 - Chèque 123',
     );
-    expect(descriptionCaisse(true, '', 'CB', '')).toBe(
+    expect(descriptionCaisse('acompte', '', 'CB', '')).toBe(
       'Acompte (facture non émise) - CB',
     );
   });

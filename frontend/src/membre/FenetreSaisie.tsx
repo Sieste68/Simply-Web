@@ -13,7 +13,10 @@ export function FenetreSaisie<T extends object>({
   valeurs,
   enregistrer,
   surFermeture,
-  retrait = false,
+  action = {
+    texte: 'Enregistrer',
+    icone: ICONES.enregistrer,
+  },
   children,
 }: {
   titre: string;
@@ -21,8 +24,8 @@ export function FenetreSaisie<T extends object>({
   /** La fenêtre reste ouverte, avec le message, si l'enregistrement échoue. */
   enregistrer: (saisie: T) => Promise<unknown>;
   surFermeture: () => void;
-  /** Fenêtre de confirmation d'un retrait, avec son motif. */
-  retrait?: boolean;
+  /** Bouton de validation, si ce n'est pas un simple enregistrement. */
+  action?: { texte: string; icone: ReactNode; danger?: boolean };
   children: ReactNode;
 }) {
   const [form] = Form.useForm<T>();
@@ -46,11 +49,8 @@ export function FenetreSaisie<T extends object>({
     <Modal
       open
       title={titre}
-      okText={retrait ? 'Retirer' : 'Enregistrer'}
-      okButtonProps={{
-        danger: retrait,
-        icon: retrait ? ICONES.supprimer : ICONES.enregistrer,
-      }}
+      okText={action.texte}
+      okButtonProps={{ danger: action.danger, icon: action.icone }}
       confirmLoading={envoi}
       onOk={() => form.submit()}
       onCancel={surFermeture}

@@ -14,6 +14,7 @@ export const CHAMPS_SCELLES = {
   RemiseCalculee: true,
   Acompte: true,
   Remarque: true,
+  FactureOrigineUUID: true,
   allLignesFactures: {
     select: {
       CodeActivite: true,
@@ -65,6 +66,8 @@ export function sceller(
     ]),
     createHash('sha256').update(pdf).digest('hex'),
     sceauPrecedent,
+    // Avoirs seulement : le sceau des autres factures ne change pas
+    ...(f.FactureOrigineUUID ? [f.FactureOrigineUUID] : []),
   ]);
   return `v1:${createHash('sha256').update(contenu).digest('hex')}`;
 }

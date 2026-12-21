@@ -7,7 +7,19 @@ import { formaterEuros } from '../montants';
 import type { FactureListe } from '../types';
 import { cheminPdf } from './emission';
 import { FenetreReglement } from './Reglements';
-import { Statut, STATUT_EMISE, STATUT_PAYEE, TYPES } from './statuts';
+import {
+  Statut,
+  STATUT_EMISE,
+  STATUT_PAYEE,
+  TYPE_AVOIR,
+  TYPES,
+} from './statuts';
+
+type Champ = 'HT' | 'TVA' | 'TTC' | 'Reste';
+
+/** Négatif pour un avoir : il se déduit des totaux de la liste. */
+const valeur = (f: FactureListe, champ: Champ) =>
+  f.Type === TYPE_AVOIR && f[champ] ? -f[champ] : f[champ];
 
 /** Liste de factures, avec leurs totaux : écran Factures et fiche du membre. */
 export function TableFactures({
@@ -28,12 +40,12 @@ export function TableFactures({
   const { message, modal } = App.useApp();
   /** Facture dont on ajoute un règlement, sans l'ouvrir. */
   const [aRegler, setARegler] = useState<FactureListe>();
-  const total = (champ: 'HT' | 'TVA' | 'TTC' | 'Reste') =>
+  const total = (champ: Champ) =>
     // Sommes en centimes : pas d'écart d'arrondi
     factures
       // Un brouillon n'est pas encore à payer
       .filter((f) => champ !== 'Reste' || f.Statut >= STATUT_EMISE)
-      .reduce((s, f) => s + Math.round(f[champ] * 100), 0) / 100;
+      .reduce((s, f) => s + Math.round(valeur(f, champ) * 100), 0) / 100;
 
   const supprimer = (f: FactureListe) =>
     modal.confirm({
@@ -53,11 +65,11 @@ export function TableFactures({
       },
     });
 
-  const montant = (champ: 'HT' | 'TVA' | 'TTC', title: string) => ({
+  const montant = (champ: Champ, title: string) => ({
     title,
     align: 'right' as const,
     width: 105,
-    render: (_: unknown, f: FactureListe) => formaterEuros(f[champ]),
+    render: (_: unknown, f: FactureListe) => formaterEuros(valeur(f, champ)),
   });
 
   return (
@@ -109,7 +121,7 @@ export function TableFactures({
             width: 130,
             render: (_, f) => (
               <>
-                <Statut statut={f.Statut} />
+                <Statut statut={f.Statut} type={f.Type} />
                 {f.Type !== 380 && <div>{TYPES[f.Type]}</div>}
               </>
             ),
@@ -122,7 +134,7 @@ export function TableFactures({
             align: 'right',
             width: 115,
             render: (_, f) =>
-              f.Statut < STATUT_EMISE ? '-' : formaterEuros(f.Reste),
+              f.Statut < STATUT_EMISE ? '-' : formaterEuros(valeur(f, 'Reste')),
           },
           {
             title: 'Actions',
@@ -158,7 +170,7 @@ export function TableFactures({
                       icon={ICONES.reglement}
                       onClick={() => setARegler(f)}
                     >
-                      Régler
+                      {f.Type === TYPE_AVOIR ? 'Rembourser' : 'Régler'}
                     </Button>
                   )}
                   <Button
@@ -205,11 +217,13 @@ export function TableFactures({
         <FenetreReglement
           facture={aRegler}
           surFermeture={() => setARegler(undefined)}
-          surChangement={({ Statut: statut, IDFacture }) => {
+          surChangement={({ Statut: statut, Type, IDFacture }) => {
             message.success(
-              statut === STATUT_PAYEE
-                ? `Facture ${IDFacture} entièrement payée`
-                : 'Règlement enregistré',
+              Type === TYPE_AVOIR
+                ? 'Remboursement enregistré'
+                : statut === STATUT_PAYEE
+                  ? `Facture ${IDFacture} entièrement payée`
+                  : 'Règlement enregistré',
             );
             surChangement();
           }}

@@ -85,6 +85,7 @@ describe('Factures (e2e)', () => {
     await prisma.caisse.deleteMany();
     await prisma.reglements.deleteMany();
     await prisma.lignesFacture.deleteMany();
+    await prisma.factures.updateMany({ data: { FactureOrigineUUID: null } });
     await prisma.factures.deleteMany();
     await prisma.documents.deleteMany();
     await prisma.contacts.deleteMany();
@@ -836,6 +837,168 @@ describe('Factures (e2e)', () => {
         await appel('post', `/factures/${id}/recu`).expect(200);
         await prisma.documents.deleteMany({ where: { RefTable: 16 } });
         await appel('delete', `/membres/${membreId}`).expect(409);
+      });
+
+      describe('avoirs', () => {
+        const annuler = (id: string, corps: object = {}) =>
+          appel('post', `/factures/${id}/avoir`, {
+            Motif: 'Erreur de client',
+            ARembourser: 0,
+            SansEmail: false,
+            ...corps,
+          });
+        const texte = (r: { body: { message: string } }) => r.body.message;
+
+        it('annule une facture non payée par un avoir numéroté et scellé', async () => {
+          const { id, membreId } = await emise();
+          const origine = (await appel('get', `/factures/${id}`)).body;
+          const avant = await prisma.factures.findFirstOrThrow();
+          const controle = await appel(
+            'get',
+            `/factures/${id}/avoir/controle`,
+          ).expect(200);
+          expect(controle.body).toEqual({
+            Problemes: [],
+            SansEmail: false,
+            ARembourser: 0,
+          });
+          await annuler(id, { Motif: ' ' }).expect(400);
+          // Le régime de TVA a changé : l'avoir reprend la TVA de la facture
+          const { body: reglages } = await appel(
+            'get',
+            '/parametres/facturation',
+          );
+          await appel('put', '/parametres/facturation', {
+            ...reglages,
+            ExonerationTVA: '261',
+          }).expect(200);
+          const { body: avoir } = await annuler(id).expect(201);
+          expect(avoir).toMatchObject({
+            Type: 381,
+            Statut: 4,
+            HT: origine.HT,
+            TVA: origine.TVA,
+            TTC,
+            Reste: 0,
+            Origine: { PK_UUID: id, IDFacture: origine.IDFacture },
+          });
+          expect(avoir.IDFacture).toMatch(/-00002$/);
+          expect(avoir.Remarque).toContain(
+            `Annulation de la facture ${origine.IDFacture} du `,
+          );
+          expect(avoir.Remarque).toContain('Erreur de client');
+          expect(avoir.Lignes).toHaveLength(2);
+          const pdf = await appel('get', `/factures/${avoir.PK_UUID}/pdf`)
+            .buffer(true)
+            .expect(200);
+          expect(pdf.headers['content-disposition']).toContain('Avoir');
+          expect(pdf.body.toString('latin1')).toContain('factur-x.xml');
+          const annulee = (await appel('get', `/factures/${id}`)).body;
+          expect(annulee).toMatchObject({
+            Statut: 5,
+            Reste: 0,
+            Avoir: { PK_UUID: avoir.PK_UUID, IDFacture: avoir.IDFacture },
+          });
+          // Ni le contenu ni le sceau de la facture ne changent
+          const apres = await prisma.factures.findUniqueOrThrow({
+            where: { PK_UUID: id },
+          });
+          expect({ ...apres, Statut: 2 }).toEqual(avant);
+          await annuler(id)
+            .expect(409)
+            .expect((r) => expect(texte(r)).toContain('déjà annulée'));
+          await annuler(avoir.PK_UUID).expect(409);
+          await regler(id, 1).expect(409);
+          await regler(avoir.PK_UUID, 1).expect(409);
+          await appel('post', `/factures/${avoir.PK_UUID}/recu`).expect(409);
+          const liste = async (filtre: string) =>
+            (await appel('get', `/factures?filtre=${filtre}`)).body.length;
+          expect([await liste('avoirs'), await liste('impayees')]).toEqual([
+            1, 0,
+          ]);
+          // Tout a son PDF : le client peut être supprimé
+          await appel('delete', `/membres/${membreId}`).expect(204);
+        });
+
+        it('facture payée : la somme versée se rembourse sur l’avoir', async () => {
+          await reglerAssociation();
+          const id = (await creer(await client())).PK_UUID as string;
+          await regler(id, 50).expect(201);
+          await emettre(id).expect(200);
+          await regler(id, 70).expect(201);
+          await annuler(id)
+            .expect(409)
+            .expect((r) => expect(texte(r)).toContain('règlements ont changé'));
+          expect(await prisma.factures.count()).toBe(1);
+          const { body: avoir } = await annuler(id, {
+            ARembourser: 120,
+          }).expect(201);
+          expect(avoir).toMatchObject({ Statut: 2, Reste: 120 });
+          const annulee = (await appel('get', `/factures/${id}`)).body;
+          expect(
+            annulee.Reglements.every((r: { Fige: boolean }) => r.Fige),
+          ).toBe(true);
+          await appel(
+            'post',
+            `/factures/${id}/reglements/${annulee.Reglements[1].PK_UUID}/retrait`,
+            { Motif: 'x' },
+          ).expect(409);
+          await regler(avoir.PK_UUID, 120.01)
+            .expect(400)
+            .expect((r) => expect(texte(r)).toContain('rembourser'));
+          const un = await regler(avoir.PK_UUID, 100).expect(201);
+          expect(un.body).toMatchObject({ Statut: 3, Reste: 20 });
+          expect(un.body.Reglements[0].Montant).toBe(100);
+          const corrige = await appel(
+            'put',
+            `/factures/${avoir.PK_UUID}/reglements/${un.body.Reglements[0].PK_UUID}`,
+            { ...paiement(90), Motif: 'Erreur' },
+          ).expect(200);
+          expect(corrige.body.Reste).toBe(30);
+          const fin = await regler(avoir.PK_UUID, 30).expect(201);
+          expect(fin.body).toMatchObject({ Statut: 4, Reste: 0 });
+          // La caisse revient à zéro, TVA comprise
+          expect(await sommeCaisse()).toEqual(['0.00', '0.00', '0.00']);
+          const mouvement = await prisma.caisse.findFirstOrThrow({
+            where: { MontantTTC: -90 },
+          });
+          expect(mouvement).toMatchObject({
+            Recette: true,
+            Description: `Remboursement, avoir ${avoir.IDFacture} - Virement`,
+          });
+        });
+
+        it('refuse un brouillon, un client supprimé, et deux annulations à la fois', async () => {
+          const { id, membreId } = await emise();
+          const brouillon = (await creer(membreId)).PK_UUID as string;
+          await annuler(brouillon).expect(409);
+          await appel('get', `/factures/${brouillon}/avoir/controle`).expect(
+            409,
+          );
+          await appel('post', `/factures/${id}/refaire`).expect(409);
+          const reponses = await Promise.all([annuler(id), annuler(id)]);
+          expect(reponses.map((r) => r.status).sort()).toEqual([201, 409]);
+          expect(await prisma.factures.count({ where: { Type: 381 } })).toBe(1);
+          // La facture refaite repart en brouillon, au même contenu
+          const { body } = await appel(
+            'post',
+            `/factures/${id}/refaire`,
+          ).expect(201);
+          expect(body).toMatchObject({
+            Statut: 0,
+            Type: 380,
+            TTC,
+            Acompte: 0,
+            Origine: null,
+            Reglements: [],
+          });
+          const autre = await emettre(brouillon).expect(200);
+          await appel('delete', `/membres/${membreId}`).expect(204);
+          await annuler(autre.body.PK_UUID)
+            .expect(409)
+            .expect((r) => expect(texte(r)).toContain('client a été supprimé'));
+          await http().post(`/factures/${id}/avoir`).expect(401);
+        });
       });
     });
   });

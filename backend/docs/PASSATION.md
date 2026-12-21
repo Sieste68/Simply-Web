@@ -220,10 +220,10 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Non géré : franchise 293 B **et** exonération 261 chez une même association (mention 293 B partout) ; droits à déduction (comptabilité).
 - Textes des mentions à faire valider par un comptable.
 
-## Module Factures (étapes 1 à 4 faites, `src/factures`)
+## Module Factures (étapes 1 à 5 faites, `src/factures`)
 - Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
-- Fait : brouillons, **émission** et **règlements**. Reste : avoirs, devis, envoi (étapes 5 à 7).
-- Routes : `GET /factures` (`filtre` = `toutes`, `brouillons`, `impayees` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
+- Fait : brouillons, **émission**, **règlements** et **avoirs**. Reste : devis, envoi (étapes 6 et 7).
+- Routes : `GET /factures` (`filtre` = `toutes`, `brouillons`, `impayees`, `avoirs` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
   (calcul sans enregistrer), `GET`, `PUT`, `DELETE /factures/:id`, `POST`. `PUT` et `DELETE` refusés (409) dès `Statut` ≥ 2.
 - Client : toujours le « Facturation à » du membre choisi ; non modifiable ensuite. Fiche membre : factures du payeur.
 - **Calcul** (`factures.regles.ts`) en centimes entiers ; l'interface ne calcule rien, elle appelle `/factures/totaux`.
@@ -263,6 +263,16 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
     visible, et règlements au-dessus du détail (demandé le 21/12/2026).
 - **Reçu** (`recu.service.ts`) : `POST` et `GET /factures/:id/recu`, facture entièrement payée seulement. PDF enregistré (`Documents`, `RefTable` 17,
   « Reçu 00001 »), numéro = plus grand + 1. Un règlement corrigé l'annule (« Reçu 00001 annulé », gardé) ; le suivant a un nouveau numéro.
+- **Avoirs** (`emission.service.ts`, `annuler`) : `GET /factures/:id/avoir/controle`, `POST /factures/:id/avoir` (`Motif`, `ARembourser` affiché,
+  `SansEmail`), `POST /factures/:id/refaire` (nouveau brouillon depuis une facture annulée).
+  - Annulation **totale** seulement, en une transaction : avoir (type 381, mêmes lignes, montants positifs, même suite de numéros) émis et scellé,
+    facture passée à `Statut` 5. Contenu, PDF et sceau de la facture inchangés. Un avoir ne s'annule pas.
+  - `Factures.FactureOrigineUUID` (unique, colonne web, **à conserver si le schéma est régénéré**) : facture annulée ; dans le XML (BT-25, BT-26), le PDF et le sceau.
+  - TVA de la facture d'origine reprise même si le régime a changé. Pas de RIB ni de pénalités sur le PDF ; mentions gardées dans le XML.
+  - Facture déjà payée (refusée dans 4D) : l'avoir porte la somme à rembourser (acompte + règlements). Remboursement : mêmes routes que les
+    règlements, sur l'avoir ; `Reglements.Montant` positif, `Caisse` en **recette négative** (HT, TVA, TTC), comme l'annulation d'acompte de 4D.
+  - `Statut` d'un avoir : 2 à rembourser, 3 remboursé en partie, 4 soldé. Dans la liste, ses montants sont négatifs.
+  - Refusé si le client a été supprimé (nom et adresse absents de la base). Avoir partiel : non géré.
 - Membre : suppression refusée si un brouillon a un acompte en caisse ; un reçu ne compte pas comme PDF de la facture.
 - À confirmer par un comptable : un acompte versé avant une prestation demande en principe une **facture d'acompte** (386), pas un simple acompte.
 

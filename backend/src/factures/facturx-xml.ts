@@ -210,6 +210,18 @@ export function construireXml(f: DocumentFacture): string {
         el('TotalPrepaidAmount', euros(f.Acompte)),
         el('DuePayableAmount', euros(t.TTC - f.Acompte)),
       ),
+      f.Origine
+        ? bloc(
+            'InvoiceReferencedDocument',
+            el('IssuerAssignedID', f.Origine.Numero),
+            f.Origine.Date
+              ? bloc(
+                  'FormattedIssueDateTime',
+                  `<qdt:DateTimeString format="102">${jour(f.Origine.Date)}</qdt:DateTimeString>`,
+                )
+              : '',
+          )
+        : '',
     ),
     '</rsm:SupplyChainTradeTransaction>',
     '</rsm:CrossIndustryInvoice>',

@@ -9,6 +9,7 @@ export const ICONES = {
   absent: <Icones.CloseOutlined aria-hidden />,
   adresse: <Icones.HomeOutlined aria-hidden />,
   afficher: <Icones.EyeOutlined aria-hidden />,
+  annuler: <Icones.StopOutlined aria-hidden />,
   ajouter: <Icones.PlusOutlined aria-hidden />,
   association: <Icones.BankOutlined aria-hidden />,
   calculer: <Icones.CalculatorOutlined aria-hidden />,

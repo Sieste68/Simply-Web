@@ -53,6 +53,10 @@ export interface DocumentFacture {
   IBAN: string;
   BIC: string;
   Remarque: string;
+  /** Avoir seulement : facture annulée (BT-25 et BT-26). */
+  Origine?: { Numero: string; Date: string };
+  /** Avoir : ce que le client avait déjà versé, en centimes. */
+  ARembourser?: number;
   /** Mentions obligatoires (BR-FR-05), avec leur code BT-21. */
   Mentions: { Code: 'PMT' | 'PMD' | 'AAB'; Texte: string }[];
   Logo?: Buffer;
@@ -61,6 +65,7 @@ export interface DocumentFacture {
 
 export const TITRES: Record<number, string> = {
   380: 'Facture',
+  381: 'Avoir',
   386: "Facture d'acompte",
 };
 

@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client';
-import { enCentimes, STATUT_EMISE } from './factures.regles';
+import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import { descriptionCaisse, repartirTVA } from './reglements.regles';
 
 /** Mouvement vérifié ou exercice clos : plus rien ne se modifie. */
@@ -19,6 +19,7 @@ export async function actualiserCaisse(
     select: {
       IDFacture: true,
       Statut: true,
+      Type: true,
       TotalHT: true,
       TotalTVA: true,
       RemiseCalculee: true,
@@ -35,10 +36,13 @@ export async function actualiserCaisse(
   });
   const centimes = (d: Prisma.Decimal) => enCentimes(d.toNumber());
   const TVA = centimes(facture.TotalTVA);
+  // Remboursement : montants négatifs en caisse, comme l'annulation d'un acompte dans 4D
+  const avoir = facture.Type === TYPE_AVOIR;
+  const sens = avoir ? -1 : 1;
   const parts = repartirTVA(
     mouvements.map((m) => ({
-      TTC: centimes(m.MontantTTC),
-      TVA: centimes(m.MontantTVA),
+      TTC: sens * centimes(m.MontantTTC),
+      TVA: sens * centimes(m.MontantTVA),
       Fige: estFige(m),
     })),
     {
@@ -56,10 +60,14 @@ export async function actualiserCaisse(
     await tx.caisse.update({
       where: { PK_UUID: m.PK_UUID },
       data: {
-        MontantTVA: parts[i] / 100,
-        MontantHT: (centimes(m.MontantTTC) - parts[i]) / 100,
+        MontantTVA: (sens * parts[i]) / 100,
+        MontantHT: (centimes(m.MontantTTC) - sens * parts[i]) / 100,
         Description: descriptionCaisse(
-          m.ReglementUUID === id,
+          avoir
+            ? 'remboursement'
+            : m.ReglementUUID === id
+              ? 'acompte'
+              : 'reglement',
           numero,
           m.TypePaiement,
           m.NumeroCheque,

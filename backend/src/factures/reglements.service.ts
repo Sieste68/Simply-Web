@@ -14,9 +14,14 @@ import {
   RetirerReglementDto,
   SaisirReglementDto,
 } from './dto/reglements.dto';
-import { enCentimes, STATUT_EMISE } from './factures.regles';
+import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import { annulerRecu } from './recu.service';
-import { STATUT_PAYEE, statutSelonReglements } from './reglements.regles';
+import {
+  resteCentimes,
+  STATUT_ANNULEE,
+  STATUT_PAYEE,
+  statutSelonReglements,
+} from './reglements.regles';
 
 /** Fiches XData des corrections ; `XAlpha` = facture. */
 const TRACE = { XNom: 'Correction règlement', XType: 'Facture' };
@@ -24,11 +29,13 @@ const TRACE = { XNom: 'Correction règlement', XType: 'Facture' };
 const CHAMPS_FACTURE = {
   PK_UUID: true,
   Statut: true,
+  Type: true,
   TotalHT: true,
   TotalTVA: true,
   RemiseCalculee: true,
   Acompte: true,
   allReglements: true,
+  oneOrigine: { select: { Acompte: true, allReglements: true } },
 } satisfies Prisma.FacturesSelect;
 
 type FactureVerrouillee = Prisma.FacturesGetPayload<{
@@ -73,7 +80,7 @@ export interface Encaissements {
 }
 
 /**
- * Règlements d'une facture émise et acomptes d'un brouillon. Chacun a son mouvement de caisse :
+ * Règlements d'une facture émise, acomptes d'un brouillon et remboursements d'un avoir. Chacun a son mouvement de caisse :
  * `Caisse.ReglementUUID` désigne le règlement ou, pour un acompte, la facture (comme dans 4D).
  */
 @Injectable()
@@ -115,6 +122,7 @@ export class ReglementsService {
         ...valeursReglement(r),
         Acompte: false,
         Fige:
+          facture.Statut === STATUT_ANNULEE ||
           r.DateCloture !== null ||
           mouvements.some((m) => m.ReglementUUID === r.PK_UUID && estFige(m)),
       })),
@@ -153,7 +161,11 @@ export class ReglementsService {
       const acompte = facture.Statut < STATUT_EMISE;
 
       if (facture.Statut === STATUT_PAYEE) {
-        throw new ConflictException('Cette facture est déjà entièrement payée');
+        throw new ConflictException(
+          facture.Type === TYPE_AVOIR
+            ? "Il n'y a plus rien à rembourser pour cet avoir"
+            : 'Cette facture est déjà entièrement payée',
+        );
       }
 
       exigerReste(facture, saisie.Montant, 0);
@@ -170,7 +182,7 @@ export class ReglementsService {
         data: {
           PK_UUID: acompte ? PK_UUID : nouvelUuid(),
           ReglementUUID: acompte ? id : PK_UUID,
-          MontantTTC: Montant,
+          MontantTTC: enCaisse(facture, Montant),
           Recette: true,
           ...communs,
         },
@@ -213,7 +225,11 @@ export class ReglementsService {
             data: { Montant, Banque, ...communs },
           }),
         );
-        const donnees = { MontantTTC: Montant, Recette: true, ...communs };
+        const donnees = {
+          MontantTTC: enCaisse(facture, Montant),
+          Recette: true,
+          ...communs,
+        };
 
         if (mouvement) {
           await tx.caisse.update({
@@ -281,8 +297,10 @@ export class ReglementsService {
       throw new NotFoundException('Facture introuvable');
     }
 
-    if (facture.Statut > STATUT_PAYEE) {
-      throw new ConflictException('Cette facture est annulée');
+    if (facture.Statut === STATUT_ANNULEE) {
+      throw new ConflictException(
+        "Cette facture est annulée : ses règlements ne changent plus. Un remboursement s'ajoute à son avoir",
+      );
     }
 
     return facture;
@@ -399,23 +417,9 @@ export class ReglementsService {
   }
 }
 
-/** Reste à payer, en centimes. */
-export function resteCentimes(f: {
-  TotalHT: Prisma.Decimal;
-  TotalTVA: Prisma.Decimal;
-  RemiseCalculee: Prisma.Decimal;
-  Acompte: Prisma.Decimal;
-  allReglements: { Montant: Prisma.Decimal }[];
-}): number {
-  return enCentimes(
-    f.allReglements
-      .reduce(
-        (reste, r) => reste.minus(r.Montant),
-        f.TotalHT.minus(f.RemiseCalculee).plus(f.TotalTVA).minus(f.Acompte),
-      )
-      .toNumber(),
-  );
-}
+/** Montant du mouvement de caisse : négatif pour le remboursement d'un avoir. */
+const enCaisse = (facture: FactureVerrouillee, montant: number) =>
+  facture.Type === TYPE_AVOIR ? -montant : montant;
 
 /** `ancien` : montant du règlement corrigé, de nouveau disponible. En euros. */
 function exigerReste(
@@ -431,7 +435,7 @@ function exigerReste(
     throw new BadRequestException(
       facture.Statut < STATUT_EMISE
         ? `L'acompte dépasse le total de la facture : ${reste} € au plus. Enregistrer d'abord le brouillon s'il vient d'être modifié`
-        : `Le montant dépasse le reste à payer (${reste} €)`,
+        : `Le montant dépasse le reste à ${facture.Type === TYPE_AVOIR ? 'rembourser' : 'payer'} (${reste} €)`,
     );
   }
 }

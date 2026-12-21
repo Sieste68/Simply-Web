@@ -161,7 +161,7 @@ export interface FactureListe {
   HT: number;
   TVA: number;
   TTC: number;
-  /** Reste à payer, acompte et règlements déduits. */
+  /** Reste à payer, acompte et règlements déduits ; avoir : reste à rembourser. */
   Reste: number;
 }
 
@@ -221,10 +221,24 @@ export interface CorrectionReglement {
   Apres: Omit<Reglement, 'Fige' | 'Acompte'> | null;
 }
 
+export type LienFacture = Pick<FactureListe, 'PK_UUID' | 'IDFacture'>;
+
+/** Ce que donnerait l'annulation d'une facture. */
+export interface ControleAvoir {
+  Problemes: string[];
+  SansEmail: boolean;
+  /** Déjà versé par le client, en euros. */
+  ARembourser: number;
+}
+
 export interface FicheFacture extends FactureListe {
   Acompte: number;
   /** Reçu en cours ; 0 s'il n'y en a pas. */
   QuittanceNumero: number;
+  /** Avoir : facture qu'il annule. */
+  Origine: LienFacture | null;
+  /** Facture annulée : son avoir. */
+  Avoir: LienFacture | null;
   Reglements: Reglement[];
   Corrections: CorrectionReglement[];
   /** En pourcentage ; 0 : remise saisie en euros. */

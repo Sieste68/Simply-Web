@@ -6,7 +6,12 @@ import {
 } from '@nestjs/common';
 import { FichiersService } from '../fichiers/fichiers.service';
 import { Prisma } from '../generated/prisma/client';
-import { aujourdhui, lireDate, nomComplet } from '../membres/membres.regles';
+import {
+  aujourdhui,
+  ecrireDate,
+  lireDate,
+  nomComplet,
+} from '../membres/membres.regles';
 import type { NomImage } from '../parametres/images-parametres.service';
 import { ImagesParametresService } from '../parametres/images-parametres.service';
 import type {
@@ -23,13 +28,23 @@ import {
   echeance,
   mentions,
   nettoyerTexte,
+  TITRES,
 } from './document-facture';
-import { EmettreFactureDto } from './dto/factures.dto';
+import { AnnulerFactureDto, EmettreFactureDto } from './dto/factures.dto';
 import { construirePdf, problemeImage } from './facture-pdf';
-import { calculer, enCentimes, STATUT_EMISE } from './factures.regles';
+import {
+  calculer,
+  enCentimes,
+  STATUT_EMISE,
+  TYPE_AVOIR,
+} from './factures.regles';
 import { construireXml } from './facturx-xml';
 import { codePays } from './pays';
-import { statutSelonReglements } from './reglements.regles';
+import {
+  recuCentimes,
+  STATUT_ANNULEE,
+  statutSelonReglements,
+} from './reglements.regles';
 import { CHAMPS_SCELLES, sceller } from './sceau';
 
 /** Numéro de la table Factures dans 4D (`Documents.RefTable`). */
@@ -47,6 +62,18 @@ const CHAMPS = {
   RemiseCalculee: true,
   Acompte: true,
   Remarque: true,
+  DateEmission: true,
+  Remise: true,
+  oneOrigine: {
+    select: {
+      IDFacture: true,
+      DateEmission: true,
+      Acompte: true,
+      allReglements: { select: { Montant: true } },
+    },
+  },
+  oneAvoir: { select: { IDFacture: true } },
+  allReglements: { select: { Montant: true } },
   oneRegroupement: {
     select: {
       Nom: true,
@@ -97,7 +124,12 @@ export interface ControleFacture {
   Avertissements: string[];
 }
 
-/** Émission des factures : contrôles, numéro, PDF Factur-X et sceau, en une seule opération. */
+export type ControleAvoir = Omit<ControleFacture, 'Avertissements'> & {
+  /** En euros. */
+  ARembourser: number;
+};
+
+/** Émission des factures et des avoirs : contrôles, numéro, PDF Factur-X et sceau, en une seule opération. */
 @Injectable()
 export class EmissionService {
   private readonly journal = new Logger(EmissionService.name);
@@ -159,91 +191,201 @@ export class EmissionService {
     }
 
     return {
-      nom: `Facture ${facture.IDFacture}.pdf`,
+      nom: `${TITRES[facture.Type] ?? 'Facture'} ${facture.IDFacture}.pdf`,
       contenu: await this.fichiers.lire(chemin),
     };
   }
 
-  /** Tout ou rien : jamais de numéro sans PDF enregistré, ni l'inverse. Sans retour en arrière. */
+  /** Sans retour en arrière. */
   async emettre(id: string, dto: EmettreFactureDto): Promise<void> {
+    await this.toutOuRien(async (tx, publier) => {
+      const facture = await this.verrouiller(tx, id);
+
+      if (facture.Statut >= STATUT_EMISE) {
+        throw new ConflictException('Cette facture est déjà émise');
+      }
+
+      await publier(facture, dto.SansEmail, dto.TTC);
+    });
+  }
+
+  /** Ce que donnerait l'annulation d'une facture émise ; rien n'est enregistré. */
+  async controlerAvoir(id: string): Promise<ControleAvoir> {
+    const facture = await this.lireFacture(this.prisma, id);
+    exigerAnnulable(facture);
+    const reglages = await this.lireReglages();
+    const document = this.composer(
+      { ...facture, ...valeursAvoir(facture, ''), oneOrigine: facture },
+      reglages,
+      '',
+      aujourdhui(),
+    );
+    return {
+      Problemes: [...reglages.Problemes, ...problemes(document)],
+      SansEmail: document.Client.Email === '',
+      ARembourser: recuCentimes(facture) / 100,
+    };
+  }
+
+  /**
+   * Annule une facture émise par un avoir du même montant, émis aussitôt.
+   * La facture et son PDF restent ; la somme déjà versée est à rembourser sur l'avoir.
+   */
+  async annuler(id: string, dto: AnnulerFactureDto): Promise<string> {
+    const PK_UUID = nouvelUuid();
+
+    await this.toutOuRien(async (tx, publier) => {
+      const facture = await this.verrouiller(tx, id);
+      exigerAnnulable(facture);
+
+      if (recuCentimes(facture) !== enCentimes(dto.ARembourser)) {
+        throw new ConflictException(
+          "Les règlements ont changé depuis l'affichage : rouvrir la facture",
+        );
+      }
+
+      await tx.factures.create({
+        data: {
+          PK_UUID,
+          MembreUUID: facture.MembreUUID,
+          FactureOrigineUUID: id,
+          IDFacture: 'Brouillon - avoir',
+          Remise: facture.Remise,
+          RemiseCalculee: facture.RemiseCalculee,
+          ...valeursAvoir(facture, dto.Motif),
+        },
+      });
+      await tx.lignesFacture.createMany({
+        data: facture.allLignesFactures.map((l, i) => ({
+          ...l,
+          PK_UUID: nouvelUuid(),
+          FactureUUID: PK_UUID,
+          Ordre: i + 1,
+        })),
+      });
+      await publier(await this.lireFacture(tx, PK_UUID), dto.SansEmail);
+      await tx.factures.update({
+        where: { PK_UUID: id },
+        data: { Statut: STATUT_ANNULEE },
+      });
+    });
+    return PK_UUID;
+  }
+
+  /**
+   * Tout ou rien : jamais de numéro sans PDF enregistré, ni l'inverse.
+   * `publier` numérote, produit et scelle une facture, une seule fois par appel.
+   */
+  private async toutOuRien(
+    travail: (
+      tx: Prisma.TransactionClient,
+      publier: (
+        facture: FactureLue,
+        sansEmail: boolean,
+        ttcAffiche?: number,
+      ) => Promise<void>,
+    ) => Promise<void>,
+  ): Promise<void> {
     // Lus avant la transaction, qui n'occupe ainsi qu'une connexion
     const reglages = await this.lireReglages();
     let chemin: string | undefined;
 
     try {
       await this.prisma.$transaction(
-        async (tx) => {
-          const facture = await this.verrouiller(tx, id);
-          const jour = aujourdhui();
-          const precedente = await this.dernierNumero(tx);
-          const numero = numeroSuivant(precedente, jour);
-          const document = this.composer(facture, reglages, numero, jour);
-          const liste = [...reglages.Problemes, ...problemes(document)];
-
-          if (liste.length > 0) {
-            throw new ConflictException(
-              `Facture non émise. À corriger :\n${liste.join('\n')}`,
+        (tx) =>
+          travail(tx, async (facture, sansEmail, ttcAffiche) => {
+            const jour = aujourdhui();
+            const precedente = await this.dernierNumero(tx);
+            const numero = numeroSuivant(precedente, jour);
+            const document = this.composer(facture, reglages, numero, jour);
+            this.exigerCorrect(document, reglages, sansEmail, ttcAffiche);
+            const contenu = await construirePdf(
+              document,
+              construireXml(document),
             );
-          }
-
-          if (document.Client.Email === '' && !dto.SansEmail) {
-            throw new ConflictException(
-              "Le client n'a pas d'adresse e-mail : confirmer l'émission sans e-mail",
-            );
-          }
-
-          const { Totaux } = document;
-
-          // Le brouillon a pu changer depuis l'affichage, sur un autre poste
-          if (Totaux.TTC !== enCentimes(dto.TTC)) {
-            throw new ConflictException(
-              'La facture a changé depuis son affichage : la rouvrir et vérifier son total',
-            );
-          }
-
-          const contenu = await construirePdf(
-            document,
-            construireXml(document),
-          );
-          chemin = await this.fichiers.enregistrer('documents', contenu);
-          await tx.documents.create({
-            data: {
-              PK_UUID: nouvelUuid(),
-              RefTable: TABLE_FACTURES,
-              RefUUID: id,
-              // Sans le nom du client : il doit pouvoir disparaître de la base
-              Nom: numero,
-              Extension: '.pdf',
-              Doc: chemin,
-            },
-          });
-          const figee = await tx.factures.update({
-            where: { PK_UUID: id },
-            data: {
-              IDFacture: numero,
-              DateEmission: lireDate(jour),
-              // Déjà payée si l'acompte couvre tout (4D attendait un règlement)
-              Statut: statutSelonReglements(Totaux.TTC - document.Acompte, 0),
-              TotalHT: Totaux.Lignes / 100,
-              TotalTVA: Totaux.TVA / 100,
-            },
-            select: CHAMPS_SCELLES,
-          });
-          await tx.factures.update({
-            where: { PK_UUID: id },
-            data: {
-              Checksum: sceller(figee, contenu, precedente?.Checksum ?? ''),
-            },
-          });
-          // Numéro et TVA définitifs dans les mouvements des acomptes
-          await actualiserCaisse(tx, id);
-        },
+            chemin = await this.fichiers.enregistrer('documents', contenu);
+            await this.figer(tx, facture.PK_UUID, document, {
+              contenu,
+              chemin,
+              sceauPrecedent: precedente?.Checksum ?? '',
+            });
+          }),
         { maxWait: 10_000, timeout: 60_000 },
       );
     } catch (erreur) {
       await this.abandonner(chemin);
       throw erreur;
     }
+  }
+
+  private exigerCorrect(
+    document: DocumentFacture,
+    reglages: Reglages,
+    sansEmail: boolean,
+    ttcAffiche?: number,
+  ): void {
+    const liste = [...reglages.Problemes, ...problemes(document)];
+
+    if (liste.length > 0) {
+      throw new ConflictException(
+        `${document.Origine ? 'Avoir non émis' : 'Facture non émise'}. À corriger :\n${liste.join('\n')}`,
+      );
+    }
+
+    if (document.Client.Email === '' && !sansEmail) {
+      throw new ConflictException(
+        "Le client n'a pas d'adresse e-mail : confirmer l'émission sans e-mail",
+      );
+    }
+
+    // Le brouillon a pu changer depuis l'affichage, sur un autre poste
+    if (
+      ttcAffiche !== undefined &&
+      document.Totaux.TTC !== enCentimes(ttcAffiche)
+    ) {
+      throw new ConflictException(
+        'La facture a changé depuis son affichage : la rouvrir et vérifier son total',
+      );
+    }
+  }
+
+  /** Enregistre le PDF, le numéro, les totaux et le sceau. */
+  private async figer(
+    tx: Prisma.TransactionClient,
+    id: string,
+    { Numero, Date, Totaux, Acompte, ARembourser }: DocumentFacture,
+    pdf: { contenu: Buffer; chemin: string; sceauPrecedent: string },
+  ): Promise<void> {
+    await tx.documents.create({
+      data: {
+        PK_UUID: nouvelUuid(),
+        RefTable: TABLE_FACTURES,
+        RefUUID: id,
+        // Sans le nom du client : il doit pouvoir disparaître de la base
+        Nom: Numero,
+        Extension: '.pdf',
+        Doc: pdf.chemin,
+      },
+    });
+    const figee = await tx.factures.update({
+      where: { PK_UUID: id },
+      data: {
+        IDFacture: Numero,
+        DateEmission: lireDate(Date),
+        // Déjà payée si l'acompte couvre tout (4D attendait un règlement) ;
+        // avoir soldé s'il n'y a rien à rembourser
+        Statut: statutSelonReglements(ARembourser ?? Totaux.TTC - Acompte, 0),
+        TotalHT: Totaux.Lignes / 100,
+        TotalTVA: Totaux.TVA / 100,
+      },
+      select: CHAMPS_SCELLES,
+    });
+    await tx.factures.update({
+      where: { PK_UUID: id },
+      data: { Checksum: sceller(figee, pdf.contenu, pdf.sceauPrecedent) },
+    });
+    // Numéro et TVA définitifs dans les mouvements des acomptes
+    await actualiserCaisse(tx, id);
   }
 
   /** Efface le PDF d'une émission annulée, sauf si la base l'a finalement enregistrée. */
@@ -267,12 +409,12 @@ export class EmissionService {
 
   /** Verrouille le client puis la facture, dans le même ordre que la suppression d'un membre. */
   private async verrouiller(tx: Prisma.TransactionClient, id: string) {
-    const { MembreUUID } = await this.lireBrouillon(tx, id);
+    const { MembreUUID } = await this.lireFacture(tx, id);
     await tx.$queryRaw`SELECT 1 FROM "Membres" WHERE "PK_UUID" = ${MembreUUID} FOR SHARE`;
     await tx.$queryRaw`SELECT 1 FROM "Factures" WHERE "PK_UUID" = ${id} FOR UPDATE`;
     // Une seule émission à la fois : numéros sans trou ni doublon
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('Factures/numero'))`;
-    return this.lireBrouillon(tx, id);
+    return this.lireFacture(tx, id);
   }
 
   /** Dernière facture numérotée, toutes années confondues. */
@@ -346,6 +488,7 @@ export class EmissionService {
     const client = membre?.DateSuppression ? null : membre;
     const adresse = client?.allAdresses[0];
     const n = nettoyerTexte;
+    const origine = facture.Type === TYPE_AVOIR ? facture.oneOrigine : null;
     const Lignes = facture.allLignesFactures.map((l) => ({
       CodeActivite: n(l.CodeActivite),
       Description: n(l.Description),
@@ -358,12 +501,18 @@ export class EmissionService {
       Numero,
       Type: facture.Type,
       Date,
-      Echeance: echeance(Date),
+      Echeance: origine ? Date : echeance(Date),
       Vendeur: {
         Nom: n(association.Nom),
         SIREN: association.SIREN,
-        // Art. 261 : n° de TVA non imprimé, comme dans 4D
-        NumTVA: facturation.ExonerationTVA === '261' ? '' : association.NumTVA,
+        // Art. 261 : n° de TVA non imprimé, comme dans 4D ; un avoir suit la facture annulée
+        NumTVA: (
+          origine
+            ? Lignes.every((l) => l.MotifTVA.startsWith('261'))
+            : facturation.ExonerationTVA === '261'
+        )
+          ? ''
+          : association.NumTVA,
         Adresse1: n(association.Adresse1),
         Adresse2: n(association.Adresse2),
         CP: n(association.CP),
@@ -398,16 +547,63 @@ export class EmissionService {
         ExonerationTVA: facturation.ExonerationTVA,
         MotifExoneration: facturation.MotifExoneration,
       },
-      MoyenPaiement: facturation.MoyenPaiement,
-      Banque: n(facturation.Banque),
-      IBAN: facturation.IBAN,
-      BIC: facturation.BIC,
+      // Rien à payer sur un avoir : ni moyen de paiement, ni RIB de l'association
+      MoyenPaiement: origine ? '1' : facturation.MoyenPaiement,
+      Banque: origine ? '' : n(facturation.Banque),
+      IBAN: origine ? '' : facturation.IBAN,
+      BIC: origine ? '' : facturation.BIC,
+      ...(origine && {
+        Origine: {
+          Numero: origine.IDFacture,
+          Date: origine.DateEmission ? ecrireDate(origine.DateEmission) : '',
+        },
+        ARembourser: recuCentimes(origine),
+      }),
       Remarque: n(facture.Remarque ?? '').trim(),
       Mentions: mentions(n(facturation.Penalite).trim()),
       Logo,
-      ImageRib,
+      ImageRib: origine ? undefined : ImageRib,
     };
   }
+}
+
+/** Un avoir ne s'annule pas, et une facture ne s'annule qu'une fois. */
+function exigerAnnulable(facture: FactureLue): void {
+  if (facture.Statut < STATUT_EMISE) {
+    throw new ConflictException(
+      "Cette facture n'est pas émise : supprimer le brouillon",
+    );
+  }
+
+  if (facture.Type === TYPE_AVOIR) {
+    throw new ConflictException('Un avoir ne peut pas être annulé');
+  }
+
+  if (facture.Statut >= STATUT_ANNULEE || facture.oneAvoir) {
+    throw new ConflictException(
+      `Cette facture est déjà annulée${facture.oneAvoir ? ` par l'avoir ${facture.oneAvoir.IDFacture}` : ''}`,
+    );
+  }
+
+  if (!facture.oneRegroupement || facture.oneRegroupement.DateSuppression) {
+    throw new ConflictException(
+      'Avoir impossible : le client a été supprimé, son nom et son adresse ne figurent plus que dans le PDF de la facture',
+    );
+  }
+}
+
+/** Champs propres à l'avoir d'une facture. */
+function valeursAvoir(facture: FactureLue, motif: string) {
+  const date = facture.DateEmission
+    ? ` du ${ecrireDate(facture.DateEmission).split('-').reverse().join('/')}`
+    : '';
+  return {
+    Type: TYPE_AVOIR,
+    Statut: 0,
+    Acompte: new Prisma.Decimal(0),
+    // Mention expresse de l'annulation (BOI-TVA-DECLA-30-20-20-20)
+    Remarque: `Annulation de la facture ${facture.IDFacture}${date}. Motif : ${motif}`,
+  };
 }
 
 /** Points à vérifier par l'utilisateur, sans effet sur l'émission. */

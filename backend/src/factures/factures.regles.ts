@@ -8,9 +8,11 @@ export const STATUT_EMISE = 2;
 
 /**
  * Types BT-3 d'un brouillon : 380 facture, 386 facture d'acompte.
- * L'avoir (381) sera créé depuis la facture qu'il annule.
+ * L'avoir (381) est créé depuis la facture qu'il annule.
  */
 export const TYPES_FACTURE = [380, 386] as const;
+
+export const TYPE_AVOIR = 381;
 
 /** Plus grand montant accepté par la base (numeric(12,2)), en centimes. */
 export const MONTANT_MAX = 999_999_999_999;

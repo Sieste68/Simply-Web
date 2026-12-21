@@ -12,6 +12,7 @@ import {
   nomComplet,
 } from '../membres/membres.regles';
 import { ParametresService } from '../parametres/parametres.service';
+import type { MotifTVA } from '../parametres/tva.regles';
 import { tvaApplicable, tvaIncomplete } from '../parametres/tva.regles';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
@@ -30,10 +31,16 @@ import {
   STATUT_EMISE,
   totalLignes,
   Totaux,
+  TYPE_AVOIR,
+  TYPES_FACTURE,
 } from './factures.regles';
-import { STATUT_PARTIEL } from './reglements.regles';
+import {
+  resteCentimes,
+  STATUT_ANNULEE,
+  STATUT_PARTIEL,
+} from './reglements.regles';
 import type { Encaissements } from './reglements.service';
-import { ReglementsService, resteCentimes } from './reglements.service';
+import { ReglementsService } from './reglements.service';
 
 const CHAMPS_CLIENT = {
   PK_UUID: true,
@@ -54,6 +61,14 @@ const CHAMPS_LISTE = {
   RemiseCalculee: true,
   Acompte: true,
   allReglements: { select: { Montant: true } },
+  oneOrigine: {
+    select: {
+      PK_UUID: true,
+      IDFacture: true,
+      Acompte: true,
+      allReglements: { select: { Montant: true } },
+    },
+  },
   oneRegroupement: { select: CHAMPS_CLIENT },
 } satisfies Prisma.FacturesSelect;
 
@@ -84,7 +99,7 @@ export interface FactureListe {
   HT: number;
   TVA: number;
   TTC: number;
-  /** Reste à payer, acompte et règlements déduits. */
+  /** Reste à payer, acompte et règlements déduits ; avoir : reste à rembourser. */
   Reste: number;
 }
 
@@ -105,6 +120,10 @@ export interface FicheFacture extends FactureListe, Encaissements {
   Acompte: number;
   /** Reçu en cours ; 0 s'il n'y en a pas. */
   QuittanceNumero: number;
+  /** Avoir : facture qu'il annule. */
+  Origine: { PK_UUID: string; IDFacture: string } | null;
+  /** Facture annulée : son avoir. */
+  Avoir: { PK_UUID: string; IDFacture: string } | null;
   Remise: number;
   RemiseCalculee: number;
   Remarque: string;
@@ -147,7 +166,12 @@ export class FacturesService {
     if (dto.filtre === 'brouillons') {
       conditions.push({ Statut: { lt: STATUT_EMISE } });
     } else if (dto.filtre === 'impayees') {
-      conditions.push({ Statut: { in: [STATUT_EMISE, STATUT_PARTIEL] } });
+      conditions.push({
+        Statut: { in: [STATUT_EMISE, STATUT_PARTIEL] },
+        Type: { not: TYPE_AVOIR },
+      });
+    } else if (dto.filtre === 'avoirs') {
+      conditions.push({ Type: TYPE_AVOIR });
     }
 
     if (dto.membre) {
@@ -201,6 +225,7 @@ export class FacturesService {
         Remise: true,
         Remarque: true,
         QuittanceNumero: true,
+        oneAvoir: { select: { PK_UUID: true, IDFacture: true } },
         oneRegroupement: {
           select: {
             ...CHAMPS_CLIENT,
@@ -250,6 +275,11 @@ export class FacturesService {
       Remarque: facture.Remarque ?? '',
       Acompte: facture.Acompte.toNumber(),
       QuittanceNumero: facture.QuittanceNumero,
+      Origine: facture.oneOrigine && {
+        PK_UUID: facture.oneOrigine.PK_UUID,
+        IDFacture: facture.oneOrigine.IDFacture,
+      },
+      Avoir: facture.oneAvoir,
       ...(await this.reglements.lister(id)),
       Client: {
         Adresse: client?.allAdresses[0] ?? null,
@@ -328,6 +358,37 @@ export class FacturesService {
       await this.ecrireLignes(tx, PK_UUID, prepare.lignes);
     });
     return this.lire(PK_UUID);
+  }
+
+  /** Brouillon reprenant une facture annulée, pour la refaire corrigée (Facture_creationSuiteAnnulation). */
+  async refaire(id: string): Promise<FicheFacture> {
+    const f = await this.lire(id);
+
+    if (f.Statut !== STATUT_ANNULEE) {
+      throw new ConflictException(
+        'Seule une facture annulée peut être refaite',
+      );
+    }
+
+    if (!f.MembreUUID) {
+      throw new ConflictException("Cette facture n'a pas de client");
+    }
+
+    return this.creer({
+      MembreUUID: f.MembreUUID,
+      Type: f.Type as (typeof TYPES_FACTURE)[number],
+      Lignes: f.Lignes.map((l) => ({
+        CodeActivite: l.CodeActivite,
+        Description: l.Description,
+        Quantite: l.Quantite,
+        MontantHT: l.MontantHT,
+        TauxTVA: l.TauxTVA,
+        MotifTVA: l.MotifTVA as MotifTVA,
+      })),
+      Remise: f.Remise,
+      RemiseCalculee: f.RemiseCalculee,
+      Remarque: f.Remarque,
+    });
   }
 
   /** Remplace le type, les lignes, la remise et la remarque d'un brouillon. */

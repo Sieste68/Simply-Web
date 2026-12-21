@@ -227,6 +227,9 @@ model Factures {
   Reouverture DateTime? @db.Date // date nulle 4D -> NULL
   Reouv_commentaire String @default("") @db.VarChar(255)
   Type Int @default(0)
+  FactureOrigineUUID String? @unique @db.Char(32) // propre à Simply Web : facture annulée par cet avoir (à conserver si le schéma est régénéré)
+  oneOrigine Factures? @relation("Factures_FactureOrigineUUID", fields: [FactureOrigineUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  oneAvoir Factures? @relation("Factures_FactureOrigineUUID")
   oneRegroupement Membres? @relation("Factures_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   allReglements Reglements[] @relation("Reglements_FactureUUID")
   allLignesFactures LignesFacture[] @relation("LignesFacture_FactureUUID")

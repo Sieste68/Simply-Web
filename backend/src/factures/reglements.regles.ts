@@ -1,7 +1,14 @@
-import { proportion, STATUT_EMISE } from './factures.regles';
+import type { Prisma } from '../generated/prisma/client';
+import {
+  enCentimes,
+  proportion,
+  STATUT_EMISE,
+  TYPE_AVOIR,
+} from './factures.regles';
 
 export const STATUT_PARTIEL = 3;
 export const STATUT_PAYEE = 4;
+export const STATUT_ANNULEE = 5;
 
 /** `Documents.RefTable` des reçus (table Reglements dans 4D) : distingue le reçu du PDF de la facture. */
 export const TABLE_RECUS = 17;
@@ -32,16 +39,57 @@ export function statutSelonReglements(
   return nbReglements > 0 ? STATUT_PARTIEL : STATUT_EMISE;
 }
 
+interface Montants {
+  Type: number;
+  Statut: number;
+  TotalHT: Prisma.Decimal;
+  TotalTVA: Prisma.Decimal;
+  RemiseCalculee: Prisma.Decimal;
+  Acompte: Prisma.Decimal;
+  allReglements: { Montant: Prisma.Decimal }[];
+}
+
+const totalReglements = (f: Pick<Montants, 'allReglements'>) =>
+  f.allReglements.reduce((s, r) => s + enCentimes(r.Montant.toNumber()), 0);
+
+/** Déjà versé par le client, acompte compris, en centimes. */
+export const recuCentimes = (
+  f: Pick<Montants, 'Acompte' | 'allReglements'>,
+): number => enCentimes(f.Acompte.toNumber()) + totalReglements(f);
+
+/**
+ * Reste à payer, en centimes. Avoir : reste à rembourser, c'est-à-dire ce que le client avait versé
+ * sur la facture annulée. Facture annulée : rien.
+ */
+export function resteCentimes(
+  f: Montants & {
+    oneOrigine: Pick<Montants, 'Acompte' | 'allReglements'> | null;
+  },
+): number {
+  if (f.Statut === STATUT_ANNULEE) {
+    return 0;
+  }
+
+  if (f.Type === TYPE_AVOIR) {
+    return (f.oneOrigine ? recuCentimes(f.oneOrigine) : 0) - totalReglements(f);
+  }
+
+  return (
+    enCentimes(f.TotalHT.minus(f.RemiseCalculee).plus(f.TotalTVA).toNumber()) -
+    recuCentimes(f)
+  );
+}
+
 /** Texte du mouvement de caisse, sans le nom du client : il doit pouvoir disparaître de la base. */
 export function descriptionCaisse(
-  acompte: boolean,
+  nature: 'acompte' | 'reglement' | 'remboursement',
   /** Vide pour un brouillon. */
   numero: string,
   TypePaiement: string,
   NumeroCheque: string,
 ): string {
   const objet = numero
-    ? `${acompte ? 'Acompte facture ' : ''}${numero}`
+    ? `${{ acompte: 'Acompte facture ', reglement: '', remboursement: 'Remboursement, avoir ' }[nature]}${numero}`
     : 'Acompte (facture non émise)';
   return [objet, [TypePaiement, NumeroCheque].filter(Boolean).join(' ')]
     .filter(Boolean)

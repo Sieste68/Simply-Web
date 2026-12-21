@@ -23,9 +23,16 @@ import { formaterEuros } from '../montants';
 import { formaterTaux } from '../taux';
 import type { FicheFacture, Lien, MembreListe, TotauxFacture } from '../types';
 import { cheminPdf, confirmerEmission } from './emission';
-import { FenetreReglement, Reglements } from './Reglements';
+import { AnnulerFacture, LiensAvoir } from './Avoir';
+import { FenetreReglement, nommer, Reglements } from './Reglements';
 import { LignesFacture, type LigneSaisie } from './LignesFacture';
-import { STATUT_EMISE, STATUT_PAYEE, TYPES } from './statuts';
+import {
+  STATUT_ANNULEE,
+  STATUT_EMISE,
+  STATUT_PAYEE,
+  TYPE_AVOIR,
+  TYPES,
+} from './statuts';
 
 interface Saisie {
   MembreUUID?: string;
@@ -66,7 +73,7 @@ function pourCalcul({ Lignes, ValeurRemise, UniteRemise }: Saisie) {
 
 /** Brouillon de facture ; sans `id`, création. Une facture émise s'affiche sans se modifier. */
 export function FenetreFacture({
-  id,
+  id: idInitial,
   client,
   surFermeture,
   surEnregistrement,
@@ -78,6 +85,8 @@ export function FenetreFacture({
   surEnregistrement: () => void;
 }) {
   const { message, modal } = App.useApp();
+  /** Change en passant d'une facture à son avoir, ou l'inverse. */
+  const [id, setId] = useState(idInitial);
   const [facture, setFacture] = useState<FicheFacture>();
   // Change à chaque enregistrement : le formulaire repart des valeurs du serveur
   const [version, setVersion] = useState(0);
@@ -95,7 +104,10 @@ export function FenetreFacture({
       undefined,
       annulation.signal,
     )
-      .then(setFacture)
+      .then((lue) => {
+        setFacture(lue);
+        setVersion((v) => v + 1);
+      })
       .catch((e: unknown) => {
         if (!annulation.signal.aborted) setErreur(messageErreur(e));
       });
@@ -158,14 +170,48 @@ export function FenetreFacture({
             icon={ICONES.reglement}
             onClick={() => setAjout(true)}
           >
-            {emise ? 'Ajouter un règlement' : 'Ajouter un acompte'}
+            Ajouter un {nommer(facture)}
           </Button>
         )
       }
     >
       {erreur && <Alert type="error" showIcon title={erreur} />}
       {id && !facture && !erreur && <Spin />}
-      {emise && reglements}
+      {emise && (
+        <>
+          <LiensAvoir
+            facture={facture}
+            surOuverture={setId}
+            surRefaite={(brouillon) => {
+              setId(brouillon.PK_UUID);
+              actualiser(brouillon);
+            }}
+          />
+          <Flex gap={8} wrap style={{ marginBottom: 24 }}>
+            <Button
+              icon={ICONES.pdf}
+              href={cheminPdf(facture.PK_UUID)}
+              target="_blank"
+            >
+              Ouvrir le PDF
+            </Button>
+            {facture.Type !== TYPE_AVOIR && facture.Statut < STATUT_ANNULEE && (
+              <AnnulerFacture
+                facture={facture}
+                surAnnulation={(avoir) => {
+                  setId(avoir.PK_UUID);
+                  actualiser(avoir);
+                }}
+              />
+            )}
+          </Flex>
+          {/* Rien à montrer s'il n'y a rien à rembourser */}
+          {(facture.Type !== TYPE_AVOIR ||
+            facture.Reste > 0 ||
+            facture.Reglements.length > 0) &&
+            reglements}
+        </>
+      )}
       {(!id || facture) && (
         <Formulaire
           key={version}
@@ -188,7 +234,7 @@ export function FenetreFacture({
           surChangement={(aJour) => {
             changerReglements(aJour);
             message.success(
-              emise ? 'Règlement enregistré' : 'Acompte enregistré',
+              `${nommer(facture).replace(/^./, (c) => c.toUpperCase())} enregistré`,
             );
           }}
         />
@@ -365,18 +411,7 @@ function Formulaire({
           style={{ marginBottom: 16, whiteSpace: 'pre-line' }}
         />
       )}
-      {emise ? (
-        // Bouton hors de l'état grisé du formulaire
-        <Button
-          type="primary"
-          disabled={false}
-          icon={ICONES.pdf}
-          href={cheminPdf(facture.PK_UUID)}
-          target="_blank"
-        >
-          Ouvrir le PDF
-        </Button>
-      ) : (
+      {!emise && (
         <Flex gap={8} wrap>
           <Button
             type="primary"

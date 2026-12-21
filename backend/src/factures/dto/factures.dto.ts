@@ -30,7 +30,12 @@ const Identifiant = () =>
 const Decimal = (message: string) =>
   IsNumber({ maxDecimalPlaces: 2 }, { message });
 
-export const FILTRES_FACTURES = ['toutes', 'brouillons', 'impayees'] as const;
+export const FILTRES_FACTURES = [
+  'toutes',
+  'brouillons',
+  'impayees',
+  'avoirs',
+] as const;
 
 export class ListerFacturesDto {
   @IsOptional()
@@ -121,6 +126,23 @@ export class EmettreFactureDto {
   TTC: number;
 
   /** L'utilisateur accepte d'émettre la facture d'un client sans e-mail. */
+  @IsBoolean()
+  SansEmail: boolean;
+}
+
+export class AnnulerFactureDto {
+  /** Imprimé sur l'avoir. */
+  @Transformer(nettoyer)
+  @IsString()
+  @Matches(/\S/, { message: 'Le motif est obligatoire' })
+  @MaxLength(255)
+  Motif: string;
+
+  /** Somme à rembourser affichée à l'utilisateur : refus si un règlement a changé entre-temps. */
+  @Decimal('Le montant doit être un nombre à 2 décimales au plus')
+  ARembourser: number;
+
+  /** L'utilisateur accepte d'émettre l'avoir d'un client sans e-mail. */
   @IsBoolean()
   SansEmail: boolean;
 }

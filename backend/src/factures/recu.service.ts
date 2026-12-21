@@ -19,7 +19,7 @@ import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import { codePays } from './pays';
 import { nettoyerTexte as n } from './document-facture';
 import { caracteresAbsents, problemeImage } from './facture-pdf';
-import { enCentimes } from './factures.regles';
+import { enCentimes, TYPE_AVOIR } from './factures.regles';
 import { construireRecu } from './recu-pdf';
 import { STATUT_PAYEE, TABLE_RECUS } from './reglements.regles';
 
@@ -50,7 +50,7 @@ export class RecuService {
           await tx.$queryRaw`SELECT 1 FROM "Factures" WHERE "PK_UUID" = ${id} FOR UPDATE`;
           const facture = await this.lireFacture(tx, id);
 
-          if (facture.Statut !== STATUT_PAYEE) {
+          if (facture.Statut !== STATUT_PAYEE || facture.Type === TYPE_AVOIR) {
             throw new ConflictException(
               "Un reçu n'est possible que pour une facture entièrement payée",
             );

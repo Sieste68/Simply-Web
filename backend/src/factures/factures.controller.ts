@@ -12,6 +12,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import {
+  AnnulerFactureDto,
   CalculerFactureDto,
   CreerFactureDto,
   EmettreFactureDto,
@@ -19,7 +20,7 @@ import {
   ModifierFactureDto,
 } from './dto/factures.dto';
 import { enTeteTelechargement } from '../fichiers/fichiers.regles';
-import type { ControleFacture } from './emission.service';
+import type { ControleAvoir, ControleFacture } from './emission.service';
 import { EmissionService } from './emission.service';
 import type {
   FactureListe,
@@ -86,6 +87,26 @@ export class FacturesController {
   ): Promise<FicheFacture> {
     await this.emission.emettre(id, dto);
     return this.service.lire(id);
+  }
+
+  @Get(':id/avoir/controle')
+  controlerAvoir(@Param('id') id: string): Promise<ControleAvoir> {
+    return this.emission.controlerAvoir(id);
+  }
+
+  /** Annule la facture, sans retour en arrière ; renvoie l'avoir émis. */
+  @Post(':id/avoir')
+  async annuler(
+    @Param('id') id: string,
+    @Body() dto: AnnulerFactureDto,
+  ): Promise<FicheFacture> {
+    return this.service.lire(await this.emission.annuler(id, dto));
+  }
+
+  /** Nouveau brouillon à partir d'une facture annulée. */
+  @Post(':id/refaire')
+  refaire(@Param('id') id: string): Promise<FicheFacture> {
+    return this.service.refaire(id);
   }
 
   @Post()

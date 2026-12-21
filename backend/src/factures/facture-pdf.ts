@@ -183,7 +183,9 @@ export async function construirePdf(
     lignes(
       f.Numero ? `N° ${f.Numero}` : 'Brouillon à vérifier, sans valeur',
       `Date : ${jour(f.Date)}`,
-      `Échéance : ${jour(f.Echeance)}`,
+      f.Origine
+        ? `Annule la facture ${f.Origine.Numero} du ${jour(f.Origine.Date)}`
+        : `Échéance : ${jour(f.Echeance)}`,
     ),
     { width: LARGEUR_DROITE },
   );
@@ -287,7 +289,16 @@ export async function construirePdf(
     recap.push(['Acompte versé', montant(-f.Acompte)]);
   }
 
-  recap.push(['Net à payer', montant(t.TTC - f.Acompte), true]);
+  if (!f.Origine) {
+    recap.push(['Net à payer', montant(t.TTC - f.Acompte), true]);
+  } else {
+    // Dit aussi quand il n'y a rien : l'avoir annule alors seulement la dette du client
+    recap.push([
+      f.ARembourser ? 'Déjà versé, à vous rembourser' : 'À rembourser',
+      montant(f.ARembourser ?? 0),
+      true,
+    ]);
+  }
   y += 12;
   reserver(recap.length * 16 + 10);
 
@@ -321,7 +332,7 @@ export async function construirePdf(
     paragraphe(motifs.length > 1 ? `(${i + 1}) ${m.Texte}` : m.Texte, 9),
   );
 
-  if (f.MoyenPaiement !== '1') {
+  if (!f.Origine && f.MoyenPaiement !== '1') {
     paragraphe(`Paiement : ${libelleMoyen(f.MoyenPaiement)}`, 9);
   }
 
@@ -344,7 +355,8 @@ export async function construirePdf(
     y += 125;
   }
 
-  for (const m of f.Mentions) {
+  // Retard de paiement et escompte : sans objet sur un avoir, gardés dans le XML qui les exige
+  for (const m of f.Origine ? [] : f.Mentions) {
     paragraphe(m.Texte, 7.5);
   }
 

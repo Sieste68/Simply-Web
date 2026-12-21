@@ -9,6 +9,7 @@ const FILTRES = [
   { value: 'toutes', label: 'Toutes' },
   { value: 'brouillons', label: 'Brouillons' },
   { value: 'impayees', label: 'Non payées' },
+  { value: 'avoirs', label: 'Avoirs' },
 ];
 
 export function ListeFactures() {
