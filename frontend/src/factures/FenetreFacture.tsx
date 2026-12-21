@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import { formaterTaux } from '../taux';
@@ -27,6 +28,7 @@ import type {
   MembreListe,
   TotauxFacture,
 } from '../types';
+import { cheminPdf, confirmerEmission } from './emission';
 import { LignesFacture } from './LignesFacture';
 import { STATUT_EMISE, TYPES } from './statuts';
 
@@ -75,8 +77,10 @@ export function FenetreFacture({
   surFermeture: () => void;
   surEnregistrement: () => void;
 }) {
-  const { modal } = App.useApp();
+  const { message, modal } = App.useApp();
   const [facture, setFacture] = useState<FicheFacture>();
+  // Change à chaque enregistrement : le formulaire repart des valeurs du serveur
+  const [version, setVersion] = useState(0);
   const [erreur, setErreur] = useState<string>();
   const modifiee = useRef(false);
 
@@ -111,11 +115,20 @@ export function FenetreFacture({
     });
   };
 
-  const titre = !id
-    ? 'Nouvelle facture'
-    : facture && facture.Statut >= STATUT_EMISE
-      ? `${TYPES[facture.Type] ?? 'Facture'} ${facture.IDFacture}`
-      : 'Brouillon de facture';
+  /** Affiche la facture telle qu'enregistrée, et met la liste à jour. */
+  const actualiser = (enregistree: FicheFacture) => {
+    modifiee.current = false;
+    setFacture(enregistree);
+    setVersion((v) => v + 1);
+    surEnregistrement();
+  };
+
+  const titre =
+    !id && !facture
+      ? 'Nouvelle facture'
+      : facture && facture.Statut >= STATUT_EMISE
+        ? `${TYPES[facture.Type] ?? 'Facture'} ${facture.IDFacture}`
+        : 'Brouillon de facture';
 
   return (
     <Drawer open size={960} title={titre} onClose={fermer}>
@@ -123,10 +136,14 @@ export function FenetreFacture({
       {id && !facture && !erreur && <Spin />}
       {(!id || facture) && (
         <Formulaire
+          key={version}
           facture={facture}
           client={client}
+          estModifiee={() => modifiee.current}
           surModification={() => (modifiee.current = true)}
+          surActualisation={actualiser}
           surEnregistrement={() => {
+            message.success('Brouillon enregistré');
             surEnregistrement();
             surFermeture();
           }}
@@ -139,44 +156,98 @@ export function FenetreFacture({
 function Formulaire({
   facture,
   client,
+  estModifiee,
   surModification,
+  surActualisation,
   surEnregistrement,
 }: {
   facture?: FicheFacture;
   client?: Lien;
+  estModifiee: () => boolean;
   surModification: () => void;
+  /** Facture enregistrée ou émise, la fenêtre restant ouverte. */
+  surActualisation: (facture: FicheFacture) => void;
   surEnregistrement: () => void;
 }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm<Saisie>();
   const [erreur, setErreur] = useState<string>();
-  const [envoi, setEnvoi] = useState(false);
+  const [envoi, setEnvoi] = useState<'brouillon' | 'pdf' | 'emission'>();
   const unite = Form.useWatch('UniteRemise', form);
   const emise = facture !== undefined && facture.Statut >= STATUT_EMISE;
 
-  const enregistrer = async (saisie: Saisie) => {
-    setEnvoi(true);
-    setErreur(undefined);
+  const enregistrer = (saisie: Saisie) => {
     const corps = {
       ...pourCalcul(saisie),
       Type: saisie.Type,
       Remarque: saisie.Remarque,
     };
 
+    return facture
+      ? appeler<FicheFacture>('PUT', `/factures/${facture.PK_UUID}`, corps)
+      : appeler<FicheFacture>('POST', '/factures', {
+          ...corps,
+          MembreUUID: saisie.MembreUUID,
+        });
+  };
+
+  /** Une seule action à la fois ; son erreur s'affiche au-dessus des boutons. */
+  const executer = async (
+    action: NonNullable<typeof envoi>,
+    fonction: () => Promise<void>,
+  ) => {
+    setEnvoi(action);
+    setErreur(undefined);
+
     try {
-      await (facture
-        ? appeler('PUT', `/factures/${facture.PK_UUID}`, corps)
-        : appeler('POST', '/factures', {
-            ...corps,
-            MembreUUID: saisie.MembreUUID,
-          }));
-      message.success('Brouillon enregistré');
-      surEnregistrement();
+      await fonction();
     } catch (e) {
       setErreur(messageErreur(e));
-      setEnvoi(false);
+    } finally {
+      setEnvoi(undefined);
     }
   };
+
+  /** Saisie contrôlée, ou undefined si une zone est à corriger (signalée à l'écran). */
+  const lireSaisie = () =>
+    form.validateFields().catch(() => {
+      setErreur('Corrigez les zones signalées en rouge');
+      return undefined;
+    });
+
+  const apercu = async () => {
+    // Onglet ouvert pendant le clic : ouvert plus tard, le navigateur le bloquerait
+    const onglet = window.open('', '_blank');
+    await executer('pdf', async () => {
+      try {
+        const saisie = await lireSaisie();
+        if (!saisie) {
+          onglet?.close();
+          return;
+        }
+
+        const enregistree =
+          facture && !estModifiee() ? facture : await enregistrer(saisie);
+        if (onglet) onglet.location.href = cheminPdf(enregistree.PK_UUID);
+        else message.warning("Le navigateur a bloqué l'ouverture du PDF");
+        if (enregistree !== facture) surActualisation(enregistree);
+      } catch (e) {
+        onglet?.close();
+        throw e;
+      }
+    });
+  };
+
+  const emettre = () =>
+    executer('emission', async () => {
+      const saisie = await lireSaisie();
+      if (!saisie) return;
+      // Toujours enregistré : la TVA suit ainsi les paramètres du jour
+      const enregistree = await enregistrer(saisie);
+      const emise = await confirmerEmission(modal, enregistree);
+      if (emise) message.success(`Facture ${emise.IDFacture} émise`);
+      surActualisation(emise ?? enregistree);
+    });
 
   return (
     <Form<Saisie>
@@ -186,7 +257,12 @@ function Formulaire({
       disabled={emise}
       initialValues={valeurs(facture, client)}
       onValuesChange={surModification}
-      onFinish={enregistrer}
+      onFinish={(saisie) =>
+        executer('brouillon', async () => {
+          await enregistrer(saisie);
+          surEnregistrement();
+        })
+      }
     >
       {facture ? <Client facture={facture} /> : <ChoixClient impose={client} />}
       <Form.Item name="Type" label="Type">
@@ -244,18 +320,48 @@ function Formulaire({
           type="error"
           showIcon
           title={erreur}
-          style={{ marginBottom: 16 }}
+          style={{ marginBottom: 16, whiteSpace: 'pre-line' }}
         />
       )}
-      {!emise && (
+      {emise ? (
+        // Bouton hors de l'état grisé du formulaire
         <Button
           type="primary"
-          htmlType="submit"
-          icon={ICONES.enregistrer}
-          loading={envoi}
+          disabled={false}
+          icon={ICONES.pdf}
+          href={cheminPdf(facture.PK_UUID)}
+          target="_blank"
         >
-          Enregistrer le brouillon
+          Ouvrir le PDF
         </Button>
+      ) : (
+        <Flex gap={8} wrap>
+          <Button
+            type="primary"
+            htmlType="submit"
+            icon={ICONES.enregistrer}
+            loading={envoi === 'brouillon'}
+            disabled={envoi && envoi !== 'brouillon'}
+          >
+            Enregistrer le brouillon
+          </Button>
+          <Button
+            icon={ICONES.pdf}
+            loading={envoi === 'pdf'}
+            disabled={envoi && envoi !== 'pdf'}
+            onClick={apercu}
+          >
+            Aperçu PDF
+          </Button>
+          <Button
+            icon={ICONES.emettre}
+            loading={envoi === 'emission'}
+            disabled={envoi && envoi !== 'emission'}
+            onClick={emettre}
+          >
+            Émettre la facture
+          </Button>
+        </Flex>
       )}
     </Form>
   );
@@ -264,6 +370,30 @@ function Formulaire({
 /** Client d'une facture enregistrée, avec ce qui lui manque pour l'émission. */
 function Client({ facture }: { facture: FicheFacture }) {
   const { Adresse, Email, SIREN } = facture.Client;
+
+  // Émise : la fiche du client a pu changer depuis, seul le PDF fait foi
+  if (facture.Statut >= STATUT_EMISE) {
+    return (
+      <Descriptions
+        size="small"
+        column={{ xs: 1, md: 2 }}
+        style={{ marginBottom: 16 }}
+        items={[
+          {
+            key: 'client',
+            label: 'Client',
+            children: facture.NomClient || 'Client supprimé (nom dans le PDF)',
+          },
+          {
+            key: 'date',
+            label: "Date d'émission",
+            children: dateFr(facture.DateEmission),
+          },
+        ]}
+      />
+    );
+  }
+
   const manques = [
     !Adresse && 'adresse de facturation',
     !Email && 'adresse e-mail',
@@ -279,7 +409,7 @@ function Client({ facture }: { facture: FicheFacture }) {
           {
             key: 'client',
             label: 'Client',
-            children: facture.NomClient || 'Client supprimé',
+            children: facture.NomClient,
           },
           { key: 'email', label: 'E-mail', children: Email ?? '-' },
           {
@@ -298,7 +428,7 @@ function Client({ facture }: { facture: FicheFacture }) {
           ...(SIREN ? [{ key: 'siren', label: 'SIREN', children: SIREN }] : []),
         ]}
       />
-      {facture.Statut < STATUT_EMISE && manques.length > 0 && (
+      {manques.length > 0 && (
         <Alert
           type="warning"
           showIcon

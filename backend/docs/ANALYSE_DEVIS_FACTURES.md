@@ -1,6 +1,6 @@
 # Devis et factures — analyse de 4D (21/12/2026)
 
-Lecture seule de `Simply Assov20`. Décisions A à E prises ; étapes 1 (essai technique) et 2 (brouillons) faites.
+Lecture seule de `Simply Assov20`. Décisions A à E prises ; étapes 1 (essai technique), 2 (brouillons) et 3 (émission) faites.
 
 ## Fonctionnement dans 4D
 
@@ -55,7 +55,7 @@ Lecture seule de `Simply Assov20`. Décisions A à E prises ; étapes 1 (essai t
 ## Étapes proposées
 1. ~~**Essai technique**~~ (réussi, voir plus bas) : PDF Factur-X d'un exemple produit par le serveur Node, validé (veraPDF et règles EN 16931). Aucun écran.
 2. ~~**Brouillons**~~ (fait) : liste, fiche, lignes, remise, totaux, suppression d'un brouillon ; onglet Factures du membre.
-3. **Émission** : contrôles, numéro + PDF + scellement en une seule opération (tout ou rien), facture ensuite non modifiable.
+3. ~~**Émission**~~ (fait, 7 factures émises par l'application conformes aux mêmes outils) : contrôles, numéro + PDF + scellement en une seule opération, facture ensuite non modifiable.
 4. **Règlements** : paiements, acompte, mouvement de caisse, reçu, filtre « factures non payées ».
 5. **Avoirs** : annulation d'une facture émise, avec référence.
 6. **Devis** : saisie, PDF, accepté/refusé, conversion en facture.

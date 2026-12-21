@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
@@ -105,6 +106,16 @@ export class ModifierFactureDto extends CalculerFactureDto {
   @IsString()
   @MaxLength(1000, { message: 'La remarque fait 1 000 caractères au plus' })
   Remarque: string;
+}
+
+export class EmettreFactureDto {
+  /** Total TTC affiché à l'utilisateur : l'émission est refusée s'il a changé. */
+  @Decimal('Le total doit être un nombre à 2 décimales au plus')
+  TTC: number;
+
+  /** L'utilisateur accepte d'émettre la facture d'un client sans e-mail. */
+  @IsBoolean()
+  SansEmail: boolean;
 }
 
 export class CreerFactureDto extends ModifierFactureDto {

@@ -29,7 +29,8 @@ export class FichiersService {
     const chemin = `${dossier}/${nom.slice(0, 2)}/${nom}`;
     const absolu = this.absolu(chemin);
     await mkdir(dirname(absolu), { recursive: true, mode: 0o700 });
-    await writeFile(absolu, contenu, { flag: 'wx', mode: 0o600 });
+    // `flush` : écrit sur le disque avant que la base ne s'y réfère, même en cas de coupure
+    await writeFile(absolu, contenu, { flag: 'wx', mode: 0o600, flush: true });
     return chemin;
   }
 

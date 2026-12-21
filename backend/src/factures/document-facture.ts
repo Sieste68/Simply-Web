@@ -1,0 +1,120 @@
+import { MOYENS_PAIEMENT } from '../parametres/parametres.regles';
+import type { Facturation } from '../parametres/parametres.service';
+import type { Totaux } from './factures.regles';
+
+/** Vendeur ou client, tel qu'imprimé sur la facture. */
+export interface Partie {
+  Nom: string;
+  SIREN: string;
+  NumTVA: string;
+  Adresse1: string;
+  Adresse2: string;
+  CP: string;
+  Ville: string;
+  /** Nom du pays, imprimé s'il n'est pas la France. */
+  Pays: string;
+  /** Code ISO à deux lettres ; null si le pays n'est pas reconnu. */
+  CodePays: string | null;
+  Email: string;
+}
+
+export interface LigneDocument {
+  CodeActivite: string;
+  Description: string;
+  Quantite: number;
+  /** HT, en centimes. */
+  PrixUnitaire: number;
+  TauxTVA: number;
+}
+
+/** Contenu complet d'une facture : seule source du PDF et du XML, qui disent donc la même chose. */
+export interface DocumentFacture {
+  /** Vide pour un brouillon. */
+  Numero: string;
+  Type: number;
+  /** Format AAAA-MM-JJ. */
+  Date: string;
+  Echeance: string;
+  Vendeur: Partie;
+  SIRET: string;
+  APE: string;
+  Assurance: string;
+  Client: Partie;
+  Lignes: LigneDocument[];
+  /** En centimes. */
+  Totaux: Totaux;
+  /** Déjà versé, en centimes. */
+  Acompte: number;
+  Exoneration: Facturation['ExonerationTVA'];
+  MoyenPaiement: string;
+  Banque: string;
+  IBAN: string;
+  BIC: string;
+  Remarque: string;
+  /** Mentions obligatoires (BR-FR-05), avec leur code BT-21. */
+  Mentions: { Code: 'PMT' | 'PMD' | 'AAB'; Texte: string }[];
+  Logo?: Buffer;
+  ImageRib?: Buffer;
+}
+
+export const TITRES: Record<number, string> = {
+  380: 'Facture',
+  386: "Facture d'acompte",
+};
+
+/** Motifs BT-120 et codes BT-121. */
+export const MOTIFS_EXONERATION = {
+  '293B': {
+    Code: 'VATEX-FR-FRANCHISE',
+    Texte: 'TVA non applicable, art. 293 B du CGI',
+  },
+  '261': {
+    Code: 'VATEX-FR-CGI261-7',
+    Texte: 'Exonération de TVA, article 261, 7-1°-a du CGI',
+  },
+} as const;
+
+/** Mêmes textes que dans 4D ; `penalite` remplace celui des pénalités s'il est renseigné. */
+export function mentions(penalite: string): DocumentFacture['Mentions'] {
+  return [
+    {
+      Code: 'PMT',
+      Texte:
+        "Tout retard de paiement entraîne de plein droit le versement d'une indemnité forfaitaire pour frais de recouvrement d'un montant de 40 euros (articles L441-10 et D441-5 du Code de commerce).",
+    },
+    {
+      Code: 'PMD',
+      Texte:
+        penalite ||
+        "En cas de retard de paiement, des pénalités de retard sont exigibles le jour suivant la date de règlement figurant sur la facture. Leur taux est égal à 3 fois le taux d'intérêt légal en vigueur (article L441-10 du Code de commerce).",
+    },
+    { Code: 'AAB', Texte: 'Escompte pour paiement anticipé : néant.' },
+  ];
+}
+
+/** Libellé BT-82, sans la note entre parenthèses destinée à celui qui règle les paramètres. */
+export function libelleMoyen(code: string): string {
+  const moyen = MOYENS_PAIEMENT.find((m) => m.Code === code);
+  return (moyen ?? MOYENS_PAIEMENT[0]).Libelle.replace(/ \(.*\)$/, '');
+}
+
+/** Échéance : 30 jours après l'émission (Facture_dateEcheance). */
+export function echeance(date: string): string {
+  const jour = new Date(`${date}T00:00:00Z`);
+  jour.setUTCDate(jour.getUTCDate() + 30);
+  return jour.toISOString().slice(0, 10);
+}
+
+/**
+ * Texte prêt pour le PDF et le XML : caractères invisibles retirés,
+ * espaces et tirets rares remplacés par ceux que contient la police.
+ */
+export function nettoyerTexte(texte: string): string {
+  return texte
+    .normalize('NFC')
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(/\t/g, ' ')
+    .replace(/[\u2000-\u200A\u202F\u205F\u3000]/g, '\u00a0')
+    .replace(/[\u2010\u2011]/g, '-')
+    .replace(/[^\n\P{Cc}]|[\u00AD\p{Cf}\uFE00-\uFE0F]/gu, '');
+}

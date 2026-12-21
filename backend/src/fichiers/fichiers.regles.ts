@@ -44,11 +44,14 @@ export function decouperNom(nomRecu: string): {
   };
 }
 
-/** En-tête de téléchargement, accents compris (RFC 5987). */
-export function enTeteTelechargement(nom: string): string {
+/** En-tête de téléchargement ou d'affichage, accents compris (RFC 5987). */
+export function enTeteTelechargement(
+  nom: string,
+  mode: 'attachment' | 'inline' = 'attachment',
+): string {
   const code = encodeURIComponent(nom).replace(
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename*=UTF-8''${code}`;
+  return `${mode}; filename*=UTF-8''${code}`;
 }

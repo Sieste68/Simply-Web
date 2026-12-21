@@ -4,6 +4,7 @@ import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import type { FactureListe } from '../types';
+import { cheminPdf } from './emission';
 import { Statut, STATUT_EMISE, TYPES } from './statuts';
 
 /** Liste de factures, avec leurs totaux : écran Factures et fiche du membre. */
@@ -134,14 +135,25 @@ export function TableFactures({
                 </Button>
               </>
             ) : (
-              <Button
-                type="link"
-                size="small"
-                icon={ICONES.afficher}
-                onClick={() => surOuverture(f.PK_UUID)}
-              >
-                Afficher
-              </Button>
+              <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.afficher}
+                  onClick={() => surOuverture(f.PK_UUID)}
+                >
+                  Afficher
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.pdf}
+                  href={cheminPdf(f.PK_UUID)}
+                  target="_blank"
+                >
+                  PDF
+                </Button>
+              </>
             ),
         },
       ]}

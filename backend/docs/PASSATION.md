@@ -138,7 +138,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité).
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
 - Fiche membre : onglets Activités (participations) et Factures.
-- Factures (`src/factures`) : liste avec totaux, recherche, saisie d'un brouillon, totaux en direct.
+- Factures (`src/factures`) : liste avec totaux, recherche, saisie d'un brouillon, totaux en direct, aperçu PDF, émission.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
 ## Fichiers (`src/fichiers`)
@@ -208,9 +208,9 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
   Écart avec 4D : titres de colonnes en clair, colonne « Inscrits » ajoutée.
 
-## Module Factures (étapes 1 et 2 faites, `src/factures`)
+## Module Factures (étapes 1 à 3 faites, `src/factures`)
 - Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
-- Fait : **brouillons** seulement. Reste : émission, règlements, avoirs, devis, envoi (étapes 3 à 7).
+- Fait : brouillons et **émission**. Reste : règlements, avoirs, devis, envoi (étapes 4 à 7).
 - Routes : `GET /factures` (`filtre` = `toutes`, `brouillons` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
   (calcul sans enregistrer), `GET`, `PUT`, `DELETE /factures/:id`, `POST`. `PUT` et `DELETE` refusés (409) dès `Statut` ≥ 2.
 - Client : toujours le « Facturation à » du membre choisi ; non modifiable ensuite. Fiche membre : factures du payeur.
@@ -218,15 +218,27 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   `Factures.TotalHT` = total **avant** remise (4D) ; l'API renvoie `HT` après remise. `Remise` (%) non nulle : fixe `RemiseCalculee`.
 - Même activité choisie de nouveau : quantité + 1, fait par l'interface (4D ajoute une ligne) ; si code, description, prix ou TVA
   diffèrent, nouvelle ligne. Lignes libres jamais regroupées.
-- « Imprimer » la facture (étape 3) = créer le **PDF Factur-X conforme, XML inclus** (précisé par l'utilisateur le 21/12/2026).
-- `DateEmission` d'un brouillon = jour de création ; **à remplacer par le jour de l'émission** (numérotation chronologique).
+- `DateEmission` d'un brouillon = jour de création, remplacé par le jour de l'émission.
+- **Émission** (`emission.service.ts`), sans retour en arrière ; « imprimer » = créer le PDF Factur-X, XML inclus (utilisateur, 21/12/2026) :
+  - `GET /factures/:id/controle` (`Problemes` bloquants, `SansEmail`, `Avertissements`), `POST /factures/:id/emission` (`TTC` affiché,
+    refus s'il a changé ; `SansEmail` accepté ou non), `GET /factures/:id/pdf` (émise : fichier enregistré ; brouillon : épreuve marquée
+    « BROUILLON », sans XML ni numéro).
+  - Tout ou rien, dans une transaction : contrôles (`controles.ts`), numéro `AAAA-NNNNN` (verrou, plus grand + 1, repart à 1 chaque
+    année), PDF écrit sur le disque et dans `Documents` (`RefTable` 16, `Nom` = numéro, **sans le nom du client**), totaux, sceau.
+    Refusée si la dernière facture est datée après le jour du serveur. **Fuseau horaire à régler dans Docker** (`TZ=Europe/Paris`).
+  - `document-facture.ts` : contenu unique dont viennent le PDF (`facture-pdf.ts`, `pdfkit`) et le XML (`facturx-xml.ts`).
+  - Sceau (`sceau.ts`, `Checksum` = `v1:` + SHA-256) : données, lignes, PDF et sceau de la facture précédente. Contrôle à l'étape 7.
+    **Ne pas changer sa composition** sans passer à `v2`.
+  - Écarts avec 4D : adresse du client obligatoire ; pays converti en code (`pays.ts`, inconnu = refus) ; échéance à 30 jours comme
+    dans 4D, non enregistrée. Taux 0 % sans exonération refusé, comme dans 4D. Logo en couleurs CMJN refusé (PDF/A).
+  - Cadre BT-23 toujours `S1` (services), comme dans 4D : confirmé le 21/12/2026 (prestations, formations, activités sportives ;
+    aucune vente de biens).
 - `IDFacture` d'un brouillon : « Brouillon - nom », comme dans 4D ; non affiché.
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesFacture.Ordre` (rang ; à la reprise 4D, à remplir) et
   `Membres.SIREN` (contrôlé, effacé à la suppression du membre).
 - Écarts avec 4D : prix négatif et quantité nulle refusés dès la saisie ; type 380 ou 386 (**factures d'acompte utilisées**,
-  confirmé le 21/12/2026) ; à prévoir : cadre BT-23 propre à l'acompte (4D envoie toujours S1), déduction d'une facture d'acompte sur la
-  facture finale. Acompte simple (sans facture) à l'étape 4. Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
-- À contrôler à l'émission : taux à 0 sans exonération, adresse et e-mail du client, caractères hors police (voir l'analyse).
+  confirmé le 21/12/2026 ; `S1` accepté par les règles françaises) ; à prévoir : déduction d'une facture d'acompte sur la facture
+  finale (cadre `S4`). Acompte simple (sans facture) à l'étape 4. Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.

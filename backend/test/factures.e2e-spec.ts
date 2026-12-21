@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -19,6 +22,7 @@ describe('Factures (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let cookie: string;
+  let dossier: string;
 
   const http = () => request(app.getHttpServer());
   const appel = (
@@ -62,6 +66,8 @@ describe('Factures (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    dossier = await mkdtemp(join(tmpdir(), 'factures-'));
+    process.env.DOSSIER_FICHIERS = dossier;
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -79,6 +85,7 @@ describe('Factures (e2e)', () => {
     await prisma.reglements.deleteMany();
     await prisma.lignesFacture.deleteMany();
     await prisma.factures.deleteMany();
+    await prisma.documents.deleteMany();
     await prisma.contacts.deleteMany();
     await prisma.adresses.deleteMany();
     // Les membres se référencent entre eux : liens retirés avant la suppression
@@ -113,6 +120,7 @@ describe('Factures (e2e)', () => {
     // Les autres fichiers de tests ne vident pas ces tables
     if (prisma) await vider();
     await app?.close();
+    if (dossier) await rm(dossier, { recursive: true });
   });
 
   it('exige une connexion', async () => {
@@ -333,5 +341,192 @@ describe('Factures (e2e)', () => {
       where: { PK_UUID: id },
     });
     expect(fiche.SIREN).toBe('');
+  });
+
+  describe('émission', () => {
+    const TTC = 199.45;
+    const emettre = (id: string, corps: object = {}) =>
+      appel('post', `/factures/${id}/emission`, {
+        TTC,
+        SansEmail: false,
+        ...corps,
+      });
+    const nbPdf = async () =>
+      (await readdir(dossier, { recursive: true, withFileTypes: true })).filter(
+        (e) => e.isFile(),
+      ).length;
+    const reglerAssociation = () =>
+      appel('put', '/parametres/association', {
+        Nom: 'Club Essai',
+        Adresse1: '1 rue haute',
+        Adresse2: '',
+        CP: '68000',
+        Ville: 'Colmar',
+        Email: 'club@exemple.fr',
+        SIRET: '73282932000074',
+        APE: '',
+      }).expect(200);
+    const client = async (email = true) => {
+      const id = await membre({ Nom: 'Martin', Prenom: 'Anne' });
+      await appel('post', `/membres/${id}/adresses`, {
+        Adresse1: '2 rue basse',
+        Adresse2: '',
+        CP: '67000',
+        Ville: 'Strasbourg',
+        Pays: 'France',
+      }).expect(201);
+
+      if (email) {
+        await appel('post', `/membres/${id}/contacts`, {
+          Nature: 'Mail perso',
+          Coordonnee: 'anne@exemple.fr',
+          Principal: true,
+        }).expect(201);
+      }
+
+      return id;
+    };
+
+    it('signale ce qui manque, puis refuse d’émettre sans rien enregistrer', async () => {
+      const avant = await nbPdf();
+      const f = await creer(await membre({ Entreprise: 'Club' }));
+      const { body } = await appel(
+        'get',
+        `/factures/${f.PK_UUID}/controle`,
+      ).expect(200);
+      expect(body.SansEmail).toBe(true);
+      expect(body.Avertissements.join()).toContain('SIREN');
+      const texte = body.Problemes.join('\n');
+      expect(texte).toContain('SIRET');
+      expect(texte).toContain('Adresse de facturation');
+      const refus = await emettre(f.PK_UUID, { SansEmail: true }).expect(409);
+      expect(refus.body.message).toContain('SIRET');
+      expect(await prisma.documents.count()).toBe(0);
+      expect((await prisma.factures.findFirstOrThrow()).Statut).toBe(0);
+      expect(await nbPdf()).toBe(avant);
+      // L'épreuve reste possible, sans XML
+      const epreuve = await appel('get', `/factures/${f.PK_UUID}/pdf`)
+        .buffer(true)
+        .expect(200)
+        .expect('Content-Type', 'application/pdf');
+      expect(epreuve.body.toString('latin1')).toMatch(/^%PDF-/);
+      expect(epreuve.body.toString('latin1')).not.toContain('factur-x');
+    });
+
+    it('émet une facture : numéro, PDF Factur-X, sceau ; elle est ensuite figée', async () => {
+      await reglerAssociation();
+      const id = await client();
+      const f = await creer(id);
+      await prisma.factures.updateMany({
+        data: { DateEmission: new Date('2020-01-01') },
+      });
+      await emettre(f.PK_UUID, { TTC: 199.44 })
+        .expect(409)
+        .expect((r) => expect(r.body.message).toContain('a changé'));
+      await emettre(f.PK_UUID, { SansEmail: 'oui' }).expect(400);
+      const { body } = await emettre(f.PK_UUID).expect(200);
+      const annee = new Date().getFullYear();
+      expect(body).toMatchObject({
+        IDFacture: `${annee}-00001`,
+        Statut: 2,
+        TTC,
+      });
+      expect(body.DateEmission).not.toBe('2020-01-01');
+      const { Checksum } = await prisma.factures.findFirstOrThrow();
+      expect(Checksum).toMatch(/^v1:[0-9a-f]{64}$/);
+      const lire = () =>
+        appel('get', `/factures/${f.PK_UUID}/pdf`).buffer(true).expect(200);
+      const pdf = await lire();
+      expect(pdf.headers['content-disposition']).toContain(`${annee}-00001`);
+      expect(pdf.body.toString('latin1')).toContain('factur-x.xml');
+      await emettre(f.PK_UUID).expect(409);
+      await appel('get', `/factures/${f.PK_UUID}/controle`).expect(409);
+      await appel('put', `/factures/${f.PK_UUID}`, saisie()).expect(409);
+      await appel('delete', `/factures/${f.PK_UUID}`).expect(409);
+      // Le client peut disparaître : la facture et son PDF restent, à l'identique
+      await appel('delete', `/membres/${id}`).expect(204);
+      expect((await lire()).body.equals(pdf.body)).toBe(true);
+      const document = await prisma.documents.findFirstOrThrow();
+      expect(document).toMatchObject({ Nom: `${annee}-00001`, RefTable: 16 });
+      await http().get(`/factures/${f.PK_UUID}/pdf`).expect(401);
+    });
+
+    it('demande un accord pour un client sans e-mail', async () => {
+      await reglerAssociation();
+      const f = await creer(await client(false));
+      const refus = await emettre(f.PK_UUID).expect(409);
+      expect(refus.body.message).toContain('e-mail');
+      await emettre(f.PK_UUID, { SansEmail: true }).expect(200);
+    });
+
+    it('émet plusieurs factures en même temps sans doublon ni trou', async () => {
+      await reglerAssociation();
+      const id = await client();
+      const ids: string[] = [];
+      for (let i = 0; i < 6; i++) ids.push((await creer(id)).PK_UUID);
+      const reponses = await Promise.all(
+        [...ids, ids[0]].map((f) => emettre(f)),
+      );
+      expect(reponses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        200, 200, 200, 200, 200, 200, 409,
+      ]);
+      const factures = await prisma.factures.findMany({
+        orderBy: { IDFacture: 'asc' },
+      });
+      expect(factures.map((f) => f.IDFacture.slice(5))).toEqual([
+        '00001',
+        '00002',
+        '00003',
+        '00004',
+        '00005',
+        '00006',
+      ]);
+      expect(new Set(factures.map((f) => f.Checksum)).size).toBe(6);
+      expect(await prisma.documents.count()).toBe(6);
+    });
+
+    it('n’attribue aucun numéro et ne laisse aucun fichier si la base échoue', async () => {
+      await reglerAssociation();
+      const id = await client();
+      const f = await creer(id);
+      const avant = await nbPdf();
+      await prisma.$executeRawUnsafe(
+        `ALTER TABLE "Factures" ADD CONSTRAINT essai CHECK ("Checksum" = '') NOT VALID`,
+      );
+
+      try {
+        await emettre(f.PK_UUID).expect(500);
+      } finally {
+        await prisma.$executeRawUnsafe(
+          'ALTER TABLE "Factures" DROP CONSTRAINT essai',
+        );
+      }
+
+      expect(await nbPdf()).toBe(avant);
+      expect(await prisma.documents.count()).toBe(0);
+      expect(await prisma.factures.findFirstOrThrow()).toMatchObject({
+        Statut: 0,
+        IDFacture: 'Brouillon - MARTIN Anne',
+      });
+      // Le numéro n'est pas perdu
+      const { body } = await emettre(f.PK_UUID).expect(200);
+      expect(body.IDFacture).toMatch(/-00001$/);
+    });
+
+    it('refuse si la dernière facture est datée du futur', async () => {
+      await reglerAssociation();
+      const id = await client();
+      const f = await creer(id);
+      await prisma.factures.create({
+        data: {
+          PK_UUID: 'E'.repeat(32),
+          IDFacture: '2999-00001',
+          Statut: 2,
+          DateEmission: new Date('2999-01-01'),
+        },
+      });
+      const refus = await emettre(f.PK_UUID).expect(409);
+      expect(refus.body.message).toContain('date du serveur');
+    });
   });
 });

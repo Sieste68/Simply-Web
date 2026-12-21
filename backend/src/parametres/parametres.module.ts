@@ -16,6 +16,6 @@ import { ParametresService } from './parametres.service';
     ImagesParametresService,
     FichiersService,
   ],
-  exports: [ParametresService],
+  exports: [ParametresService, ImagesParametresService],
 })
 export class ParametresModule {}

@@ -161,6 +161,14 @@ export interface FactureListe {
   TTC: number;
 }
 
+/** Ce qu'il faut savoir avant d'émettre un brouillon. */
+export interface ControleFacture {
+  /** Empêchent l'émission. */
+  Problemes: string[];
+  SansEmail: boolean;
+  Avertissements: string[];
+}
+
 export interface LigneFacture {
   CodeActivite: string;
   Description: string;

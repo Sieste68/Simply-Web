@@ -112,7 +112,7 @@ export interface FicheFacture extends FactureListe {
   Totaux: TotauxEuros;
 }
 
-/** Factures en préparation. L'émission, les règlements et les avoirs viendront ensuite. */
+/** Lecture des factures et saisie des brouillons ; l'émission est dans EmissionService. */
 @Injectable()
 export class FacturesService {
   constructor(
