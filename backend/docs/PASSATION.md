@@ -207,6 +207,9 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
   Écart avec 4D : titres de colonnes en clair, colonne « Inscrits » ajoutée.
 
+## Devis et factures (analysés, essai Factur-X réussi, aucun écran)
+- Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de commencer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
+
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
 - Conséquence : la sauvegarde ne peut pas être chiffrée avec `CLE_CHIFFREMENT` elle-même (la clé serait enfermée dedans).
