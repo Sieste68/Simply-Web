@@ -1,5 +1,6 @@
-import { Alert, Form, InputNumber, Switch } from 'antd';
+import { Alert, Form, InputNumber, Select, Switch } from 'antd';
 import type { Options as ValeursOptions } from '../options';
+import { MOIS } from '../saisons';
 import { Formulaire } from './Formulaire';
 
 type Saisie = ValeursOptions;
@@ -15,6 +16,19 @@ export function Options() {
             title="Les choix sur le bureau, les dons et les Post-it s'appliqueront quand ces modules seront ajoutés."
             style={{ marginBottom: 16 }}
           />
+          <Form.Item
+            name="DebutSaison"
+            label="Début de la saison de gestion"
+            extra="Repris par les graphiques et par les périodes proposées en caisse, années passées comprises. Janvier : année civile. Le numéro des factures repart toujours à 1 en janvier."
+          >
+            <Select
+              style={{ width: 200 }}
+              options={MOIS.map(({ value, label }) => ({
+                value,
+                label: `1er ${label}`,
+              }))}
+            />
+          </Form.Item>
           <Interrupteur
             name="DevisActif"
             label="Gestion des devis"

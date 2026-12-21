@@ -27,6 +27,8 @@ import type { Mouvement } from '../types';
 import { useListe } from '../useListe';
 import { ChampPeriode } from './ChampPeriode';
 import { Corrections } from './Corrections';
+import { Graphique } from './Graphique';
+import { Imputations } from './Imputations';
 import { Justificatifs } from './Justificatifs';
 import { FenetreInverse, FenetreVerification } from './Verification';
 import { FenetreClassement, FenetreMouvement } from './FenetreMouvement';
@@ -65,7 +67,7 @@ type Fenetre =
     }
   | { genre: 'facture'; id: string }
   | { genre: 'verification'; mouvements: Mouvement[] }
-  | { genre: 'corrections' };
+  | { genre: 'corrections' | 'imputations' | 'graphique' };
 
 /** Journal des recettes et des dépenses, tous moyens de paiement confondus. */
 export function ListeCaisse() {
@@ -119,6 +121,18 @@ export function ListeCaisse() {
           Caisse
         </Typography.Title>
         <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.graphique}
+            onClick={() => setFenetre({ genre: 'graphique' })}
+          >
+            Graphique
+          </Button>
+          <Button
+            icon={ICONES.classer}
+            onClick={() => setFenetre({ genre: 'imputations' })}
+          >
+            Imputations
+          </Button>
           <Button
             icon={ICONES.historique}
             onClick={() => setFenetre({ genre: 'corrections' })}
@@ -391,6 +405,17 @@ export function ListeCaisse() {
           id={fenetre.id}
           surFermeture={fermer}
           surEnregistrement={actualiser}
+        />
+      )}
+      {fenetre?.genre === 'graphique' && <Graphique surFermeture={fermer} />}
+      {fenetre?.genre === 'imputations' && (
+        <Imputations
+          surFermeture={fermer}
+          surChangement={() => {
+            // Le code choisi dans le filtre n'existe peut-être plus
+            setImputation('');
+            actualiser();
+          }}
         />
       )}
       {fenetre?.genre === 'corrections' && (

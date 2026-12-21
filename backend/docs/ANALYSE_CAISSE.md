@@ -1,6 +1,6 @@
 # Caisse — analyse de 4D (21/12/2026)
 
-Lecture seule de `Simply Assov20`. Décisions A à E prises (fin du document) ; étapes 1 à 3 faites.
+Lecture seule de `Simply Assov20`. Décisions A à E prises (fin du document) ; étapes 1 à 4 faites.
 
 ## Fonctionnement dans 4D
 « Caisse » est le journal de **toutes** les recettes et dépenses (chèque, virement, CB, espèces), pas seulement les espèces.
@@ -63,7 +63,7 @@ totaux HT, TVA et TTC (recettes - dépenses) ; ajouter, dupliquer, exporter, gra
 ## Étapes
 1. ~~Liste, totaux, saisie, corrections, duplication, export~~ (fait le 21/12/2026). 2. ~~Vérification, sceaux et contrôle~~ (fait), ~~justificatifs~~ (fait).
 3. ~~Correction après vérification (décision B)~~ (fait).
-4. Renommage des imputations, graphique. Dons : module suivant.
+4. ~~Renommage des imputations, graphique~~ (fait). Dons : module suivant.
 
 ## Décisions prises (21/12/2026)
 Conseils acceptés : A, B et C oui ; D pas maintenant (recettes, dépenses et résultat de la période) ; E plus tard, avec un comptable.

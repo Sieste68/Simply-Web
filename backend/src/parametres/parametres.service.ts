@@ -58,6 +58,7 @@ const FACTURATION_PAR_DEFAUT: Facturation = {
 };
 
 const OPTIONS_PAR_DEFAUT: Options = {
+  DebutSaison: 1, // année civile, comme dans 4D
   DonActif: true,
   BureauActif: true,
   DevisActif: true,

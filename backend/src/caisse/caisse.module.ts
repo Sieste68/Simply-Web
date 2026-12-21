@@ -4,6 +4,7 @@ import { FichiersService } from '../fichiers/fichiers.service';
 import { ParametresModule } from '../parametres/parametres.module';
 import { CaisseController } from './caisse.controller';
 import { CaisseService } from './caisse.service';
+import { ImputationsService } from './imputations.service';
 import { JustificatifsService } from './justificatifs.service';
 import { VerificationService } from './verification.service';
 
@@ -14,6 +15,7 @@ import { VerificationService } from './verification.service';
     CaisseService,
     VerificationService,
     JustificatifsService,
+    ImputationsService,
     FichiersService,
   ],
 })

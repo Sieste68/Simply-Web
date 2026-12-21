@@ -749,4 +749,179 @@ describe('Caisse (e2e)', () => {
       });
     });
   });
+
+  describe('imputations', () => {
+    const renommer = (Ancien: string, Nouveau: string, Fusion = false) =>
+      appel('post', '/caisse/imputations/renommage', {
+        Ancien,
+        Nouveau,
+        Fusion,
+      });
+    const codes = async () =>
+      (await appel('get', '/caisse/imputations').expect(200)).body;
+
+    it('renomme les variantes, mouvements vérifiés compris, avec une trace', async () => {
+      const { PK_UUID } = await creer({ CodeImputation: 'Matériel' });
+      await creer({ CodeImputation: 'MATERIEL' });
+      await creer({ CodeImputation: 'Autre' });
+      await prisma.reglements.create({
+        data: { PK_UUID: 'C'.repeat(32), CodeImputation: 'materiel' },
+      });
+      await appel('post', '/caisse/verification', {
+        Mouvements: [PK_UUID],
+        Total: -120,
+      }).expect(204);
+      expect((await codes()).Codes).toEqual([
+        { Code: 'Autre', Mouvements: 1, Reglements: 0 },
+        { Code: 'MATERIEL', Mouvements: 1, Reglements: 0 },
+        { Code: 'Matériel', Mouvements: 1, Reglements: 0 },
+        { Code: 'materiel', Mouvements: 0, Reglements: 1 },
+      ]);
+
+      await renommer('Matériel', 'Équipement').expect(204);
+      const apres = await codes();
+      expect(apres.Codes).toEqual([
+        { Code: 'Autre', Mouvements: 1, Reglements: 0 },
+        { Code: 'Équipement', Mouvements: 2, Reglements: 1 },
+      ]);
+      expect(apres.Renommages).toEqual([
+        expect.objectContaining({
+          Par: 'JD',
+          Nouveau: 'Équipement',
+          Mouvements: 2,
+          Anciens: expect.arrayContaining(['MATERIEL', 'Matériel', 'materiel']),
+        }),
+      ]);
+      const { body: controle } = await appel('get', '/caisse/sceaux');
+      expect(controle).toMatchObject({ Controles: 1, Anomalies: [] });
+    });
+
+    it('ne fusionne deux codes que si c’est confirmé', async () => {
+      await creer({ CodeImputation: 'Yoga' });
+      await creer({ CodeImputation: 'COURS' });
+      await renommer('Yoga', 'Cours').expect(409);
+      expect((await codes()).Codes).toHaveLength(2);
+      await renommer('Yoga', 'Cours', true).expect(204);
+      // Les variantes du code d'arrivée suivent aussi
+      expect((await codes()).Codes).toEqual([
+        { Code: 'Cours', Mouvements: 2, Reglements: 0 },
+      ]);
+      await renommer('Cours', 'Cours').expect(400);
+      await renommer('Cours', 'COURS').expect(204);
+      await renommer('Yoga', 'X').expect(404);
+      await renommer('COURS', '  ').expect(400);
+      await http().get('/caisse/imputations').expect(401);
+    });
+
+    it('donne les totaux par saison et par code', async () => {
+      await creer({ DateEmission: '2025-12-31', CodeImputation: 'Buvette' });
+      await creer({
+        CodeImputation: 'Buvette',
+        Recette: true,
+        MontantTTC: 200.1,
+      });
+      await creer({ CodeImputation: 'BUVETTE', MontantTTC: 50 });
+      await creer({ CodeImputation: '' });
+      const { body } = await appel('get', '/caisse/totaux').expect(200);
+      expect(body).toEqual({
+        DebutSaison: 1,
+        Totaux: [
+          { Annee: 2025, Code: 'Buvette', Recettes: 0, Depenses: 120 },
+          { Annee: 2026, Code: '', Recettes: 0, Depenses: 120 },
+          { Annee: 2026, Code: 'BUVETTE', Recettes: 200.1, Depenses: 50 },
+        ],
+      });
+
+      // Saison de septembre à août : mars 2026 rejoint décembre 2025
+      const { body: options } = await appel('get', '/parametres/options');
+      await appel('put', '/parametres/options', {
+        ...options,
+        DebutSaison: 9,
+      }).expect(200);
+      const { body: saison } = await appel('get', '/caisse/totaux').expect(200);
+      expect(saison).toEqual({
+        DebutSaison: 9,
+        Totaux: [
+          { Annee: 2025, Code: '', Recettes: 0, Depenses: 120 },
+          { Annee: 2025, Code: 'BUVETTE', Recettes: 200.1, Depenses: 170 },
+        ],
+      });
+      await appel('put', '/parametres/options', {
+        ...options,
+        DebutSaison: 13,
+      }).expect(400);
+    });
+  });
+
+  it('totaux des factures par saison et par activité', async () => {
+    const MembreUUID = await membre({ Nom: 'Martin' });
+    const facture = async (
+      n: number,
+      DateEmission: string,
+      donnees: object,
+      lignes: [string, number][],
+    ) =>
+      prisma.factures.create({
+        data: {
+          PK_UUID: String(n).padStart(32, '0'),
+          MembreUUID,
+          Type: 380,
+          Statut: 2,
+          IDFacture: `F${n}`,
+          DateEmission: new Date(DateEmission),
+          ...donnees,
+          allLignesFactures: {
+            create: lignes.map(([CodeActivite, MontantHT], i) => ({
+              PK_UUID: `${n}${i}`.padStart(32, '0'),
+              CodeActivite,
+              MontantHT,
+              Quantite: 1,
+              TauxTVA: 20,
+            })),
+          },
+        },
+      });
+    // Remise de 10 : 108 TTC à partager entre deux activités
+    await facture(
+      1,
+      '2026-08-31',
+      { TotalHT: 100, RemiseCalculee: 10, TotalTVA: 18, Acompte: 8, Statut: 3 },
+      [
+        ['YOGA', 75],
+        ['', 25],
+      ],
+    );
+    await prisma.reglements.create({
+      data: {
+        PK_UUID: 'D'.repeat(32),
+        FactureUUID: String(1).padStart(32, '0'),
+        Montant: 50,
+      },
+    });
+    await facture(2, '2026-09-01', { TotalHT: 10, TotalTVA: 2 }, [
+      ['YOGA', 10],
+    ]);
+    await facture(3, '2026-09-02', { TotalHT: 70, Statut: 5 }, [['YOGA', 70]]);
+    await facture(4, '2026-09-03', { TotalHT: 70, Type: 381 }, [['YOGA', 70]]);
+    await facture(5, '2026-09-03', { TotalHT: 70, Statut: 1 }, [['YOGA', 70]]);
+    const { body: options } = await appel('get', '/parametres/options');
+    await appel('put', '/parametres/options', {
+      ...options,
+      DebutSaison: 9,
+    }).expect(200);
+    const { body } = await appel('get', '/factures/totaux-saisons').expect(200);
+    expect(body).toEqual({
+      DebutSaison: 9,
+      Saisons: [
+        { Annee: 2025, Facture: 108, Paye: 58, Reste: 50 },
+        { Annee: 2026, Facture: 12, Paye: 0, Reste: 12 },
+      ],
+      Activites: [
+        { Annee: 2025, Code: '', Facture: 27 },
+        { Annee: 2025, Code: 'YOGA', Facture: 81 },
+        { Annee: 2026, Code: 'YOGA', Facture: 12 },
+      ],
+    });
+    await http().get('/factures/totaux-saisons').expect(401);
+  });
 });

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { appeler } from './api';
 
 export interface Options {
+  /** Mois du premier jour de la saison de gestion ; 1 : année civile. */
+  DebutSaison: number;
   DonActif: boolean;
   BureauActif: boolean;
   DevisActif: boolean;

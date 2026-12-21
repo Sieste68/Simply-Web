@@ -32,9 +32,12 @@ import {
   ListerCaisseDto,
   MouvementDto,
   PeriodeDto,
+  RenommerImputationDto,
   RetirerMouvementDto,
   VerifierMouvementsDto,
 } from './dto/caisse.dto';
+import type { Imputations, TotauxCaisse } from './imputations.service';
+import { ImputationsService } from './imputations.service';
 import type { Justificatif } from './justificatifs.service';
 import { JustificatifsService } from './justificatifs.service';
 import type { ControleCaisse } from './verification.service';
@@ -47,6 +50,7 @@ export class CaisseController {
     private readonly service: CaisseService,
     private readonly verification: VerificationService,
     private readonly justificatifs: JustificatifsService,
+    private readonly imputations: ImputationsService,
   ) {}
 
   @Get()
@@ -64,6 +68,27 @@ export class CaisseController {
   @Get('sceaux')
   controler(): Promise<ControleCaisse> {
     return this.verification.controler();
+  }
+
+  /** Totaux par saison et par code d'imputation, pour le graphique. */
+  @Get('totaux')
+  totaux(): Promise<TotauxCaisse> {
+    return this.imputations.totaux();
+  }
+
+  /** Codes utilisés, et renommages déjà faits. */
+  @Get('imputations')
+  listerImputations(): Promise<Imputations> {
+    return this.imputations.lister();
+  }
+
+  @Post('imputations/renommage')
+  @HttpCode(204)
+  renommerImputation(
+    @Body() dto: RenommerImputationDto,
+    @CurrentUser('Initiales') par: string,
+  ): Promise<void> {
+    return this.imputations.renommer(dto, par);
   }
 
   /** Fige les mouvements choisis, sans retour. */

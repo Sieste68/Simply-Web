@@ -29,6 +29,7 @@ export const ICONES = {
   facturation: <Icones.FileTextOutlined aria-hidden />,
   factures: <Icones.EuroOutlined aria-hidden />,
   fiche: <Icones.IdcardOutlined aria-hidden />,
+  graphique: <Icones.BarChartOutlined aria-hidden />,
   historique: <Icones.HistoryOutlined aria-hidden />,
   images: <Icones.PictureOutlined aria-hidden />,
   imprimer: <Icones.PrinterOutlined aria-hidden />,

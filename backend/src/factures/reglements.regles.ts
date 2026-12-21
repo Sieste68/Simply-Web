@@ -126,3 +126,23 @@ export function repartirTVA(
     return part;
   });
 }
+
+/** Partage un montant en centimes selon des poids : la somme des parts est toujours exacte. */
+export function repartir(centimes: number, poids: number[]): number[] {
+  const total = poids.reduce((s, p) => s + p, 0);
+  let cumul = 0;
+  let donne = 0;
+  return poids.map((p, i) => {
+    cumul += p;
+    // Poids tous nuls : tout sur la dernière part
+    const jusque =
+      i === poids.length - 1
+        ? centimes
+        : total === 0
+          ? 0
+          : Math.round((centimes * cumul) / total);
+    const part = jusque - donne;
+    donne = jusque;
+    return part;
+  });
+}

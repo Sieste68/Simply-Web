@@ -4,6 +4,7 @@ import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { FenetreFacture } from './FenetreFacture';
+import { Graphique } from './Graphique';
 import type { FactureListe } from '../types';
 import { lireStatut, STATUT_EMISE, TYPES } from './statuts';
 import { TableFactures, valeur } from './TableFactures';
@@ -20,6 +21,7 @@ export function ListeFactures() {
   const [filtre, setFiltre] = useState('toutes');
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
+  const [graphique, setGraphique] = useState(false);
   const [ouverte, setOuverte] = useState<{ id?: string }>();
   const { factures, chargement, erreur, recharger } = useFactures({
     filtre,
@@ -39,6 +41,9 @@ export function ListeFactures() {
           Factures
         </Typography.Title>
         <Flex gap={8} wrap>
+          <Button icon={ICONES.graphique} onClick={() => setGraphique(true)}>
+            Graphique
+          </Button>
           <Button
             icon={ICONES.exporter}
             disabled={chargement || !factures.length}
@@ -86,6 +91,7 @@ export function ListeFactures() {
         surOuverture={(id) => setOuverte({ id })}
         surChangement={recharger}
       />
+      {graphique && <Graphique surFermeture={() => setGraphique(false)} />}
       {ouverte && (
         <FenetreFacture
           id={ouverte.id}

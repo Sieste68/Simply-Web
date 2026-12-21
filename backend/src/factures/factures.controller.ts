@@ -29,12 +29,15 @@ import type {
   TVAARevoir,
 } from './factures.service';
 import { FacturesService } from './factures.service';
+import type { TotauxFactures } from './graphique.service';
+import { GraphiqueFacturesService } from './graphique.service';
 
 @Controller('factures')
 export class FacturesController {
   constructor(
     private readonly service: FacturesService,
     private readonly emission: EmissionService,
+    private readonly graphique: GraphiqueFacturesService,
   ) {}
 
   @Get()
@@ -53,6 +56,12 @@ export class FacturesController {
   @Get('tva-a-revoir')
   tvaARevoir(): Promise<TVAARevoir> {
     return this.service.tvaARevoir();
+  }
+
+  /** Facturé, payé et reste par saison, facturé par activité. */
+  @Get('totaux-saisons')
+  totauxSaisons(): Promise<TotauxFactures> {
+    return this.graphique.totaux();
   }
 
   @Get(':id')

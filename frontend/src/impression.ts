@@ -14,12 +14,15 @@ export const echapper = (texte: string) =>
 export async function imprimer({
   titre,
   tableau,
+  avant = '',
   styles = '',
   paysage = false,
 }: {
   titre: string;
   /** Contenu HTML du tableau, textes déjà échappés. */
   tableau: string;
+  /** HTML placé entre le titre et le tableau. */
+  avant?: string;
   styles?: string;
   paysage?: boolean;
 }): Promise<void> {
@@ -50,7 +53,7 @@ export async function imprimer({
 <tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
 <header>${images.logo ? `<img src="/api/parametres/images/logo" alt="">` : ''}<strong>${echapper(Nom)}</strong></header>
 <h1>${echapper(titre)}</h1>
-<table>${tableau}</table>
+${avant}<table>${tableau}</table>
 <footer>Imprimé le ${new Date().toLocaleDateString('fr-FR')}</footer>
 </td></tr></tbody></table>
 </body></html>`;

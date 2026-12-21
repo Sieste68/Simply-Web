@@ -1,6 +1,7 @@
 import { montantEnLettres, nombreEnLettres } from './montant-lettres';
 import {
   descriptionCaisse,
+  repartir,
   repartirTVA,
   sansAnnulations,
   statutSelonReglements,
@@ -91,5 +92,11 @@ describe('règlements', () => {
     expect(descriptionCaisse('acompte', '', 'CB', '')).toBe(
       'Acompte (facture non émise) - CB',
     );
+  });
+
+  it('partage un montant sans perdre un centime', () => {
+    expect(repartir(1000, [1, 1, 1])).toEqual([333, 334, 333]);
+    expect(repartir(500, [0, 0])).toEqual([0, 500]);
+    expect(repartir(500, [])).toEqual([]);
   });
 });

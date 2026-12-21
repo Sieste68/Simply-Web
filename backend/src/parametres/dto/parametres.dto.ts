@@ -150,6 +150,12 @@ export class ModifierFacturationDto {
 }
 
 export class ModifierOptionsDto {
+  /** Mois du premier jour de la saison de gestion ; 1 : année civile. */
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  DebutSaison: number;
+
   @IsBoolean()
   DonActif: boolean;
 

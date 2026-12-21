@@ -1,5 +1,7 @@
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
+import { useOptions } from '../options';
+import { bornesSaison, saisonCourante } from '../saisons';
 
 /** Jours au format AAAA-MM-JJ, vides si la période est ouverte. */
 export interface Periode {
@@ -12,6 +14,9 @@ export function ChampPeriode({
 }: {
   surChoix: (periode: Periode) => void;
 }) {
+  const debut = useOptions()?.DebutSaison ?? 1;
+  const saison = saisonCourante(debut);
+
   return (
     <DatePicker.RangePicker
       aria-label="Période"
@@ -24,6 +29,16 @@ export function ChampPeriode({
           label: 'Ce mois',
           value: [dayjs().startOf('month'), dayjs().endOf('month')],
         },
+        // Année civile : déjà proposée dessous
+        ...(debut === 1
+          ? []
+          : [
+              { label: 'Cette saison', value: bornesSaison(saison, debut) },
+              {
+                label: 'La saison dernière',
+                value: bornesSaison(saison - 1, debut),
+              },
+            ]),
         {
           label: 'Cette année',
           value: [dayjs().startOf('year'), dayjs().endOf('year')],

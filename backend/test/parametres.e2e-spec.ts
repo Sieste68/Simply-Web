@@ -119,6 +119,7 @@ describe('Paramètres (e2e)', () => {
       DonActif: true,
       BureauActif: true,
       DevisActif: true,
+      DebutSaison: 1,
       DevisValiditeMois: 3,
       DonSansCaisse: false,
       PostItActifs: true,

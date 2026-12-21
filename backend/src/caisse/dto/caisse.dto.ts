@@ -152,3 +152,21 @@ export class RetirerMouvementDto {
   @MaxLength(255)
   Motif: string;
 }
+
+export class RenommerImputationDto {
+  /** Tel qu'il est enregistré, espaces compris. */
+  @IsString()
+  @MaxLength(255)
+  @Matches(/\S/, { message: 'Le code à renommer est obligatoire' })
+  Ancien: string;
+
+  @Texte()
+  @IsString()
+  @MaxLength(100)
+  @Matches(/\S/, { message: 'Le nouveau code est obligatoire' })
+  Nouveau: string;
+
+  /** Vrai si l'utilisateur a accepté de réunir deux codes existants. */
+  @IsBoolean()
+  Fusion: boolean;
+}

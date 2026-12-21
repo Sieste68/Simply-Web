@@ -110,6 +110,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   triés sans doublon ; `TauxTVADefaut` (dans la liste) : taux d'une nouvelle activité, 0 si l'association est exonérée.
 - À contrôler **à l'émission de la facture** (comme Facture_controleCoherence) : IBAN obligatoire pour un virement (30, 58),
   SIRET, adresse et e-mail présents, n° de TVA obligatoire sans exonération et non imprimé si `261`.
+- **Saison de gestion** : option `DebutSaison` (mois du premier jour, 1 par défaut = année civile ; demandée le 21/12/2026, absente de 4D), une seule règle pour toutes les années.
+  `saison.ts` (serveur), `saisons.ts` (interface) : graphiques et périodes proposées en caisse. À reprendre pour les dons **sauf** le reçu fiscal (année civile). Numéros de factures et de devis : toujours par année civile.
 - Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire).
 - Longueurs d'IBAN et majuscule à chaque mot (reste inchangé) : mêmes règles que le composant 4D QualiSoft, corrigé le
   20/12/2026 (`IBAN_Valider`, `ZCapitaliseChaine` ; **non testé dans 4D**).
@@ -251,6 +253,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - **Contrôle des sceaux** (`sceaux.service.ts`, `GET /factures/sceaux`, écran Paramètres, Contrôle des sceaux) : lecture seule. Signale facture, ligne ou PDF
   modifié, numéro manquant ou double, facture remise en brouillon ou supprimée. Factures de 4D : comptées à part, non vérifiables hors de 4D.
   **Limite** : sceau sans clé secrète ; qui a accès à la base **et** connaît le calcul peut tout resceller. À voir avec la conformité (justificatif de l'éditeur).
+- **Graphique** (`graphique.service.ts`, `GET /factures/totaux-saisons`, absent de 4D, demandé le 21/12/2026) : facturé, payé et reste TTC par saison d'émission ; facturé par activité
+  (total de la facture partagé entre ses lignes, remise comprise). Brouillons, factures annulées et avoirs exclus.
 - **Export CSV** (`Export_Factures`) : liste affichée des factures (avoirs en négatif) ou des devis, fait par l'interface.
 - `IDFacture` d'un brouillon : « Brouillon - nom », comme dans 4D ; non affiché.
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesFacture.Ordre` (rang ; à la reprise 4D, à remplir) et
@@ -298,7 +302,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesDevis.Ordre` (à la reprise 4D, à remplir) et `Factures.DevisUUID`.
 - Option `DevisActif` fausse : rubrique et onglet masqués, rien d'effacé, routes toujours ouvertes.
 
-## Module Caisse (journal, vérification, annulation et justificatifs faits, `src/caisse`)
+## Module Caisse (fait, `src/caisse`)
 - Lire `docs/ANALYSE_CAISSE.md` avant de continuer : règles de 4D, points faibles, décisions A à E prises, étapes.
 - Journal de **toutes** les recettes et dépenses. Routes : `GET /caisse` (`filtre` = `tous`, `recettes`, `depenses` ; `du`, `au`, `imputation`, `recherche`),
   `POST /caisse`, `PUT /caisse/:id`, `PUT /caisse/:id/classement` (pièce et imputation), `POST /caisse/:id/retrait` (`Motif`), `GET /caisse/corrections`.
@@ -322,7 +326,11 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   Bouton ou glisser-déposer (`caisse/ZoneJustificatif.tsx`, demandé le 21/12/2026).
   Mouvement vérifié : ajout permis, suppression refusée. Suppression avant vérification : fichier effacé, nom gardé dans les corrections. Un mouvement ou un règlement
   dont le mouvement a un justificatif ne se retire pas (`exigerSansJustificatif`). **Hors du sceau** : le contrôle ne signale pas un justificatif changé ou absent du disque.
-- À faire : renommage des imputations, graphique.
+- **Imputations** (`imputations.service.ts`) : `GET /caisse/imputations` (codes utilisés, renommages faits), `POST /caisse/imputations/renommage` (`Ancien`, `Nouveau`, `Fusion`).
+  Mouvements vérifiés et règlements compris ; variantes de casse et d'accents réunies ; code d'arrivée déjà utilisé : 409 sans `Fusion`. Trace XData « Renommage imputation »,
+  avec l'ancien code de chaque ligne. Les mouvements vérifiés dans 4D et renommés ici ne seraient plus contrôlables dans 4D (son sceau contient l'imputation).
+- **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
+  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres de 4D : pas faits.
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).

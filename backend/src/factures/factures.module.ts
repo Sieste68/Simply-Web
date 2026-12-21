@@ -4,6 +4,7 @@ import { ParametresModule } from '../parametres/parametres.module';
 import { EmissionService } from './emission.service';
 import { FacturesController } from './factures.controller';
 import { FacturesService } from './factures.service';
+import { GraphiqueFacturesService } from './graphique.service';
 import { RecuService } from './recu.service';
 import { ReglementsController } from './reglements.controller';
 import { ReglementsService } from './reglements.service';
@@ -19,6 +20,7 @@ import { SceauxService } from './sceaux.service';
     ReglementsService,
     RecuService,
     SceauxService,
+    GraphiqueFacturesService,
     FichiersService,
   ],
   // Mêmes calculs, contrôles et PDF pour les devis ; règlements annulés depuis la caisse
