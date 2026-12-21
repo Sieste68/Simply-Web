@@ -33,11 +33,7 @@ export const FILTRES_CAISSE = [
   'averifier',
 ] as const;
 
-export class ListerCaisseDto {
-  @IsOptional()
-  @IsIn(FILTRES_CAISSE, { message: 'Filtre inconnu' })
-  filtre?: (typeof FILTRES_CAISSE)[number];
-
+export class PeriodeDto {
   /** Premier jour de la période, compris. */
   @IsOptional()
   @DateJour()
@@ -47,6 +43,12 @@ export class ListerCaisseDto {
   @IsOptional()
   @DateJour()
   au?: string;
+}
+
+export class ListerCaisseDto extends PeriodeDto {
+  @IsOptional()
+  @IsIn(FILTRES_CAISSE, { message: 'Filtre inconnu' })
+  filtre?: (typeof FILTRES_CAISSE)[number];
 
   /** Code d'imputation exact, sans tenir compte de la casse ni des accents. */
   @IsOptional()

@@ -336,12 +336,22 @@ export interface Mouvement {
   Lie: boolean;
   /** `IDFacture` vide pour un brouillon. */
   Facture: LienFacture | null;
+  NbJustificatifs: number;
 }
 
-type ValeursMouvement = Omit<
+/** HT et TVA inconnus pour un règlement corrigé dans sa facture. */
+type ValeursCorrigees = Omit<
   Mouvement,
-  'PK_UUID' | 'Verifie' | 'DateVerification' | 'Annulation' | 'Lie' | 'Facture'
->;
+  | 'PK_UUID'
+  | 'Verifie'
+  | 'DateVerification'
+  | 'Annulation'
+  | 'Lie'
+  | 'Facture'
+  | 'NbJustificatifs'
+  | 'MontantHT'
+  | 'MontantTVA'
+> & { MontantHT: number | null; MontantTVA: number | null; Banque: string };
 
 /** Trace d'un mouvement modifié ou retiré. */
 export interface CorrectionCaisse {
@@ -349,9 +359,9 @@ export interface CorrectionCaisse {
   Date: string | null;
   /** Initiales de l'utilisateur. */
   Par: string;
-  /** Vide pour une modification. */
+  /** Raison d'un retrait, ou justificatif supprimé ; vide pour une modification. */
   Motif: string;
-  Avant: ValeursMouvement;
+  Avant: ValeursCorrigees;
   /** Null : mouvement retiré. */
-  Apres: ValeursMouvement | null;
+  Apres: ValeursCorrigees | null;
 }

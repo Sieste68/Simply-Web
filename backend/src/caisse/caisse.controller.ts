@@ -1,24 +1,42 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Post,
   Put,
   Query,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
-import type { CorrectionCaisse, Mouvement } from './caisse.service';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  enTeteTelechargement,
+  RECEPTION_DOCUMENT,
+} from '../fichiers/fichiers.regles';
+import type { FichierRecu } from '../fichiers/fichiers.service';
+import type {
+  CorrectionCaisse,
+  Mouvement,
+  MouvementListe,
+} from './caisse.service';
 import { CaisseService } from './caisse.service';
 import {
   AnnulerMouvementDto,
   ClasserMouvementDto,
   ListerCaisseDto,
   MouvementDto,
+  PeriodeDto,
   RetirerMouvementDto,
   VerifierMouvementsDto,
 } from './dto/caisse.dto';
+import type { Justificatif } from './justificatifs.service';
+import { JustificatifsService } from './justificatifs.service';
 import type { ControleCaisse } from './verification.service';
 import { VerificationService } from './verification.service';
 
@@ -28,17 +46,18 @@ export class CaisseController {
   constructor(
     private readonly service: CaisseService,
     private readonly verification: VerificationService,
+    private readonly justificatifs: JustificatifsService,
   ) {}
 
   @Get()
-  lister(@Query() dto: ListerCaisseDto): Promise<Mouvement[]> {
+  lister(@Query() dto: ListerCaisseDto): Promise<MouvementListe[]> {
     return this.service.lister(dto);
   }
 
   /** Mouvements modifiés ou retirés, du plus récent au plus ancien. */
   @Get('corrections')
-  corrections(): Promise<CorrectionCaisse[]> {
-    return this.service.corrections();
+  corrections(@Query() dto: PeriodeDto): Promise<CorrectionCaisse[]> {
+    return this.service.corrections(dto);
   }
 
   /** Contrôle des sceaux, en lecture seule. */
@@ -79,6 +98,50 @@ export class CaisseController {
     @CurrentUser('Initiales') par: string,
   ): Promise<Mouvement> {
     return this.service.classer(id, dto, par);
+  }
+
+  @Get(':id/justificatifs')
+  listerJustificatifs(@Param('id') id: string): Promise<Justificatif[]> {
+    return this.justificatifs.lister(id);
+  }
+
+  /** Champ multipart « fichier » ; permis aussi après la vérification. */
+  @Post(':id/justificatifs')
+  @UseInterceptors(FileInterceptor('fichier', RECEPTION_DOCUMENT))
+  joindre(
+    @Param('id') id: string,
+    @UploadedFile() fichier?: FichierRecu,
+  ): Promise<Justificatif> {
+    return this.justificatifs.ajouter(id, fichier);
+  }
+
+  /** Affiché dans le navigateur : seuls PDF et images sont acceptés, reconnus à leur contenu. */
+  @Get(':id/justificatifs/:idDocument')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async lireJustificatif(
+    @Param('id') id: string,
+    @Param('idDocument') idDocument: string,
+  ): Promise<StreamableFile> {
+    const { nom, type, contenu } = await this.justificatifs.lire(
+      id,
+      idDocument,
+    );
+    return new StreamableFile(contenu, {
+      type: type ?? 'application/octet-stream',
+      disposition: enTeteTelechargement(nom, type ? 'inline' : 'attachment'),
+    });
+  }
+
+  /** Refusé une fois le mouvement vérifié. */
+  @Delete(':id/justificatifs/:idDocument')
+  @HttpCode(204)
+  supprimerJustificatif(
+    @Param('id') id: string,
+    @Param('idDocument') idDocument: string,
+    @CurrentUser('Initiales') par: string,
+  ): Promise<void> {
+    return this.justificatifs.supprimer(id, idDocument, par);
   }
 
   /** Mouvement vérifié : compensé par un mouvement inverse. */

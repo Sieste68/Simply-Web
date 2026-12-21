@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import {
@@ -6,9 +7,28 @@ import {
   sansAnnulations,
 } from './reglements.regles';
 
+/** Numéro de la table Caisse dans 4D (`Documents.RefTable`) : justificatifs des mouvements. */
+export const TABLE_CAISSE = 19;
+
 /** Mouvement vérifié ou exercice clos : plus rien ne se modifie. */
 export const estFige = (m: { Verifie: boolean; DateCloture: Date | null }) =>
   m.Verifie || m.DateCloture !== null;
+
+/** Avant de retirer un mouvement déjà verrouillé : aucune pièce ne disparaît sans qu'on le voie. */
+export async function exigerSansJustificatif(
+  tx: Prisma.TransactionClient,
+  mouvement: string,
+): Promise<void> {
+  const joints = await tx.documents.count({
+    where: { RefTable: TABLE_CAISSE, RefUUID: mouvement },
+  });
+
+  if (joints > 0) {
+    throw new ConflictException(
+      "Un justificatif est joint à ce mouvement : le supprimer d'abord dans la caisse",
+    );
+  }
+}
 
 /**
  * Met à jour HT, TVA et texte des mouvements de caisse d'une facture : acomptes (reliés à la

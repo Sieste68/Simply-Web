@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -208,6 +208,21 @@ describe('Caisse (e2e)', () => {
     });
     await appel('put', url, saisie()).expect(404);
     await appel('post', `${url}/retrait`, { Motif: 'x' }).expect(404);
+
+    // Période : jour de la correction
+    await prisma.xData.updateMany({
+      where: { XNom: 'Correction caisse', PK_UUID: body[0].PK_UUID },
+      data: { XDate: new Date('2025-06-30') },
+    });
+    const periode = async (criteres: string) =>
+      (await appel('get', `/caisse/corrections?${criteres}`).expect(200)).body;
+    expect(await periode('du=2025-06-30&au=2025-06-30')).toHaveLength(1);
+    expect(await periode('du=2025-07-01')).toHaveLength(1);
+    expect(await periode('au=2025-06-29')).toEqual([]);
+    await appel(
+      'get',
+      '/caisse/corrections?du=2025-02-01&au=2025-01-01',
+    ).expect(400);
   });
 
   it('ne touche plus un mouvement vérifié', async () => {
@@ -580,6 +595,157 @@ describe('Caisse (e2e)', () => {
         expect((await inverser(-30)).status).toBe(204);
         expect(await lire(avoir)).toMatchObject({ Statut: 2, Reste: 30 });
         await sains();
+      });
+    });
+  });
+
+  describe('justificatifs', () => {
+    const PDF = Buffer.from('%PDF-1.7 essai');
+    const joindre = (id: string, contenu = PDF, nom = 'reçu.pdf') =>
+      http()
+        .post(`/caisse/${id}/justificatifs`)
+        .set('Cookie', cookie)
+        .attach('fichier', contenu, nom);
+    const surDisque = async () =>
+      (await readdir(dossier, { recursive: true, withFileTypes: true })).filter(
+        (f) => f.isFile(),
+      ).length;
+
+    it('joint, liste, affiche et supprime avec une trace', async () => {
+      const { PK_UUID: id } = await creer();
+      const avant = await surDisque();
+      const { body: un } = await joindre(id).expect(201);
+      expect(un).toMatchObject({ Nom: 'reçu', Extension: '.pdf' });
+      expect((await joindre(id).expect(201)).body.Nom).toBe('reçu (2)');
+      expect((await lister())[0].NbJustificatifs).toBe(2);
+
+      const lu = await appel(
+        'get',
+        `/caisse/${id}/justificatifs/${un.PK_UUID}`,
+      ).expect(200);
+      expect(lu.headers['content-type']).toBe('application/pdf');
+      expect(lu.headers['x-content-type-options']).toBe('nosniff');
+      expect(lu.headers['content-disposition']).toMatch(/^inline/);
+      expect(lu.body).toEqual(PDF);
+
+      await appel('delete', `/caisse/${id}/justificatifs/${un.PK_UUID}`).expect(
+        204,
+      );
+      expect(await surDisque()).toBe(avant + 1);
+      expect((await lister())[0].NbJustificatifs).toBe(1);
+      const { body: corrections } = await appel('get', '/caisse/corrections');
+      expect(corrections[0]).toMatchObject({
+        Par: 'JD',
+        Motif: 'Justificatif supprimé : reçu.pdf',
+      });
+    });
+
+    it('décide du type au contenu et refuse le reste', async () => {
+      const { PK_UUID: id } = await creer();
+      const avant = await surDisque();
+      await joindre(id, Buffer.from('<html>'), 'faux.pdf').expect(400);
+      await joindre(id, Buffer.alloc(0)).expect(400);
+      await joindre('A'.repeat(32)).expect(404);
+      expect(await surDisque()).toBe(avant);
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+      expect((await joindre(id, jpeg, 'photo.html').expect(201)).body).toEqual(
+        expect.objectContaining({ Nom: 'photo', Extension: '.jpg' }),
+      );
+    });
+
+    it("ne donne pas le justificatif d'un autre mouvement, ni sans connexion", async () => {
+      const { PK_UUID: id } = await creer();
+      const { PK_UUID: autre } = await creer();
+      const { body } = await joindre(id).expect(201);
+      const chemin = `justificatifs/${body.PK_UUID}`;
+      await appel('get', `/caisse/${autre}/${chemin}`).expect(404);
+      await appel('delete', `/caisse/${autre}/${chemin}`).expect(404);
+      await http().get(`/caisse/${id}/${chemin}`).expect(401);
+      await http().get(`/caisse/${id}/justificatifs`).expect(401);
+    });
+
+    it('bloque le retrait, reste ajoutable mais plus supprimable après vérification', async () => {
+      const { PK_UUID: id } = await creer();
+      const { body } = await joindre(id).expect(201);
+      const refus = await appel('post', `/caisse/${id}/retrait`, {
+        Motif: 'Erreur',
+      }).expect(409);
+      expect(refus.body.message).toContain('justificatif est joint');
+      expect(await prisma.caisse.count()).toBe(1);
+
+      await appel('post', '/caisse/verification', {
+        Mouvements: [id],
+        Total: -120,
+      }).expect(204);
+      await joindre(id).expect(201);
+      await appel(
+        'delete',
+        `/caisse/${id}/justificatifs/${body.PK_UUID}`,
+      ).expect(409);
+      expect((await lister())[0].NbJustificatifs).toBe(2);
+      const { body: controle } = await appel('get', '/caisse/sceaux');
+      expect(controle.Anomalies).toEqual([]);
+    });
+
+    it("bloque aussi le retrait du règlement d'une facture", async () => {
+      const MembreUUID = await membre({ Nom: 'Martin' });
+      const { body: facture } = await appel('post', '/factures', {
+        MembreUUID,
+        Type: 380,
+        Lignes: [
+          {
+            CodeActivite: '',
+            Description: 'Cours',
+            Quantite: 1,
+            MontantHT: 100,
+            TauxTVA: 20,
+            MotifTVA: '',
+          },
+        ],
+        Remise: 0,
+        RemiseCalculee: 0,
+        Remarque: '',
+      }).expect(201);
+      await appel('post', `/factures/${facture.PK_UUID}/reglements`, {
+        Montant: 30,
+        DateEmission: '2026-03-10',
+        TypePaiement: 'Virement',
+        NumeroCheque: '',
+        Banque: '',
+        CodeImputation: '',
+        CotisationSociale: false,
+      }).expect(201);
+      const id = (await lister())[0].PK_UUID as string;
+      const { body } = await joindre(id).expect(201);
+      const retirer = () =>
+        appel('post', `/factures/${facture.PK_UUID}/reglements/${id}/retrait`, {
+          Motif: 'Erreur',
+        });
+      expect((await retirer()).status).toBe(409);
+      await appel(
+        'delete',
+        `/caisse/${id}/justificatifs/${body.PK_UUID}`,
+      ).expect(204);
+      expect((await retirer()).status).toBeLessThan(300);
+      expect(await prisma.caisse.count()).toBe(0);
+
+      // Liste unique : le règlement retiré dans la facture y figure aussi
+      const { body: corrections } = await appel(
+        'get',
+        '/caisse/corrections',
+      ).expect(200);
+      expect(corrections).toHaveLength(2);
+      expect(
+        corrections.find((c: { Apres: unknown }) => !c.Apres),
+      ).toMatchObject({
+        Par: 'JD',
+        Motif: 'Erreur',
+        Avant: {
+          Recette: true,
+          Description: 'Règlement, facture non émise',
+          MontantTTC: 30,
+          MontantTVA: null,
+        },
       });
     });
   });

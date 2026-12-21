@@ -1,6 +1,9 @@
 import {
+  App,
+  Button,
   Checkbox,
   Col,
+  Flex,
   Form,
   Input,
   InputNumber,
@@ -9,13 +12,16 @@ import {
   Select,
   Typography,
 } from 'antd';
-import { appeler } from '../api';
+import { useState } from 'react';
+import { appeler, envoyerFichier, messageErreur } from '../api';
 import { aujourdhui, ChampDate } from '../dates';
+import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import { formaterEuros } from '../montants';
 import { ChampImputation, ChampsPaiement } from '../paiement';
 import { formaterTaux, useReglagesTVA } from '../taux';
 import type { Mouvement } from '../types';
+import { ZoneJustificatif } from './ZoneJustificatif';
 
 interface Saisie {
   Recette: boolean;
@@ -49,7 +55,9 @@ export function FenetreMouvement({
   surFermeture: () => void;
   surEnregistrement: () => void;
 }) {
+  const { message } = App.useApp();
   const id = mouvement.PK_UUID;
+  const [fichier, setFichier] = useState<File>();
 
   return (
     <FenetreSaisie<Saisie>
@@ -69,13 +77,34 @@ export function FenetreMouvement({
       }}
       surFermeture={surFermeture}
       enregistrer={async ({ Taux: _, ...saisie }) => {
-        await appeler(id ? 'PUT' : 'POST', `/caisse${id ? `/${id}` : ''}`, {
-          ...saisie,
-          MontantTVA: saisie.MontantTVA ?? 0,
-          NumeroCheque: saisie.NumeroCheque ?? '',
-          CodeImputation: saisie.CodeImputation ?? '',
-          PieceNumero: saisie.PieceNumero ?? '',
-        });
+        const { PK_UUID } = await appeler<Mouvement>(
+          id ? 'PUT' : 'POST',
+          `/caisse${id ? `/${id}` : ''}`,
+          {
+            ...saisie,
+            MontantTVA: saisie.MontantTVA ?? 0,
+            NumeroCheque: saisie.NumeroCheque ?? '',
+            CodeImputation: saisie.CodeImputation ?? '',
+            PieceNumero: saisie.PieceNumero ?? '',
+          },
+        );
+
+        // Le mouvement existe déjà : un échec ici ne doit pas le faire enregistrer deux fois
+        if (fichier) {
+          try {
+            await envoyerFichier(
+              'POST',
+              `/caisse/${PK_UUID}/justificatifs`,
+              fichier,
+            );
+          } catch (e) {
+            message.warning(
+              `Justificatif non joint : ${messageErreur(e)}. Le joindre depuis la liste.`,
+              8,
+            );
+          }
+        }
+
         surEnregistrement();
       }}
     >
@@ -92,6 +121,24 @@ export function FenetreMouvement({
       <Form.Item name="CotisationSociale" valuePropName="checked">
         <Checkbox>Soumis à cotisation sociale</Checkbox>
       </Form.Item>
+      {!id && (
+        <Form.Item label="Justificatif">
+          <ZoneJustificatif surFichiers={([choisi]) => setFichier(choisi)} />
+          {fichier && (
+            <Flex align="center" justify="space-between" gap={8}>
+              <span style={{ overflowWrap: 'anywhere' }}>{fichier.name}</span>
+              <Button
+                type="link"
+                size="small"
+                icon={ICONES.supprimer}
+                onClick={() => setFichier(undefined)}
+              >
+                Enlever
+              </Button>
+            </Flex>
+          )}
+        </Form.Item>
+      )}
     </FenetreSaisie>
   );
 }

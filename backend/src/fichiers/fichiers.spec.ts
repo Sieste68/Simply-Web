@@ -3,6 +3,7 @@ import {
   decouperNom,
   enTeteTelechargement,
   typeImage,
+  typeJustificatif,
 } from './fichiers.regles';
 import { FichiersService } from './fichiers.service';
 
@@ -25,6 +26,17 @@ describe('Fichiers', () => {
     expect(typeImage(Buffer.from('RIFF0000WEBP', 'latin1'))).toBe('image/webp');
     expect(typeImage(Buffer.from('<svg></svg>'))).toBeNull();
     expect(typeImage(Buffer.alloc(0))).toBeNull();
+  });
+
+  it('reconnaît un justificatif à son contenu', () => {
+    expect(typeJustificatif(Buffer.from('%PDF-1.7'))).toEqual({
+      type: 'application/pdf',
+      Extension: '.pdf',
+    });
+    expect(
+      typeJustificatif(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))?.Extension,
+    ).toBe('.jpg');
+    expect(typeJustificatif(Buffer.from('<html>'))).toBeNull();
   });
 
   it('protège le nom dans l’en-tête', () => {

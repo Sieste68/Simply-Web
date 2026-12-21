@@ -3,7 +3,6 @@ import {
   App,
   Button,
   Card,
-  DatePicker,
   Flex,
   Input,
   Segmented,
@@ -13,7 +12,6 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import type { Key } from 'react';
 import { appeler } from '../api';
@@ -27,7 +25,9 @@ import { formaterEuros } from '../montants';
 import { useImputations } from '../paiement';
 import type { Mouvement } from '../types';
 import { useListe } from '../useListe';
+import { ChampPeriode } from './ChampPeriode';
 import { Corrections } from './Corrections';
+import { Justificatifs } from './Justificatifs';
 import { FenetreInverse, FenetreVerification } from './Verification';
 import { FenetreClassement, FenetreMouvement } from './FenetreMouvement';
 
@@ -59,7 +59,10 @@ const nature = (m: Mouvement) =>
 
 type Fenetre =
   | { genre: 'saisie'; mouvement?: Partial<Mouvement> }
-  | { genre: 'classement' | 'retrait' | 'inverse'; mouvement: Mouvement }
+  | {
+      genre: 'classement' | 'retrait' | 'inverse' | 'justificatifs';
+      mouvement: Mouvement;
+    }
   | { genre: 'facture'; id: string }
   | { genre: 'verification'; mouvements: Mouvement[] }
   | { genre: 'corrections' };
@@ -150,36 +153,7 @@ export function ListeCaisse() {
       </Flex>
       <Flex gap={16} wrap style={{ marginBlock: 16 }}>
         <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
-        <DatePicker.RangePicker
-          aria-label="Période"
-          allowEmpty={[true, true]}
-          format={['DD/MM/YYYY', 'DDMMYYYY', 'D/M/YYYY']}
-          placeholder={['Du', 'Au']}
-          style={{ width: 260 }}
-          presets={[
-            {
-              label: 'Ce mois',
-              value: [dayjs().startOf('month'), dayjs().endOf('month')],
-            },
-            {
-              label: 'Cette année',
-              value: [dayjs().startOf('year'), dayjs().endOf('year')],
-            },
-            {
-              label: "L'année dernière",
-              value: [
-                dayjs().subtract(1, 'year').startOf('year'),
-                dayjs().subtract(1, 'year').endOf('year'),
-              ],
-            },
-          ]}
-          onChange={(dates) =>
-            setPeriode({
-              du: dates?.[0]?.format('YYYY-MM-DD') ?? '',
-              au: dates?.[1]?.format('YYYY-MM-DD') ?? '',
-            })
-          }
-        />
+        <ChampPeriode surChoix={setPeriode} />
         <Select
           allowClear
           showSearch
@@ -302,6 +276,22 @@ export function ListeCaisse() {
                     .filter(Boolean)
                     .join(' - ')}
                 </Typography.Text>
+                <div>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={ICONES.joindre}
+                    style={{ paddingInline: 0 }}
+                    aria-label={`Justificatifs de ${m.Description} : ${m.NbJustificatifs}`}
+                    onClick={() =>
+                      setFenetre({ genre: 'justificatifs', mouvement: m })
+                    }
+                  >
+                    {m.NbJustificatifs === 0
+                      ? 'Joindre un justificatif'
+                      : `${m.NbJustificatifs} justificatif${m.NbJustificatifs > 1 ? 's' : ''}`}
+                  </Button>
+                </div>
               </>
             ),
           },
@@ -374,6 +364,13 @@ export function ListeCaisse() {
           </p>
           <Motif />
         </FenetreSaisie>
+      )}
+      {fenetre?.genre === 'justificatifs' && (
+        <Justificatifs
+          mouvement={fenetre.mouvement}
+          surFermeture={fermer}
+          surChangement={recharger}
+        />
       )}
       {fenetre?.genre === 'verification' && (
         <FenetreVerification
@@ -483,6 +480,7 @@ function exporter(mouvements: Mouvement[]): void {
       'Soumis à cotisation',
       'Vérifié le',
       'Annulé',
+      'Justificatifs',
     ],
     mouvements.map((m) => [
       dateFr(m.DateEmission),
@@ -498,6 +496,7 @@ function exporter(mouvements: Mouvement[]): void {
       m.CotisationSociale,
       dateFr(m.DateVerification) || (m.Verifie ? 'Oui' : ''),
       m.Annulation === 'annule',
+      m.NbJustificatifs,
     ]),
   );
 }

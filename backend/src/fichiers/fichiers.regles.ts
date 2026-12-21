@@ -28,6 +28,26 @@ export function typeImage(contenu: Buffer): string | null {
     : null;
 }
 
+/** PDF ou image d'après le contenu, avec l'extension correspondante ; null si non accepté. */
+export function typeJustificatif(
+  contenu: Buffer,
+): { type: string; Extension: string } | null {
+  if (contenu.subarray(0, 5).toString('latin1') === '%PDF-') {
+    return { type: 'application/pdf', Extension: '.pdf' };
+  }
+
+  const type = typeImage(contenu);
+
+  if (!type) {
+    return null;
+  }
+
+  return {
+    type,
+    Extension: type === 'image/jpeg' ? '.jpg' : type.replace('image/', '.'),
+  };
+}
+
 /** Nom et extension (avec son point), séparés comme dans 4D. */
 export function decouperNom(nomRecu: string): {
   Nom: string;

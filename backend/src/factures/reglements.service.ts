@@ -8,7 +8,11 @@ import { Prisma } from '../generated/prisma/client';
 import { aujourdhui, ecrireDate, lireDate } from '../membres/membres.regles';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
-import { actualiserCaisse, estFige } from './caisse-facture';
+import {
+  actualiserCaisse,
+  estFige,
+  exigerSansJustificatif,
+} from './caisse-facture';
 import {
   CorrigerReglementDto,
   RetirerReglementDto,
@@ -25,7 +29,10 @@ import {
 } from './reglements.regles';
 
 /** Fiches XData des corrections ; `XAlpha` = facture. */
-const TRACE = { XNom: 'Correction règlement', XType: 'Facture' };
+export const TRACE_REGLEMENT = {
+  XNom: 'Correction règlement',
+  XType: 'Facture',
+};
 
 const CHAMPS_FACTURE = {
   PK_UUID: true,
@@ -63,7 +70,7 @@ export interface Reglement {
 }
 
 /** Valeurs gardées dans la trace d'une correction. */
-type Valeurs = Omit<Reglement, 'Fige' | 'Acompte' | 'Annule'>;
+export type Valeurs = Omit<Reglement, 'Fige' | 'Acompte' | 'Annule'>;
 
 export interface Correction {
   PK_UUID: string;
@@ -109,7 +116,7 @@ export class ReglementsService {
         },
       }),
       this.prisma.xData.findMany({
-        where: { ...TRACE, XAlpha: id },
+        where: { ...TRACE_REGLEMENT, XAlpha: id },
         orderBy: [{ XDate: 'desc' }, { XHeure: 'desc' }, { PK_UUID: 'asc' }],
       }),
     ]);
@@ -283,6 +290,7 @@ export class ReglementsService {
       const { avant, mouvement } = await this.trouver(tx, facture, idReglement);
 
       if (mouvement) {
+        await exigerSansJustificatif(tx, mouvement);
         await tx.caisse.delete({ where: { PK_UUID: mouvement } });
       }
 
@@ -487,7 +495,7 @@ export class ReglementsService {
     await tx.xData.create({
       data: {
         PK_UUID: nouvelUuid(),
-        ...TRACE,
+        ...TRACE_REGLEMENT,
         XAlpha: id,
         XDate: lireDate(aujourdhui()),
         XHeure: d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(),

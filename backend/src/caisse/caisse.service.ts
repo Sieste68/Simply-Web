@@ -4,8 +4,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { estFige } from '../factures/caisse-facture';
-import { enCentimes, STATUT_EMISE } from '../factures/factures.regles';
+import {
+  estFige,
+  exigerSansJustificatif,
+  TABLE_CAISSE,
+} from '../factures/caisse-facture';
+import {
+  enCentimes,
+  STATUT_EMISE,
+  TYPE_AVOIR,
+} from '../factures/factures.regles';
+import type {
+  Correction,
+  Valeurs as ValeursReglement,
+} from '../factures/reglements.service';
+import { TRACE_REGLEMENT } from '../factures/reglements.service';
 import { Prisma } from '../generated/prisma/client';
 import { aujourdhui, ecrireDate, lireDate } from '../membres/membres.regles';
 import { ParametresService } from '../parametres/parametres.service';
@@ -15,13 +28,11 @@ import {
   ClasserMouvementDto,
   ListerCaisseDto,
   MouvementDto,
+  PeriodeDto,
 } from './dto/caisse.dto';
 
 /** Fiches XData des corrections ; `XAlpha` = mouvement. */
 const TRACE = { XNom: 'Correction caisse', XType: 'Caisse' };
-
-/** Corrections affichées ; les plus anciennes restent en base. */
-const NB_CORRECTIONS = 500;
 
 type Ligne = Prisma.CaisseGetPayload<object>;
 
@@ -62,16 +73,39 @@ export interface Mouvement extends Valeurs {
   Facture: FactureLiee | null;
 }
 
+export interface MouvementListe extends Mouvement {
+  NbJustificatifs: number;
+}
+
+/** Valeurs d'une correction ; HT et TVA ne sont pas gardés dans la trace d'un règlement. */
+export interface ValeursCorrigees extends Omit<
+  Valeurs,
+  'MontantHT' | 'MontantTVA'
+> {
+  MontantHT: number | null;
+  MontantTVA: number | null;
+  /** Règlement d'une facture seulement. */
+  Banque: string;
+}
+
 export interface CorrectionCaisse {
   PK_UUID: string;
   /** Jour de la correction, format AAAA-MM-JJ. */
   Date: string | null;
   /** Initiales de l'utilisateur. */
   Par: string;
-  /** Vide pour une modification : seul un retrait l'exige. */
+  /** Raison d'un retrait ou d'une correction de règlement, ou justificatif supprimé. */
+  Motif: string;
+  Avant: ValeursCorrigees;
+  /** Null si le mouvement ou le règlement a été retiré. */
+  Apres: ValeursCorrigees | null;
+}
+
+/** Contenu d'une trace de caisse. */
+interface Trace {
+  Par: string;
   Motif: string;
   Avant: Valeurs;
-  /** Null si le mouvement a été retiré. */
   Apres: Valeurs | null;
 }
 
@@ -82,16 +116,8 @@ export class CaisseService {
     private readonly parametres: ParametresService,
   ) {}
 
-  async lister(dto: ListerCaisseDto): Promise<Mouvement[]> {
-    const du = convertir(dto.du);
-    const au = convertir(dto.au);
-
-    if (du && au && au < du) {
-      throw new BadRequestException(
-        'La fin de la période doit suivre son début',
-      );
-    }
-
+  async lister(dto: ListerCaisseDto): Promise<MouvementListe[]> {
+    const { du, au } = lirePeriode(dto);
     const conditions: Prisma.CaisseWhereInput[] = [];
 
     if (dto.filtre === 'averifier') {
@@ -124,7 +150,7 @@ export class CaisseService {
       });
     }
 
-    const [lignes, factures, inverses] = await Promise.all([
+    const [lignes, factures, inverses, joints] = await Promise.all([
       this.prisma.caisse.findMany({
         where: { AND: conditions },
         orderBy: [
@@ -137,24 +163,72 @@ export class CaisseService {
         where: { AnnuleUUID: { not: null } },
         select: { AnnuleUUID: true },
       }),
+      this.prisma.documents.groupBy({
+        by: ['RefUUID'],
+        where: { RefTable: TABLE_CAISSE },
+        _count: true,
+      }),
     ]);
+    const nombres = new Map(joints.map((j) => [j.RefUUID, j._count]));
     const annules = new Set(inverses.map((l) => l.AnnuleUUID));
-    return lignes.map((l) =>
-      publier(l, factures.get(l.PK_UUID), annules.has(l.PK_UUID)),
-    );
+    return lignes.map((l) => ({
+      ...publier(l, factures.get(l.PK_UUID), annules.has(l.PK_UUID)),
+      NbJustificatifs: nombres.get(l.PK_UUID) ?? 0,
+    }));
   }
 
-  async corrections(): Promise<CorrectionCaisse[]> {
+  /**
+   * Mouvements corrigés en caisse et règlements corrigés dans leur facture.
+   * Période : jours des corrections, et non des mouvements.
+   */
+  async corrections(dto: PeriodeDto): Promise<CorrectionCaisse[]> {
+    const { du, au } = lirePeriode(dto);
     const traces = await this.prisma.xData.findMany({
-      where: TRACE,
+      where: {
+        OR: [TRACE, TRACE_REGLEMENT],
+        ...((du || au) && { XDate: { gte: du, lte: au } }),
+      },
       orderBy: [{ XDate: 'desc' }, { XHeure: 'desc' }, { PK_UUID: 'asc' }],
-      take: NB_CORRECTIONS,
     });
-    return traces.map((t) => ({
-      PK_UUID: t.PK_UUID,
-      Date: t.XDate && ecrireDate(t.XDate),
-      ...(t.XObjet as unknown as Omit<CorrectionCaisse, 'PK_UUID' | 'Date'>),
-    }));
+    // `XAlpha` d'un règlement = facture ; jointure en base, sans limite de nombre
+    const factures = new Map(
+      (
+        await this.prisma.$queryRaw<FactureCorrigee[]>`
+          SELECT "PK_UUID", "IDFacture", "Statut", "Type" FROM "Factures"
+          WHERE "PK_UUID" IN (
+            SELECT "XAlpha" FROM "XData" WHERE "XNom" = ${TRACE_REGLEMENT.XNom})`
+      ).map((f) => [f.PK_UUID, f]),
+    );
+    return traces.map((t) => {
+      const commun = {
+        PK_UUID: t.PK_UUID,
+        Date: t.XDate && ecrireDate(t.XDate),
+      };
+
+      if (t.XNom === TRACE_REGLEMENT.XNom) {
+        const { Par, Motif, Avant, Apres } = t.XObjet as unknown as Pick<
+          Correction,
+          'Par' | 'Motif' | 'Avant' | 'Apres'
+        >;
+        const facture = factures.get(t.XAlpha);
+        return {
+          ...commun,
+          Par,
+          Motif,
+          Avant: depuisReglement(Avant, facture),
+          Apres: Apres && depuisReglement(Apres, facture),
+        };
+      }
+
+      const { Par, Motif, Avant, Apres } = t.XObjet as unknown as Trace;
+      return {
+        ...commun,
+        Par,
+        Motif,
+        Avant: { ...Avant, Banque: '' },
+        Apres: Apres && { ...Apres, Banque: '' },
+      };
+    });
   }
 
   async creer(dto: MouvementDto): Promise<Mouvement> {
@@ -226,6 +300,7 @@ export class CaisseService {
     await this.prisma.$transaction(async (tx) => {
       const ligne = await verrouiller(tx, id);
       exigerSaisieManuelle(ligne);
+      await exigerSansJustificatif(tx, id);
       await tx.caisse.delete({ where: { PK_UUID: id } });
       await tracer(tx, id, {
         Par: par,
@@ -277,9 +352,10 @@ async function facturesLiees(
 }
 
 /** Verrouille le mouvement : ni vérification ni autre correction en même temps. */
-async function verrouiller(
+export async function verrouiller(
   tx: Prisma.TransactionClient,
   id: string,
+  refus = 'Ce mouvement est vérifié : il ne se modifie plus, mais il peut être inversé',
 ): Promise<Ligne> {
   await tx.$queryRaw`SELECT 1 FROM "Caisse" WHERE "PK_UUID" = ${id} FOR UPDATE`;
   const ligne = await tx.caisse.findUnique({ where: { PK_UUID: id } });
@@ -289,9 +365,7 @@ async function verrouiller(
   }
 
   if (estFige(ligne)) {
-    throw new ConflictException(
-      'Ce mouvement est vérifié : il ne se modifie plus, mais il peut être inversé',
-    );
+    throw new ConflictException(refus);
   }
 
   return ligne;
@@ -326,10 +400,10 @@ async function enregistrer(
   return apres;
 }
 
-async function tracer(
+export async function tracer(
   tx: Prisma.TransactionClient,
   id: string,
-  XObjet: Omit<CorrectionCaisse, 'PK_UUID' | 'Date'>,
+  XObjet: Trace,
 ): Promise<void> {
   const d = new Date();
   await tx.xData.create({
@@ -373,6 +447,49 @@ function preparer(dto: MouvementDto) {
   };
 }
 
+type FactureCorrigee = Pick<
+  Prisma.FacturesGetPayload<object>,
+  'PK_UUID' | 'IDFacture' | 'Statut' | 'Type'
+>;
+
+/** Règlement présenté comme son mouvement : un remboursement est une recette négative. */
+function depuisReglement(
+  { DateEmission, Montant, ...reste }: ValeursReglement,
+  facture?: FactureCorrigee,
+): ValeursCorrigees {
+  const avoir = facture?.Type === TYPE_AVOIR;
+  const origine = !facture
+    ? 'facture supprimée'
+    : facture.Statut < STATUT_EMISE
+      ? 'facture non émise'
+      : `${avoir ? 'avoir' : 'facture'} ${facture.IDFacture}`;
+  return {
+    Recette: true,
+    DateEmission,
+    Description: `${avoir ? 'Remboursement' : 'Règlement'}, ${origine}`,
+    MontantHT: null,
+    MontantTVA: null,
+    MontantTTC: avoir ? -Montant : Montant,
+    TypePaiement: reste.TypePaiement,
+    NumeroCheque: reste.NumeroCheque,
+    Banque: reste.Banque,
+    CodeImputation: reste.CodeImputation,
+    PieceNumero: '',
+    CotisationSociale: reste.CotisationSociale,
+  };
+}
+
+function lirePeriode(dto: PeriodeDto): { du?: Date; au?: Date } {
+  const du = convertir(dto.du);
+  const au = convertir(dto.au);
+
+  if (du && au && au < du) {
+    throw new BadRequestException('La fin de la période doit suivre son début');
+  }
+
+  return { du, au };
+}
+
 function convertir(texte?: string): Date | undefined {
   if (!texte) {
     return undefined;
@@ -387,7 +504,7 @@ function convertir(texte?: string): Date | undefined {
   return date;
 }
 
-const valeurs = (l: Ligne): Valeurs => ({
+export const valeurs = (l: Ligne): Valeurs => ({
   Recette: l.Recette,
   DateEmission: l.DateEmission && ecrireDate(l.DateEmission),
   Description: l.Description,
