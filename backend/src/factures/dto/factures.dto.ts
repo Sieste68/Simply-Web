@@ -1,0 +1,113 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { nettoyer } from '../../utilisateurs/utilisateurs.regles';
+import { TYPES_FACTURE } from '../factures.regles';
+
+const Transformer = (fonction: (valeur: string) => string) =>
+  Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? fonction(value) : value,
+  );
+
+const Identifiant = () =>
+  Matches(/^[0-9A-F]{32}$/, { message: "$property n'est pas un identifiant" });
+
+const Decimal = (message: string) =>
+  IsNumber({ maxDecimalPlaces: 2 }, { message });
+
+export const FILTRES_FACTURES = ['toutes', 'brouillons'] as const;
+
+export class ListerFacturesDto {
+  @IsOptional()
+  @IsIn(FILTRES_FACTURES, { message: 'Filtre inconnu' })
+  filtre?: (typeof FILTRES_FACTURES)[number];
+
+  /** Cherché dans le numéro et le nom du client. */
+  @IsOptional()
+  @Transformer(nettoyer)
+  @IsString()
+  @MaxLength(100)
+  recherche?: string;
+
+  /** Factures de ce membre, ou de celui à qui il est facturé. */
+  @IsOptional()
+  @Identifiant()
+  membre?: string;
+}
+
+export class LigneFactureDto {
+  @Transformer(nettoyer)
+  @IsString()
+  @MaxLength(255)
+  CodeActivite: string;
+
+  @Transformer(nettoyer)
+  @IsString()
+  @MaxLength(255)
+  Description: string;
+
+  @IsInt({ message: 'La quantité doit être un nombre entier' })
+  @Min(1, { message: 'La quantité doit être au moins 1' })
+  @Max(100_000, { message: 'La quantité est trop grande' })
+  Quantite: number;
+
+  /** Prix unitaire HT. */
+  @Decimal('Le prix doit être un nombre à 2 décimales au plus')
+  @Min(0, { message: 'Un prix ne peut pas être négatif : utiliser la remise' })
+  @Max(9_999_999, { message: 'Le prix est trop grand' })
+  MontantHT: number;
+
+  /** En pourcentage : 20 pour 20 %. */
+  @Decimal('Le taux de TVA doit être un nombre à 2 décimales au plus')
+  @Min(0, { message: 'Le taux de TVA doit être compris entre 0 et 100' })
+  @Max(100, { message: 'Le taux de TVA doit être compris entre 0 et 100' })
+  TauxTVA: number;
+}
+
+/** Ce qui suffit au calcul des totaux. */
+export class CalculerFactureDto {
+  @IsArray()
+  @ArrayMaxSize(500, { message: '500 lignes au plus' })
+  @ValidateNested({ each: true })
+  @Type(() => LigneFactureDto)
+  Lignes: LigneFactureDto[];
+
+  /** Remise en pourcentage ; si elle n'est pas nulle, elle fixe `RemiseCalculee`. */
+  @Decimal('La remise doit être un nombre à 2 décimales au plus')
+  @Min(0, { message: 'La remise doit être comprise entre 0 et 100 %' })
+  @Max(100, { message: 'La remise doit être comprise entre 0 et 100 %' })
+  Remise: number;
+
+  /** Remise en euros, HT ; ignorée si `Remise` n'est pas nulle. */
+  @Decimal('La remise doit être un nombre à 2 décimales au plus')
+  @Min(0, { message: 'La remise ne peut pas être négative' })
+  @Max(9_999_999_999)
+  RemiseCalculee: number;
+}
+
+export class ModifierFactureDto extends CalculerFactureDto {
+  @IsIn(TYPES_FACTURE, { message: 'Type de facture inconnu' })
+  Type: (typeof TYPES_FACTURE)[number];
+
+  @Transformer((v) => v.trim())
+  @IsString()
+  @MaxLength(1000, { message: 'La remarque fait 1 000 caractères au plus' })
+  Remarque: string;
+}
+
+export class CreerFactureDto extends ModifierFactureDto {
+  @Identifiant()
+  MembreUUID: string;
+}

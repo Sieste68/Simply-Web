@@ -137,7 +137,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Sur téléphone, les rubriques sont sous un bouton « Menu ».
 - **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité).
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
-- Fiche membre : onglet Activités (participations). À faire : factures dans la fiche membre.
+- Fiche membre : onglets Activités (participations) et Factures.
+- Factures (`src/factures`) : liste avec totaux, recherche, saisie d'un brouillon, totaux en direct.
 - Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
 
 ## Fichiers (`src/fichiers`)
@@ -207,8 +208,25 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
   Écart avec 4D : titres de colonnes en clair, colonne « Inscrits » ajoutée.
 
-## Devis et factures (analysés, essai Factur-X réussi, aucun écran)
-- Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de commencer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
+## Module Factures (étapes 1 et 2 faites, `src/factures`)
+- Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
+- Fait : **brouillons** seulement. Reste : émission, règlements, avoirs, devis, envoi (étapes 3 à 7).
+- Routes : `GET /factures` (`filtre` = `toutes`, `brouillons` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
+  (calcul sans enregistrer), `GET`, `PUT`, `DELETE /factures/:id`, `POST`. `PUT` et `DELETE` refusés (409) dès `Statut` ≥ 2.
+- Client : toujours le « Facturation à » du membre choisi ; non modifiable ensuite. Fiche membre : factures du payeur.
+- **Calcul** (`factures.regles.ts`) en centimes entiers ; l'interface ne calcule rien, elle appelle `/factures/totaux`.
+  `Factures.TotalHT` = total **avant** remise (4D) ; l'API renvoie `HT` après remise. `Remise` (%) non nulle : fixe `RemiseCalculee`.
+- Même activité choisie de nouveau : quantité + 1, fait par l'interface (4D ajoute une ligne) ; si code, description, prix ou TVA
+  diffèrent, nouvelle ligne. Lignes libres jamais regroupées.
+- « Imprimer » la facture (étape 3) = créer le **PDF Factur-X conforme, XML inclus** (précisé par l'utilisateur le 21/12/2026).
+- `DateEmission` d'un brouillon = jour de création ; **à remplacer par le jour de l'émission** (numérotation chronologique).
+- `IDFacture` d'un brouillon : « Brouillon - nom », comme dans 4D ; non affiché.
+- Colonnes web, **à conserver si le schéma est régénéré** : `LignesFacture.Ordre` (rang ; à la reprise 4D, à remplir) et
+  `Membres.SIREN` (contrôlé, effacé à la suppression du membre).
+- Écarts avec 4D : prix négatif et quantité nulle refusés dès la saisie ; type 380 ou 386 (**factures d'acompte utilisées**,
+  confirmé le 21/12/2026) ; à prévoir : cadre BT-23 propre à l'acompte (4D envoie toujours S1), déduction d'une facture d'acompte sur la
+  facture finale. Acompte simple (sans facture) à l'étape 4. Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
+- À contrôler à l'émission : taux à 0 sans exonération, adresse et e-mail du client, caractères hors police (voir l'analyse).
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.

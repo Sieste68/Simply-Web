@@ -44,6 +44,11 @@ function luhnValide(chiffres: string): boolean {
   return somme % 10 === 0;
 }
 
+/** SIREN de 9 chiffres. */
+export function sirenValide(siren: string): boolean {
+  return /^\d{9}$/.test(siren) && luhnValide(siren);
+}
+
 /** SIRET de 14 chiffres (UTL_SiretCheck). */
 export function siretValide(siret: string): boolean {
   if (!/^\d{14}$/.test(siret)) {

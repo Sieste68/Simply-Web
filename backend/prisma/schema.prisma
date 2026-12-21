@@ -147,6 +147,7 @@ model Membres {
   Notes String?
   Photo String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
   Entreprise String @default("") @db.VarChar(255)
+  SIREN String @default("") @db.VarChar(9) // propre à Simply Web : client entreprise (à conserver si le schéma est régénéré)
   Licence String @default("") @db.VarChar(255)
   DroitImage Boolean @default(false)
   Assurance Boolean @default(false)
@@ -258,6 +259,7 @@ model LignesFacture {
   Quantite Int @default(0)
   MontantHT Decimal @default(0) @db.Decimal(12, 2)
   TauxTVA Decimal @default(0) @db.Decimal(7, 4)
+  Ordre Int @default(0) // propre à Simply Web : rang de la ligne dans la facture (à conserver si le schéma est régénéré)
   oneFacture Factures? @relation("LignesFacture_FactureUUID", fields: [FactureUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([FactureUUID])

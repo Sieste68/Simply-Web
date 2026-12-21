@@ -36,6 +36,7 @@ const FICHE_VIDE = {
   Notes: null,
   Photo: null,
   Entreprise: '',
+  SIREN: '',
   Licence: '',
   DroitImage: false,
   Assurance: false,

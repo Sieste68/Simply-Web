@@ -61,6 +61,8 @@ export interface FicheMembre {
   DateInscription: string | null;
   DateSortie: string | null;
   Notes: string | null;
+  /** Client entreprise ; vide s'il est inconnu. */
+  SIREN: string;
   Licence: string;
   DroitImage: boolean;
   Assurance: boolean;
@@ -141,4 +143,56 @@ export interface DocumentJoint {
   PK_UUID: string;
   Nom: string;
   Extension: string;
+}
+
+/** Montants en euros. */
+export interface FactureListe {
+  PK_UUID: string;
+  MembreUUID: string | null;
+  IDFacture: string;
+  /** Vide si le client a été supprimé. */
+  NomClient: string;
+  DateEmission: string | null;
+  Statut: number;
+  Type: number;
+  /** Après remise. */
+  HT: number;
+  TVA: number;
+  TTC: number;
+}
+
+export interface LigneFacture {
+  CodeActivite: string;
+  Description: string;
+  Quantite: number;
+  /** Prix unitaire HT. */
+  MontantHT: number;
+  TauxTVA: number;
+}
+
+export interface TotauxFacture {
+  /** Total HT des lignes, avant remise. */
+  Lignes: number;
+  Remise: number;
+  HT: number;
+  TVA: number;
+  TTC: number;
+  Groupes: { TauxTVA: number; Base: number; TVA: number }[];
+}
+
+export interface FicheFacture extends FactureListe {
+  /** En pourcentage ; 0 : remise saisie en euros. */
+  Remise: number;
+  RemiseCalculee: number;
+  Remarque: string;
+  Client: {
+    Adresse: Omit<
+      Adresse,
+      'PK_UUID' | 'DefautCourrier' | 'DefautFacturation'
+    > | null;
+    Email: string | null;
+    SIREN: string;
+  };
+  Lignes: (LigneFacture & { PK_UUID: string })[];
+  Totaux: TotauxFacture;
 }

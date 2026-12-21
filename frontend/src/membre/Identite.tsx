@@ -25,6 +25,7 @@ type Saisie = Pick<
   | 'Prenom'
   | 'Entreprise'
   | 'TypeProspect'
+  | 'SIREN'
   | 'DatedeNaissance'
   | 'DateInscription'
   | 'DateSortie'
@@ -49,6 +50,7 @@ function valeurs(membre?: FicheMembre): Saisie {
     Prenom: membre?.Prenom ?? '',
     Entreprise: membre?.Entreprise ?? '',
     TypeProspect: membre?.TypeProspect ?? null,
+    SIREN: membre?.SIREN ?? '',
     DatedeNaissance: membre?.DatedeNaissance ?? null,
     DateInscription: membre?.DateInscription ?? null,
     DateSortie: membre?.DateSortie ?? null,
@@ -163,7 +165,7 @@ export function Identite({
           </Col>
         )}
       </Row>
-      {(estUnProspect || membre?.Entreprise) && (
+      {(estUnProspect || membre?.Entreprise || membre?.SIREN) && (
         <Row gutter={16}>
           <Col xs={24} sm={12}>
             <Form.Item name="Entreprise" label="Entreprise">
@@ -177,6 +179,21 @@ export function Identite({
               </Form.Item>
             </Col>
           )}
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="SIREN"
+              label="SIREN"
+              extra="Client entreprise ou association : 9 chiffres, pour la facture électronique."
+              rules={[
+                {
+                  pattern: /^(\s*\d){9}\s*$/,
+                  message: 'Le SIREN a 9 chiffres',
+                },
+              ]}
+            >
+              <Input maxLength={15} inputMode="numeric" />
+            </Form.Item>
+          </Col>
         </Row>
       )}
       <Row gutter={16}>

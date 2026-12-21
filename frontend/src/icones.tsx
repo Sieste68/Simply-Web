@@ -21,6 +21,7 @@ export const ICONES = {
   envoyer: <Icones.SendOutlined aria-hidden />,
   exporter: <Icones.DownloadOutlined aria-hidden />,
   facturation: <Icones.FileTextOutlined aria-hidden />,
+  factures: <Icones.EuroOutlined aria-hidden />,
   fiche: <Icones.IdcardOutlined aria-hidden />,
   images: <Icones.PictureOutlined aria-hidden />,
   imprimer: <Icones.PrinterOutlined aria-hidden />,

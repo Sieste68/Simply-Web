@@ -15,6 +15,7 @@ import { appeler, messageErreur } from '../api';
 import { telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
+import { formaterEuros } from '../montants';
 import { formaterTaux } from '../taux';
 import type { Activite } from '../types';
 import { FenetreActivite } from './FenetreActivite';
@@ -28,11 +29,6 @@ const FILTRES = [
     title: 'Activités non terminées, sans les prestations',
   },
 ];
-
-const euros = new Intl.NumberFormat('fr-FR', {
-  style: 'currency',
-  currency: 'EUR',
-});
 
 /** Catalogue des activités et des prestations. */
 export function ListeActivites() {
@@ -181,7 +177,7 @@ export function ListeActivites() {
             title: 'Tarif',
             align: 'right',
             width: 120,
-            render: (_, a) => euros.format(a.Tarif),
+            render: (_, a) => formaterEuros(a.Tarif),
           },
           {
             title: 'TVA',

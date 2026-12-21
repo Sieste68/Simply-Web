@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { sirenValide } from '../parametres/parametres.regles';
 import { EMAIL_REGEX, nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
   AdresseDto,
@@ -86,6 +87,7 @@ const CHAMPS_FICHE = {
   DateInscription: true,
   TypeProspect: true,
   Notes: true,
+  SIREN: true,
   Licence: true,
   DroitImage: true,
   Assurance: true,
@@ -568,6 +570,11 @@ export class MembresService {
   /** Champs simples, dates converties ; les liens sont traités par resoudreLiens. */
   private champs(dto: ModifierMembreDto) {
     const { Regroupement: _r, Famille: _f, ...reste } = dto;
+
+    if (dto.SIREN && !sirenValide(dto.SIREN)) {
+      throw new BadRequestException("Le SIREN n'est pas valide (9 chiffres)");
+    }
+
     const dates: Partial<Record<(typeof CHAMPS_DATE)[number], Date | null>> =
       {};
 

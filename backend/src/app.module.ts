@@ -6,6 +6,7 @@ import { ActivitesModule } from './activites/activites.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConnexionModule } from './connexion/connexion.module';
+import { FacturesModule } from './factures/factures.module';
 import { MembresModule } from './membres/membres.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
 import { TransportMessagerie } from './messagerie/transport-messagerie';
@@ -41,6 +42,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     ParametresModule,
     MembresModule,
     ActivitesModule,
+    FacturesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

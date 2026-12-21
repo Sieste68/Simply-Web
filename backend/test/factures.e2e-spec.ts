@@ -1,0 +1,337 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { configurerApplication } from '../src/configurer-application';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+// Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
+const url = process.env.DATABASE_URL_TEST ?? '';
+
+if (!url || !new URL(url).pathname.endsWith('_test')) {
+  throw new Error(
+    'DATABASE_URL_TEST doit désigner une base dont le nom finit par _test',
+  );
+}
+
+describe('Factures (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let cookie: string;
+
+  const http = () => request(app.getHttpServer());
+  const appel = (
+    methode: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    chemin: string,
+    corps?: object,
+  ) => http()[methode](chemin).set('Cookie', cookie).send(corps);
+  const membre = async (corps: object) =>
+    (await appel('post', '/membres', { Actif: true, ...corps }).expect(201))
+      .body.PK_UUID as string;
+  const ligne = (corps: object = {}) => ({
+    CodeActivite: 'YOGA',
+    Description: 'Yoga',
+    Quantite: 3,
+    MontantHT: 33.33,
+    TauxTVA: 20,
+    ...corps,
+  });
+  const LIVRE = ligne({
+    CodeActivite: '',
+    Description: 'Recueil',
+    Quantite: 7,
+    MontantHT: 12.95,
+    TauxTVA: 5.5,
+  });
+  const saisie = (corps: object = {}) => ({
+    Type: 380,
+    Lignes: [ligne(), LIVRE],
+    Remise: 7.5,
+    RemiseCalculee: 0,
+    Remarque: '',
+    ...corps,
+  });
+  const creer = async (MembreUUID: string, corps: object = {}) =>
+    (
+      await appel('post', '/factures', {
+        MembreUUID,
+        ...saisie(corps),
+      }).expect(201)
+    ).body;
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = url;
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = module.createNestApplication();
+    configurerApplication(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  const vider = async () => {
+    await prisma.xSessions.deleteMany();
+    await prisma.xTentatives.deleteMany();
+    await prisma.xUtilisateurs.deleteMany();
+    await prisma.caisse.deleteMany();
+    await prisma.reglements.deleteMany();
+    await prisma.lignesFacture.deleteMany();
+    await prisma.factures.deleteMany();
+    await prisma.contacts.deleteMany();
+    await prisma.adresses.deleteMany();
+    // Les membres se référencent entre eux : liens retirés avant la suppression
+    await prisma.membres.updateMany({
+      data: { Regroupement: null, Famille: null },
+    });
+    await prisma.membres.deleteMany();
+    await prisma.xData.deleteMany();
+  };
+
+  beforeEach(async () => {
+    await vider();
+    await http()
+      .post('/premier-utilisateur')
+      .send({
+        Initiales: 'JD',
+        Nom: 'Dupont',
+        Prenom: 'Jean',
+        Email: 'jd@exemple.fr',
+        MotDePasse: 'secret',
+        Confirmation: 'secret',
+      })
+      .expect(201);
+    const reponse = await http()
+      .post('/connexion')
+      .send({ Initiales: 'JD', MotDePasse: 'secret' })
+      .expect(200);
+    cookie = reponse.headers['set-cookie'][0].split(';')[0];
+  });
+
+  afterAll(async () => {
+    // Les autres fichiers de tests ne vident pas ces tables
+    if (prisma) await vider();
+    await app?.close();
+  });
+
+  it('exige une connexion', async () => {
+    await http().get('/factures').expect(401);
+    await http().post('/factures/totaux').send(saisie()).expect(401);
+  });
+
+  it('crée un brouillon au nom du « Facturation à », lignes dans leur ordre', async () => {
+    const parent = await membre({ Nom: 'Martin', Prenom: 'Anne' });
+    const enfant = await membre({ Nom: 'Martin', Regroupement: parent });
+    await appel('post', `/membres/${parent}/adresses`, {
+      Adresse1: '1 rue haute',
+      Adresse2: '',
+      CP: '67000',
+      Ville: 'Strasbourg',
+      Pays: 'France',
+    }).expect(201);
+    await appel('post', `/membres/${parent}/contacts`, {
+      Nature: 'Mail perso',
+      Coordonnee: 'anne@exemple.fr',
+      Principal: true,
+    }).expect(201);
+    const Lignes = Array.from({ length: 12 }, (_, i) =>
+      ligne({ Description: `Ligne ${i}`, TauxTVA: [20, 5.5][i % 2] }),
+    );
+    const f = await creer(enfant, { Lignes, Remarque: '  Merci\nbeaucoup ' });
+    expect(f).toMatchObject({
+      MembreUUID: parent,
+      IDFacture: 'Brouillon - MARTIN Anne',
+      NomClient: 'MARTIN Anne',
+      Statut: 0,
+      Type: 380,
+      Remarque: 'Merci\nbeaucoup',
+      Client: {
+        Adresse: { Adresse1: '1 Rue Haute', CP: '67000' },
+        Email: 'anne@exemple.fr',
+        SIREN: '',
+      },
+    });
+    expect(f.DateEmission).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(f.Lignes.map((l: { Description: string }) => l.Description)).toEqual(
+      Lignes.map((l) => l.Description),
+    );
+
+    // Visible depuis la fiche de l'enfant comme de celle du parent
+    const autre = await membre({ Nom: 'Autre' });
+    for (const [id, nb] of [
+      [parent, 1],
+      [enfant, 1],
+      [autre, 0],
+    ] as const) {
+      const liste = await appel('get', `/factures?membre=${id}`).expect(200);
+      expect(liste.body).toHaveLength(nb);
+    }
+    await appel('get', `/factures?membre=${'F'.repeat(32)}`).expect(404);
+  });
+
+  it('calcule et enregistre les totaux au centime', async () => {
+    const f = await creer(await membre({ Nom: 'Martin' }));
+    const attendu = {
+      Lignes: 190.64,
+      Remise: 14.3,
+      HT: 176.34,
+      TVA: 23.11,
+      TTC: 199.45,
+      Groupes: [
+        { TauxTVA: 20, Brut: 99.99, Remise: 7.5, Base: 92.49, TVA: 18.5 },
+        { TauxTVA: 5.5, Brut: 90.65, Remise: 6.8, Base: 83.85, TVA: 4.61 },
+      ],
+    };
+    expect(f.Totaux).toEqual(attendu);
+    expect(f).toMatchObject({ Remise: 7.5, RemiseCalculee: 14.3 });
+    const { Remarque: _r, Type: _t, ...calcul } = saisie();
+    const seul = await appel('post', '/factures/totaux', calcul).expect(200);
+    expect(seul.body).toEqual(attendu);
+    const [enListe] = (await appel('get', '/factures')).body;
+    expect(enListe).toMatchObject({ HT: 176.34, TVA: 23.11, TTC: 199.45 });
+    // TotalHT en base : avant remise, comme dans 4D
+    const enBase = await prisma.factures.findFirstOrThrow();
+    expect(enBase.TotalHT.toFixed(2)).toBe('190.64');
+    expect(enBase.TotalTVA.toFixed(2)).toBe('23.11');
+  });
+
+  it('modifie un brouillon : lignes remplacées, remise en % recalculée', async () => {
+    const f = await creer(await membre({ Nom: 'Martin' }));
+    const url = `/factures/${f.PK_UUID}`;
+    const m = await appel('put', url, saisie({ Lignes: [LIVRE] })).expect(200);
+    expect(m.body.Lignes).toHaveLength(1);
+    expect(m.body.Totaux).toMatchObject({ Lignes: 90.65, Remise: 6.8 });
+    const euros = await appel(
+      'put',
+      url,
+      saisie({ Remise: 0, RemiseCalculee: 10.01 }),
+    ).expect(200);
+    expect(euros.body.Totaux.Remise).toBe(10.01);
+    expect(euros.body.Type).toBe(380);
+    const acompte = await appel('put', url, saisie({ Type: 386 })).expect(200);
+    expect(acompte.body.Type).toBe(386);
+    const vide = await appel(
+      'put',
+      url,
+      saisie({ Lignes: [], Remise: 0 }),
+    ).expect(200);
+    expect(vide.body.Totaux.TTC).toBe(0);
+    expect(await prisma.lignesFacture.count()).toBe(0);
+  });
+
+  it('refuse les saisies incorrectes', async () => {
+    const id = await membre({ Nom: 'Martin' });
+    const refuse = (corps: object, message?: string) =>
+      appel('post', '/factures', { MembreUUID: id, ...saisie(corps) })
+        .expect(400)
+        .expect((r) => {
+          if (message) expect(String(r.body.message)).toContain(message);
+        });
+    await refuse({ Lignes: [ligne({ Quantite: 0 })] }, 'au moins 1');
+    await refuse({ Lignes: [ligne({ Quantite: 1.5 })] }, 'entier');
+    await refuse({ Lignes: [ligne({ MontantHT: -1 })] }, 'négatif');
+    await refuse({ Lignes: [ligne({ MontantHT: 1.001 })] }, '2 décimales');
+    await refuse({ Lignes: [ligne({ TauxTVA: 101 })] });
+    await refuse({ Lignes: [ligne({ Inconnu: 1 })] });
+    await refuse({ Lignes: 'non' });
+    await refuse({ Remise: 101 });
+    await refuse({ Remise: 0, RemiseCalculee: 190.65 }, 'dépasse');
+    await refuse({ Type: 381 }, 'Type');
+    await refuse({ Type: undefined }, 'Type');
+    await refuse({ Statut: 2 });
+    await refuse({ MembreUUID: 'F'.repeat(32) }, 'introuvable');
+    await refuse(
+      {
+        Lignes: Array.from({ length: 2 }, () =>
+          ligne({ Quantite: 100_000, MontantHT: 9_999_999 }),
+        ),
+      },
+      'trop grand',
+    );
+    expect(await prisma.factures.count()).toBe(0);
+  });
+
+  it('force la TVA à 0 si l’association est exonérée', async () => {
+    const { body: reglages } = await appel('get', '/parametres/facturation');
+    await appel('put', '/parametres/facturation', {
+      ...reglages,
+      ExonerationTVA: '293B',
+    }).expect(200);
+    const f = await creer(await membre({ Nom: 'Martin' }));
+    expect(f.Totaux).toMatchObject({ HT: 176.34, TVA: 0, TTC: 176.34 });
+    expect(f.Lignes.every((l: { TauxTVA: number }) => l.TauxTVA === 0)).toBe(
+      true,
+    );
+  });
+
+  it('cherche par client ou numéro et filtre les brouillons', async () => {
+    await creer(await membre({ Nom: 'Éloi', Prenom: 'Marc' }));
+    const club = await membre({ Entreprise: 'Club Voile' });
+    const f = await creer(club);
+    await prisma.factures.update({
+      where: { PK_UUID: f.PK_UUID },
+      data: { Statut: 2, IDFacture: '2026-00001' },
+    });
+    const noms = async (requete: string) =>
+      (await appel('get', `/factures?${requete}`).expect(200)).body.map(
+        (l: { NomClient: string }) => l.NomClient,
+      );
+    expect(await noms('recherche=eloi')).toEqual(['ÉLOI Marc']);
+    expect(await noms('recherche=2026-0')).toEqual(['Club Voile']);
+    expect(await noms('filtre=brouillons')).toEqual(['ÉLOI Marc']);
+    expect(await noms('filtre=toutes')).toHaveLength(2);
+    await appel('get', '/factures?filtre=x').expect(400);
+  });
+
+  it('refuse de modifier ou supprimer une facture émise ou avec de l’argent encaissé', async () => {
+    const f = await creer(await membre({ Nom: 'Martin' }));
+    const url = `/factures/${f.PK_UUID}`;
+    const caisse = await prisma.caisse.create({
+      data: { PK_UUID: 'C'.repeat(32), ReglementUUID: f.PK_UUID },
+    });
+    await appel('delete', url).expect(409);
+    await prisma.caisse.delete({ where: { PK_UUID: caisse.PK_UUID } });
+    await prisma.reglements.create({
+      data: { PK_UUID: 'D'.repeat(32), FactureUUID: f.PK_UUID },
+    });
+    await appel('delete', url).expect(409);
+    await prisma.reglements.deleteMany();
+    await prisma.factures.updateMany({ data: { Statut: 2 } });
+    await appel('put', url, saisie({ Lignes: [] })).expect(409);
+    await appel('delete', url).expect(409);
+    expect(await prisma.lignesFacture.count()).toBe(2);
+    await prisma.factures.updateMany({ data: { Statut: 1 } });
+    await appel('delete', url).expect(204);
+    await appel('delete', url).expect(404);
+    await appel('get', url).expect(404);
+    expect(await prisma.lignesFacture.count()).toBe(0);
+  });
+
+  it('supprime les brouillons avec le membre, et refuse ensuite toute facture', async () => {
+    const id = await membre({ Nom: 'Martin' });
+    await creer(id);
+    await appel('delete', `/membres/${id}`).expect(204);
+    expect(await prisma.factures.count()).toBe(0);
+    expect(await prisma.lignesFacture.count()).toBe(0);
+    await appel('post', '/factures', {
+      MembreUUID: id,
+      ...saisie(),
+    }).expect(400);
+  });
+
+  it('contrôle le SIREN du client et l’efface avec la fiche', async () => {
+    const id = await membre({ Entreprise: 'Club', SIREN: '732 829 320' });
+    expect((await appel('get', `/membres/${id}`)).body.SIREN).toBe('732829320');
+    expect((await creer(id)).Client.SIREN).toBe('732829320');
+    await appel('patch', `/membres/${id}`, { SIREN: '732829321' }).expect(400);
+    await appel('patch', `/membres/${id}`, { SIREN: '1234' }).expect(400);
+    await appel('patch', `/membres/${id}`, { SIREN: '' }).expect(200);
+    await appel('patch', `/membres/${id}`, { SIREN: '732829320' }).expect(200);
+    await appel('delete', `/membres/${id}`).expect(204);
+    const fiche = await prisma.membres.findUniqueOrThrow({
+      where: { PK_UUID: id },
+    });
+    expect(fiche.SIREN).toBe('');
+  });
+});

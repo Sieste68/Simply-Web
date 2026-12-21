@@ -2,6 +2,7 @@ import { Button, Dropdown, Flex, Grid, Layout, Menu, Typography } from 'antd';
 import { useCallback, useState } from 'react';
 import { ICONES } from '../icones';
 import { ListeActivites } from '../activites/ListeActivites';
+import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
 import { Parametres } from '../parametres/Parametres';
 import type { Utilisateur } from '../types';
@@ -11,6 +12,7 @@ import { ListeUtilisateurs } from './ListeUtilisateurs';
 const MENU = [
   { key: 'membres', label: 'Membres', icon: ICONES.membres },
   { key: 'activites', label: 'Activités', icon: ICONES.activites },
+  { key: 'factures', label: 'Factures', icon: ICONES.factures },
   { key: 'utilisateurs', label: 'Utilisateurs', icon: ICONES.utilisateurs },
   { key: 'parametres', label: 'Paramètres', icon: ICONES.parametres },
 ];
@@ -104,6 +106,7 @@ export function Cadre({
       <Layout.Content style={{ padding: 24 }}>
         {rubrique === 'membres' && <ListeMembres />}
         {rubrique === 'activites' && <ListeActivites />}
+        {rubrique === 'factures' && <ListeFactures />}
         {rubrique === 'utilisateurs' && (
           <ListeUtilisateurs
             connecte={utilisateur}

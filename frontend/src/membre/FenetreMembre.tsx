@@ -6,6 +6,7 @@ import type { FicheMembre } from '../types';
 import { Coordonnees } from './Coordonnees';
 import { Identite } from './Identite';
 import { OngletActivites } from './OngletActivites';
+import { OngletFactures } from './OngletFactures';
 import { OngletRib } from './OngletRib';
 import { Photo } from './Photo';
 import { Suivi } from './Suivi';
@@ -67,7 +68,7 @@ export function FenetreMembre({
     modal.confirm({
       title: `Supprimer ${membre.NomComplet} ?`,
       content:
-        'Ses informations, contacts, RIB, interactions, documents et participations seront effacés définitivement. ' +
+        'Ses informations, contacts, RIB, interactions, documents, participations et brouillons de facture seront effacés définitivement. ' +
         'Ses factures et devis émis seront conservés avec leur PDF.',
       okText: 'Supprimer définitivement',
       okButtonProps: { danger: true },
@@ -143,7 +144,7 @@ export function FenetreMembre({
             </div>
           </Flex>
           <Tabs
-            // Onglet Activités relu à chaque ouverture (inscriptions faites ailleurs)
+            // Onglets Activités et Factures relus à chaque ouverture (inscriptions faites ailleurs)
             destroyOnHidden
             items={[
               {
@@ -165,6 +166,12 @@ export function FenetreMembre({
                 label: 'Activités',
                 icon: ICONES.activites,
                 children: <OngletActivites idMembre={membre.PK_UUID} />,
+              },
+              {
+                key: 'factures',
+                label: 'Factures',
+                icon: ICONES.factures,
+                children: <OngletFactures membre={membre} />,
               },
               {
                 key: 'suivi',

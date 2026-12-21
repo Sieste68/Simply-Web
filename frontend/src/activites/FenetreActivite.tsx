@@ -1,9 +1,9 @@
 import { Col, Form, Input, InputNumber, Radio, Row, Select } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { appeler } from '../api';
 import { ChampDate } from '../dates';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
-import { formaterTaux } from '../taux';
+import { optionsTaux, useReglagesTVA } from '../taux';
 import type { Activite } from '../types';
 
 type Saisie = Omit<Activite, 'PK_UUID' | 'NbParticipations'>;
@@ -18,12 +18,6 @@ const PAR_DEFAUT: Saisie = {
   DateFin: null,
   Duree: 1,
 };
-
-interface ReglagesTVA {
-  ExonerationTVA: string;
-  TauxTVA: number[];
-  TauxTVADefaut: number;
-}
 
 export function FenetreActivite({
   activite,
@@ -174,30 +168,23 @@ function Nombre({
 function TauxTVA({ nouvelle }: { nouvelle: boolean }) {
   const form = Form.useFormInstance<Saisie>();
   const actuel = Form.useWatch('TauxTVA', form);
-  const [reglages, setReglages] = useState<ReglagesTVA>();
+  const reglages = useReglagesTVA();
+  const exoneree = reglages?.exoneree ?? false;
+  const parDefaut = reglages?.TauxTVADefaut;
 
   useEffect(() => {
-    appeler<ReglagesTVA>('GET', '/parametres/facturation')
-      .then((lus) => {
-        setReglages(lus);
-        if (lus.ExonerationTVA !== 'aucune') {
-          // Exonérée : toujours 0, même sur une activité existante (WIndependantSetTVA)
-          form.setFieldsValue({ TauxTVA: 0 });
-        } else if (nouvelle && !form.isFieldTouched('TauxTVA')) {
-          // Une duplication garde le taux de l'activité copiée
-          form.setFieldsValue({ TauxTVA: lus.TauxTVADefaut });
-        }
-      })
-      .catch(() => undefined); // Sans la liste, le taux actuel reste proposé
-  }, [form, nouvelle]);
-
-  const exoneree =
-    reglages !== undefined && reglages.ExonerationTVA !== 'aucune';
-
-  // Un taux retiré de la liste reste visible sur les activités qui l'ont
-  const taux = [...new Set([...(reglages?.TauxTVA ?? []), actuel ?? 0])].sort(
-    (a, b) => b - a,
-  );
+    if (exoneree) {
+      // Exonérée : toujours 0, même sur une activité existante (WIndependantSetTVA)
+      form.setFieldsValue({ TauxTVA: 0 });
+    } else if (
+      parDefaut !== undefined &&
+      nouvelle &&
+      !form.isFieldTouched('TauxTVA')
+    ) {
+      // Une duplication garde le taux de l'activité copiée
+      form.setFieldsValue({ TauxTVA: parDefaut });
+    }
+  }, [form, nouvelle, exoneree, parDefaut]);
 
   return (
     <Form.Item
@@ -212,7 +199,7 @@ function TauxTVA({ nouvelle }: { nouvelle: boolean }) {
     >
       <Select
         disabled={exoneree}
-        options={taux.map((t) => ({ value: t, label: formaterTaux(t) }))}
+        options={optionsTaux(reglages?.TauxTVA, actuel)}
       />
     </Form.Item>
   );

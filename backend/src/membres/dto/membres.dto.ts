@@ -15,6 +15,7 @@ import {
   normaliserNom,
   normaliserPrenom,
 } from '../../utilisateurs/utilisateurs.regles';
+import { sansEspaces } from '../../parametres/parametres.regles';
 import { FILTRES_MEMBRES, NATURES_CONTACT } from '../membres.regles';
 import type { FiltreMembres } from '../membres.regles';
 
@@ -86,6 +87,13 @@ class ChampsMembreDto {
   @IsString()
   @MaxLength(255)
   Entreprise?: string;
+
+  /** Client entreprise : contrôlé par le service ; vide accepté. */
+  @Facultatif()
+  @Transformer(sansEspaces)
+  @IsString()
+  @MaxLength(9, { message: 'Le SIREN doit faire 9 chiffres' })
+  SIREN?: string;
 
   @Facultatif()
   @Transformer(nettoyer)
