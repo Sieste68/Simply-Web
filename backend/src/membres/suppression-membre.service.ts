@@ -106,6 +106,8 @@ export class SuppressionMembreService {
       });
       await tx.documents.deleteMany(lies);
       await tx.destinataires.deleteMany(duMembre);
+      // La trace de l'envoi reste (date, objet), pas le texte, où son nom peut figurer
+      await tx.messages.updateMany({ ...duMembre, data: { Texte: null } });
       await tx.associations.deleteMany(duMembre);
       await tx.participations.deleteMany(duMembre);
       await tx.contacts.deleteMany(duMembre);

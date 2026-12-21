@@ -365,6 +365,7 @@ model Destinataires {
   MembreUUID String? @db.Char(32) // "" 4D -> NULL
   MessageUUID String? @db.Char(32) // "" 4D -> NULL
   onError Boolean @default(false)
+  Adresse String @default("") @db.VarChar(255) // propre à Simply Web : e-mail utilisé (à conserver si le schéma est régénéré)
   oneMembre Membres? @relation("Destinataires_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneMessage Messages? @relation("Destinataires_MessageUUID", fields: [MessageUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
@@ -398,8 +399,10 @@ model Messages {
   HeureEnvoi Int? // heure 4D -> secondes depuis minuit
   EnvoiRealise Boolean @default(false)
   NbPJ Int @default(0) @db.SmallInt
+  RefUUID String? @db.Char(32) // propre à Simply Web : facture ou devis envoyé (à conserver si le schéma est régénéré)
   allDestinataires Destinataires[] @relation("Destinataires_MessageUUID")
 
+  @@index([RefUUID])
   @@index([MembreUUID])
 }
 

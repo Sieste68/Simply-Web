@@ -6,6 +6,7 @@ import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import type { FactureListe } from '../types';
 import { cheminPdf } from './emission';
+import { BoutonEnvoi } from './Envoi';
 import { FenetreReglement } from './Reglements';
 import {
   Statut,
@@ -18,7 +19,7 @@ import {
 type Champ = 'HT' | 'TVA' | 'TTC' | 'Reste';
 
 /** Négatif pour un avoir : il se déduit des totaux de la liste. */
-const valeur = (f: FactureListe, champ: Champ) =>
+export const valeur = (f: FactureListe, champ: Champ) =>
   f.Type === TYPE_AVOIR && f[champ] ? -f[champ] : f[champ];
 
 /** Liste de factures, avec leurs totaux : écran Factures et fiche du membre. */
@@ -190,6 +191,14 @@ export function TableFactures({
                   >
                     PDF
                   </Button>
+                  {f.NomClient && (
+                    <BoutonEnvoi
+                      dansListe
+                      genre="factures"
+                      id={f.PK_UUID}
+                      titre={`${TYPES[f.Type] ?? 'Facture'} ${f.IDFacture}`}
+                    />
+                  )}
                 </>
               ),
           },

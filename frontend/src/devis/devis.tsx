@@ -26,10 +26,17 @@ const STATUTS = [
   { label: 'Refusé', color: 'red' },
 ];
 
-export function StatutDevis({ devis }: { devis: DevisListe }) {
-  const { label, color } = devis.Expire
+export function lireStatut(devis: DevisListe): {
+  label: string;
+  color?: string;
+} {
+  return devis.Expire
     ? { label: 'Expiré', color: 'orange' }
     : (STATUTS[devis.Statut] ?? { label: 'Inconnu' });
+}
+
+export function StatutDevis({ devis }: { devis: DevisListe }) {
+  const { label, color } = lireStatut(devis);
   return <Tag color={color}>{label}</Tag>;
 }
 

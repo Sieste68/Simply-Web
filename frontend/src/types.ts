@@ -165,6 +165,28 @@ export interface FactureListe {
   Reste: number;
 }
 
+/** Message déjà envoyé au client. */
+export interface Envoi {
+  PK_UUID: string;
+  Date: string | null;
+  /** En secondes depuis minuit. */
+  Heure: number | null;
+  Destinataire: string;
+  Objet: string;
+}
+
+/** Message proposé pour l'envoi d'une facture ou d'un devis. */
+export interface PreparationEnvoi {
+  MessagerieReglee: boolean;
+  /** Vide si le client n'a pas d'adresse e-mail. */
+  Destinataire: string;
+  Objet: string;
+  Texte: string;
+  PieceJointe: string;
+  /** Du plus récent au plus ancien. */
+  Envois: Envoi[];
+}
+
 /** Dates au format AAAA-MM-JJ. */
 export interface DevisListe {
   PK_UUID: string;

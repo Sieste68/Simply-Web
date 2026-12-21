@@ -34,9 +34,18 @@ const STATUTS_AVOIR: typeof STATUTS = [
   { label: 'Soldé', color: 'green' },
 ];
 
+export function lireStatut(
+  statut: number,
+  type: number,
+): { label: string; color?: string } {
+  return (
+    (type === TYPE_AVOIR ? STATUTS_AVOIR : STATUTS)[statut] ?? {
+      label: 'Inconnu',
+    }
+  );
+}
+
 export function Statut({ statut, type }: { statut: number; type: number }) {
-  const { label, color } = (type === TYPE_AVOIR ? STATUTS_AVOIR : STATUTS)[
-    statut
-  ] ?? { label: 'Inconnu' };
+  const { label, color } = lireStatut(statut, type);
   return <Tag color={color}>{label}</Tag>;
 }

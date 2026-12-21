@@ -48,7 +48,7 @@ import {
 import { CHAMPS_SCELLES, sceller } from './sceau';
 
 /** Numéro de la table Factures dans 4D (`Documents.RefTable`). */
-const TABLE_FACTURES = 16;
+export const TABLE_FACTURES = 16;
 
 /** Dernier numéro de l'année : la forme AAAA-NNNNN ne va pas plus loin. */
 const NUMERO_MAX = 99_999;

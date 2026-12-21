@@ -66,7 +66,14 @@ export function FenetreSaisie<T extends object>({
         {children}
         {/* Permet de valider avec la touche Entrée */}
         <button type="submit" hidden />
-        {erreur && <Alert type="error" showIcon title={erreur} />}
+        {erreur && (
+          <Alert
+            type="error"
+            showIcon
+            title={erreur}
+            style={{ whiteSpace: 'pre-line' }}
+          />
+        )}
       </Form>
     </Modal>
   );

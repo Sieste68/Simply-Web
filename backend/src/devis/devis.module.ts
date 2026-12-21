@@ -10,5 +10,6 @@ import { EmissionDevisService } from './emission-devis.service';
   imports: [ParametresModule, FacturesModule],
   controllers: [DevisController],
   providers: [DevisService, EmissionDevisService, FichiersService],
+  exports: [DevisService, EmissionDevisService],
 })
 export class DevisModule {}

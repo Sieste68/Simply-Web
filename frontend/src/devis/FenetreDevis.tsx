@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ChampDate } from '../dates';
+import { BoutonEnvoi } from '../factures/Envoi';
 import { LignesFacture } from '../factures/LignesFacture';
 import {
   Actions,
@@ -165,6 +166,9 @@ export function FenetreDevis({
             >
               Ouvrir le PDF
             </Button>
+            {devis.NomClient && (
+              <BoutonEnvoi genre="devis" id={devis.PK_UUID} titre={titre} />
+            )}
             {devis.NomClient && (
               <Button
                 icon={ICONES.dupliquer}

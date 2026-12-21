@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConnexionModule } from './connexion/connexion.module';
 import { DevisModule } from './devis/devis.module';
+import { EnvoisModule } from './envois/envois.module';
 import { FacturesModule } from './factures/factures.module';
 import { MembresModule } from './membres/membres.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
@@ -45,6 +46,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     ActivitesModule,
     FacturesModule,
     DevisModule,
+    EnvoisModule,
   ],
   controllers: [AppController],
   providers: [AppService],

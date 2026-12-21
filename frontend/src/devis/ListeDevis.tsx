@@ -1,8 +1,11 @@
 import { Alert, Button, Card, Flex, Input, Segmented, Typography } from 'antd';
 import { useEffect, useState } from 'react';
+import { enEuros, telechargerCsv } from '../csv';
+import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import type { DevisListe } from '../types';
 import { useListe } from '../useListe';
+import { lireStatut } from './devis';
 import { FenetreDevis } from './FenetreDevis';
 import { TableDevis } from './TableDevis';
 
@@ -36,13 +39,22 @@ export function ListeDevis() {
         <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
           Devis
         </Typography.Title>
-        <Button
-          type="primary"
-          icon={ICONES.ajouter}
-          onClick={() => setOuverte({})}
-        >
-          Nouveau devis
-        </Button>
+        <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.exporter}
+            disabled={chargement || !lignes.length}
+            onClick={() => exporter(lignes)}
+          >
+            Exporter la liste
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setOuverte({})}
+          >
+            Nouveau devis
+          </Button>
+        </Flex>
       </Flex>
       <Flex gap={16} wrap style={{ marginBlock: 16 }}>
         <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
@@ -83,5 +95,32 @@ export function ListeDevis() {
         />
       )}
     </Card>
+  );
+}
+
+/** Exporte la liste affichée, toutes pages comprises. */
+function exporter(devis: DevisListe[]): void {
+  telechargerCsv(
+    'Liste des devis',
+    [
+      'Numéro',
+      'Client',
+      'Date',
+      "Valable jusqu'au",
+      'État',
+      'Total HT',
+      'TVA',
+      'Total TTC',
+    ],
+    devis.map((d) => [
+      d.IDDevis,
+      d.NomClient || 'Client supprimé',
+      dateFr(d.DateEmission),
+      dateFr(d.ValidTo),
+      lireStatut(d).label,
+      enEuros(d.HT),
+      enEuros(d.TVA),
+      enEuros(d.TTC),
+    ]),
   );
 }

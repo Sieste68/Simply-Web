@@ -12,7 +12,7 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
-import { telechargerCsv } from '../csv';
+import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
@@ -281,7 +281,7 @@ function exporter(activites: Activite[]): void {
       a.DateDebut && dateFr(a.DateDebut),
       a.DateFin && dateFr(a.DateFin),
       a.Duree,
-      a.Tarif,
+      enEuros(a.Tarif),
       a.TauxTVA,
       MOTIFS_EXONERATION.find((m) => m.value === a.MotifTVA)?.label ?? '',
       a.NbParticipations,

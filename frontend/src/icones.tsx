@@ -16,6 +16,7 @@ export const ICONES = {
   carte: <Icones.EnvironmentOutlined aria-hidden />,
   connexion: <Icones.LoginOutlined aria-hidden />,
   contact: <Icones.PhoneOutlined aria-hidden />,
+  controle: <Icones.AuditOutlined aria-hidden />,
   deconnexion: <Icones.LogoutOutlined aria-hidden />,
   dupliquer: <Icones.CopyOutlined aria-hidden />,
   enregistrer: <Icones.SaveOutlined aria-hidden />,

@@ -1,4 +1,14 @@
-import { Alert, App, Button, Col, Form, Input, InputNumber, Row } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Col,
+  Form,
+  Input,
+  InputNumber,
+  Row,
+  Select,
+} from 'antd';
 import { useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
@@ -39,7 +49,7 @@ export function Messagerie({ email }: { email: string }) {
         ...(MotDePasse ? { MotDePasse } : {}),
       })}
     >
-      {({ enregistre, modifie }) => (
+      {({ enregistre, modifie, signaler }) => (
         <>
           <Alert
             type="info"
@@ -47,6 +57,7 @@ export function Messagerie({ email }: { email: string }) {
             title="Compte e-mail de l'association, utilisé pour les envois, dont le code de « Mot de passe oublié »."
             style={{ marginBottom: 16 }}
           />
+          <ChoixFournisseur surChoix={signaler} />
           <Row gutter={16}>
             <Col xs={24} sm={16}>
               <Form.Item
@@ -129,10 +140,113 @@ export function Messagerie({ email }: { email: string }) {
               </Form.Item>
             </Col>
           </Row>
+          <Conseils motDePasseEnregistre={enregistre.MotDePasseDefini} />
           <Essai email={email} possible={enregistre.Hote !== '' && !modifie} />
         </>
       )}
     </Formulaire>
+  );
+}
+
+/** Réglages courants, avec chiffrement direct ; l'identifiant est l'adresse complète. */
+const FOURNISSEURS = [
+  {
+    value: 'smtp.gmail.com',
+    label: 'Gmail',
+    domaines: ['gmail.com', 'googlemail.com'],
+    aide: "Le mot de passe habituel est refusé : créez un « mot de passe d'application » sur myaccount.google.com/apppasswords. La validation en deux étapes doit être active sur le compte.",
+  },
+  {
+    value: 'smtp.free.fr',
+    label: 'Free',
+    domaines: ['free.fr'],
+    aide: "Activez d'abord le « SMTP authentifié » sur subscribe.free.fr/login, en vous connectant avec l'adresse e-mail (sans @free.fr) et son mot de passe, pas avec l'identifiant Freebox.",
+  },
+  {
+    value: 'smtp.orange.fr',
+    label: 'Orange',
+    domaines: ['orange.fr', 'wanadoo.fr'],
+    aide: "Utilisez l'adresse complète et le mot de passe de cette boîte.",
+  },
+];
+
+/** Microsoft n'accepte plus l'envoi par identifiant et mot de passe. */
+const DOMAINES_MICROSOFT = /@(outlook|hotmail|live|msn)\./i;
+
+const domaine = (adresse = '') =>
+  adresse.trim().toLowerCase().split('@')[1] ?? '';
+
+/** Remplit le serveur et le port d'un fournisseur connu. */
+function ChoixFournisseur({ surChoix }: { surChoix: () => void }) {
+  const form = Form.useFormInstance<Saisie>();
+  const hote = Form.useWatch('Hote', form);
+  const connu = FOURNISSEURS.find((f) => f.value === hote);
+
+  return (
+    <Form.Item
+      label="Fournisseur de l'adresse e-mail"
+      htmlFor="fournisseur"
+      extra={
+        connu?.aide ??
+        'Absent de la liste : demandez à votre fournisseur le serveur SMTP et le port.'
+      }
+    >
+      <Select
+        id="fournisseur"
+        value={connu?.value ?? null}
+        placeholder="Autre fournisseur"
+        options={FOURNISSEURS}
+        style={{ maxWidth: 300 }}
+        onChange={(Hote: string) => {
+          form.setFieldsValue({ Hote, Port: 465 });
+          surChoix();
+        }}
+      />
+    </Form.Item>
+  );
+}
+
+/** Incohérences qui font presque toujours échouer l'envoi ; rien n'est bloqué. */
+function Conseils({ motDePasseEnregistre }: { motDePasseEnregistre: boolean }) {
+  const form = Form.useFormInstance<Saisie>();
+  const {
+    Hote = '',
+    Utilisateur,
+    Expediteur,
+    MotDePasse,
+  } = (Form.useWatch([], form) as Partial<Saisie> | undefined) ?? {};
+
+  if (!Hote || !Expediteur) return null;
+
+  const attendu = FOURNISSEURS.find((f) =>
+    f.domaines.includes(domaine(Expediteur)),
+  );
+  const conseils = [
+    DOMAINES_MICROSOFT.test(Expediteur) &&
+      "Les adresses Outlook, Hotmail et Live n'acceptent plus ce type d'envoi : utilisez une autre adresse.",
+    attendu &&
+      attendu.value !== Hote &&
+      `L'adresse d'expédition est chez ${attendu.label}, mais le serveur est ${Hote} : choisissez ${attendu.label} comme fournisseur.`,
+    !Utilisateur &&
+      "Aucun identifiant : presque tous les serveurs en exigent un, avec son mot de passe. C'est en général l'adresse e-mail complète.",
+    Utilisateur &&
+      !MotDePasse &&
+      !motDePasseEnregistre &&
+      'Le mot de passe du compte est à saisir.',
+  ].filter((texte): texte is string => !!texte);
+
+  return (
+    conseils.length > 0 && (
+      <Alert
+        type="warning"
+        showIcon
+        title="Réglages à vérifier"
+        description={conseils.map((texte) => (
+          <div key={texte}>{texte}</div>
+        ))}
+        style={{ marginBottom: 16 }}
+      />
+    )
   );
 }
 
@@ -172,7 +286,12 @@ function Essai({ email, possible }: { email: string; possible: boolean }) {
         Envoyer un message d'essai
       </Button>
       {erreur && (
-        <Alert type="error" showIcon title={erreur} style={{ marginTop: 12 }} />
+        <Alert
+          type="error"
+          showIcon
+          title={erreur}
+          style={{ marginTop: 12, whiteSpace: 'pre-line' }}
+        />
       )}
     </Form.Item>
   );

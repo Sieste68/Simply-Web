@@ -5,6 +5,7 @@ import { ICONES } from '../icones';
 import type { FicheFacture, Lien } from '../types';
 import { cheminPdf, confirmerEmission } from './emission';
 import { AnnulerFacture, LiensAvoir } from './Avoir';
+import { BoutonEnvoi } from './Envoi';
 import { FenetreReglement, nommer, Reglements } from './Reglements';
 import { LignesFacture } from './LignesFacture';
 import {
@@ -151,6 +152,13 @@ export function FenetreFacture({
             >
               Ouvrir le PDF
             </Button>
+            {facture.NomClient && (
+              <BoutonEnvoi
+                genre="factures"
+                id={facture.PK_UUID}
+                titre={titre}
+              />
+            )}
             {facture.Type !== TYPE_AVOIR && facture.Statut < STATUT_ANNULEE && (
               <AnnulerFacture
                 facture={facture}

@@ -7,15 +7,18 @@ import { FacturesService } from './factures.service';
 import { RecuService } from './recu.service';
 import { ReglementsController } from './reglements.controller';
 import { ReglementsService } from './reglements.service';
+import { SceauxController } from './sceaux.controller';
+import { SceauxService } from './sceaux.service';
 
 @Module({
   imports: [ParametresModule],
-  controllers: [ReglementsController, FacturesController],
+  controllers: [SceauxController, ReglementsController, FacturesController],
   providers: [
     FacturesService,
     EmissionService,
     ReglementsService,
     RecuService,
+    SceauxService,
     FichiersService,
   ],
   // Mêmes calculs, contrôles et PDF pour les devis

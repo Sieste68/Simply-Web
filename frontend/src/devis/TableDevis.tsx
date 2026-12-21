@@ -1,6 +1,7 @@
 import { App, Button, Table, Typography } from 'antd';
 import { appeler, messageErreur } from '../api';
 import { dateFr } from '../dates';
+import { BoutonEnvoi } from '../factures/Envoi';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import type { DevisListe } from '../types';
@@ -170,6 +171,14 @@ export function TableDevis({
                   >
                     PDF
                   </Button>
+                  {d.NomClient && (
+                    <BoutonEnvoi
+                      dansListe
+                      genre="devis"
+                      id={d.PK_UUID}
+                      titre={`Devis ${d.IDDevis}`}
+                    />
+                  )}
                 </>
               ),
           },

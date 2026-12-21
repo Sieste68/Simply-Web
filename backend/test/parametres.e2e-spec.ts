@@ -233,10 +233,12 @@ describe('Paramètres (e2e)', () => {
   it('garde les lettres types et leurs retours à la ligne', async () => {
     expect((await lire('lettres-types')).body).toEqual({
       MailFacture: '',
+      MailDevis: '',
       ConditionsSpecifiques: '',
     });
     const textes = {
       MailFacture: 'Bonjour,\n\nVotre facture est jointe.\n',
+      MailDevis: '',
       ConditionsSpecifiques: '',
     };
     await ecrire('lettres-types', textes).expect(200);

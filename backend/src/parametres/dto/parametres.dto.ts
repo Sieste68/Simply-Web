@@ -188,6 +188,11 @@ export class ModifierLettresTypesDto {
   @MaxLength(10_000)
   MailFacture: string;
 
+  /** Message qui accompagne un devis envoyé par e-mail. */
+  @IsString()
+  @MaxLength(10_000)
+  MailDevis: string;
+
   /** Ajoutées au pied des devis. */
   @IsString()
   @MaxLength(10_000)

@@ -129,6 +129,7 @@ export class ParametresService {
   async lireLettresTypes(): Promise<LettresTypes> {
     return {
       MailFacture: '',
+      MailDevis: '', // absent de 4D
       ConditionsSpecifiques: '',
       ...(await this.fiches.lireObjet<LettresTypes>(LETTRES_TYPES)),
     };

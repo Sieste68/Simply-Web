@@ -1,12 +1,26 @@
-export type ValeurCsv = string | number | boolean | null | undefined;
+export type ValeurCsv =
+  string | number | { euros: number } | boolean | null | undefined;
 
 const nombre = new Intl.NumberFormat('fr-FR', {
   useGrouping: false,
   maximumFractionDigits: 10,
 });
 
+// Le signe € fait garder les centimes au tableur, qui afficherait « 12 » pour « 12,00 »
+const montant = new Intl.NumberFormat('fr-FR', {
+  useGrouping: false,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Montant à exporter, toujours avec ses centimes. */
+export const enEuros = (euros: number) => ({ euros });
+
 function cellule(valeur: ValeurCsv): string {
   if (typeof valeur === 'number') return nombre.format(valeur);
+  if (typeof valeur === 'object' && valeur) {
+    return `${montant.format(valeur.euros)} €`;
+  }
   if (typeof valeur === 'boolean') return valeur ? 'Oui' : 'Non';
 
   const texte = valeur ?? '';

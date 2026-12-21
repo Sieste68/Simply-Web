@@ -1,8 +1,12 @@
 import { Alert, Button, Card, Flex, Input, Segmented, Typography } from 'antd';
 import { useEffect, useState } from 'react';
+import { enEuros, telechargerCsv } from '../csv';
+import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { FenetreFacture } from './FenetreFacture';
-import { TableFactures } from './TableFactures';
+import type { FactureListe } from '../types';
+import { lireStatut, STATUT_EMISE, TYPES } from './statuts';
+import { TableFactures, valeur } from './TableFactures';
 import { useFactures } from './useFactures';
 
 const FILTRES = [
@@ -34,13 +38,22 @@ export function ListeFactures() {
         <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
           Factures
         </Typography.Title>
-        <Button
-          type="primary"
-          icon={ICONES.ajouter}
-          onClick={() => setOuverte({})}
-        >
-          Nouvelle facture
-        </Button>
+        <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.exporter}
+            disabled={chargement || !factures.length}
+            onClick={() => exporter(factures)}
+          >
+            Exporter la liste
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setOuverte({})}
+          >
+            Nouvelle facture
+          </Button>
+        </Flex>
       </Flex>
       <Flex gap={16} wrap style={{ marginBlock: 16 }}>
         <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
@@ -81,5 +94,35 @@ export function ListeFactures() {
         />
       )}
     </Card>
+  );
+}
+
+/** Exporte la liste affichée, toutes pages comprises (Export_Factures dans 4D). */
+function exporter(factures: FactureListe[]): void {
+  telechargerCsv(
+    'Liste des factures',
+    [
+      'Numéro',
+      'Type',
+      'Client',
+      'Date',
+      'État',
+      'Total HT',
+      'TVA',
+      'Total TTC',
+      'Reste à payer',
+    ],
+    factures.map((f) => [
+      f.Statut < STATUT_EMISE ? '' : f.IDFacture,
+      TYPES[f.Type],
+      f.NomClient || 'Client supprimé',
+      dateFr(f.DateEmission),
+      lireStatut(f.Statut, f.Type).label,
+      enEuros(valeur(f, 'HT')),
+      enEuros(valeur(f, 'TVA')),
+      enEuros(valeur(f, 'TTC')),
+      // Un brouillon n'est pas encore à payer
+      f.Statut < STATUT_EMISE ? '' : enEuros(valeur(f, 'Reste')),
+    ]),
   );
 }

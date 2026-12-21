@@ -1,5 +1,7 @@
 import { BadGatewayException, Injectable } from '@nestjs/common';
 import { MailError, Mailer } from '@nestjs/mail';
+import type { MailAttachmentInput } from '@nestjs/mail';
+import { expliquerErreur } from './erreurs-messagerie';
 import { ParametresMessagerieService } from './parametres-messagerie.service';
 
 @Injectable()
@@ -19,6 +21,7 @@ export class MessagerieService {
     sujet: string,
     texte: string,
     essais: number | false = 3,
+    attachments?: MailAttachmentInput[],
   ): Promise<void> {
     const { Expediteur, NomExpediteur } = await this.parametres.lirePourEnvoi();
     await this.mailer.send({
@@ -27,21 +30,36 @@ export class MessagerieService {
       subject: sujet,
       text: texte,
       retry: essais,
+      attachments,
     });
   }
 
-  /** Un seul essai, avec l'erreur du serveur SMTP en retour (502). */
-  async tester(destinataire: string): Promise<void> {
+  tester(destinataire: string): Promise<void> {
+    return this.envoyerUneFois(
+      destinataire,
+      'Test de la messagerie',
+      'La messagerie de Simply Asso est correctement réglée.',
+    );
+  }
+
+  /** Un seul essai, avec l'erreur du serveur SMTP en retour (502) : jamais de message en double. */
+  async envoyerUneFois(
+    destinataire: string,
+    sujet: string,
+    texte: string,
+    piecesJointes?: MailAttachmentInput[],
+  ): Promise<void> {
     try {
-      await this.envoyer(
-        destinataire,
-        'Test de la messagerie',
-        'La messagerie de Simply Asso est correctement réglée.',
-        false,
-      );
+      await this.envoyer(destinataire, sujet, texte, false, piecesJointes);
     } catch (erreur) {
       if (erreur instanceof MailError) {
-        throw new BadGatewayException(`Échec de l'envoi : ${erreur.message}`);
+        const reglages = await this.parametres.lirePublic();
+        const explication = expliquerErreur(erreur, !!reglages?.Utilisateur);
+        throw new BadGatewayException(
+          explication
+            ? `Échec de l'envoi. ${explication}\nDétail technique : ${erreur.message}`
+            : `Échec de l'envoi : ${erreur.message}`,
+        );
       }
 
       throw erreur;

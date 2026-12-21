@@ -96,6 +96,8 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - TLS direct sur le port 465, STARTTLS obligatoire ailleurs ; pas d'option « connexion non sécurisée ».
 - **`CLE_CHIFFREMENT`** (`.env`, 32 octets en base64, `openssl rand -base64 32`) : AES-256-GCM, une clé par
   installation. **À sauvegarder à part** : perdue, les données chiffrées sont illisibles.
+- Échec d'envoi : cause probable en français (`erreurs-messagerie.ts`) suivie du détail technique. Écran : réglages de Gmail, Free et Orange, et conseils si
+  l'adresse, le serveur et l'identifiant ne vont pas ensemble. Adresses Outlook et Hotmail : OAuth exigé par Microsoft, non géré.
 - Reprise 4D : reporter le compte principal de la fiche Configuration dans cette fiche.
 
 ## Module Paramètres (fait, `src/parametres`)
@@ -205,7 +207,7 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
   - Feuille de présence imprimée par le navigateur (logo, nom de l'association, participants, case Présent).
 - **Export** (`Export_Activites`) : bouton « Exporter la liste », fait par l'interface à partir de la liste affichée (filtre et
   recherche compris, toutes pages). `frontend/src/csv.ts`, à réutiliser pour factures, caisse et dons : `;`, virgule décimale,
-  UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
+  montants avec centimes et « € » (`enEuros`, demandé le 21/12/2026 : le tableur affichait « 12 »), UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).
   Écart avec 4D : titres de colonnes en clair, colonne « Inscrits » ajoutée.
 
 ## Régimes de TVA (fait, `src/parametres/tva.regles.ts`)
@@ -221,9 +223,9 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Non géré : franchise 293 B **et** exonération 261 chez une même association (mention 293 B partout) ; droits à déduction (comptabilité).
 - Textes des mentions à faire valider par un comptable.
 
-## Module Factures (étapes 1 à 5 faites, `src/factures`)
+## Module Factures (fait, `src/factures`)
 - Lire `docs/ANALYSE_DEVIS_FACTURES.md` avant de continuer : règles de 4D, points faibles, étapes, décisions prises, essai technique.
-- Fait : brouillons, **émission**, **règlements**, **avoirs** et **devis** (module à part, voir plus bas). Reste : envoi (étape 7).
+- Fait : brouillons, **émission**, **règlements**, **avoirs** et **devis** (module à part, voir plus bas). Étape 7 faite : envoi, export, contrôle des sceaux.
 - Routes : `GET /factures` (`filtre` = `toutes`, `brouillons`, `impayees`, `avoirs` ; `recherche` dans numéro et client ; `membre`), `POST /factures/totaux`
   (calcul sans enregistrer), `GET`, `PUT`, `DELETE /factures/:id`, `POST`. `PUT` et `DELETE` refusés (409) dès `Statut` ≥ 2.
 - Client : toujours le « Facturation à » du membre choisi ; non modifiable ensuite. Fiche membre : factures du payeur.
@@ -240,12 +242,16 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
     année), PDF écrit sur le disque et dans `Documents` (`RefTable` 16, `Nom` = numéro, **sans le nom du client**), totaux, sceau.
     Refusée si la dernière facture est datée après le jour du serveur. **Fuseau horaire à régler dans Docker** (`TZ=Europe/Paris`).
   - `document-facture.ts` : contenu unique dont viennent le PDF (`facture-pdf.ts`, `pdfkit`) et le XML (`facturx-xml.ts`).
-  - Sceau (`sceau.ts`, `Checksum` = `v1:` + SHA-256) : données, lignes (motif de TVA seulement s'il existe), PDF et sceau de la facture précédente. Contrôle à l'étape 7.
+  - Sceau (`sceau.ts`, `Checksum` = `v1:` + SHA-256) : données, lignes (motif de TVA seulement s'il existe), PDF et sceau de la facture précédente.
     **Ne pas changer sa composition** sans passer à `v2`.
   - Écarts avec 4D : adresse du client obligatoire ; pays converti en code (`pays.ts`, inconnu = refus) ; échéance à 30 jours comme
     dans 4D, non enregistrée. Taux 0 % sans exonération refusé, comme dans 4D. Logo en couleurs CMJN refusé (PDF/A).
   - Cadre BT-23 toujours `S1` (services), comme dans 4D : confirmé le 21/12/2026 (prestations, formations, activités sportives ;
     aucune vente de biens).
+- **Contrôle des sceaux** (`sceaux.service.ts`, `GET /factures/sceaux`, écran Paramètres, Contrôle des factures) : lecture seule. Signale facture, ligne ou PDF
+  modifié, numéro manquant ou double, facture remise en brouillon ou supprimée. Factures de 4D : comptées à part, non vérifiables hors de 4D.
+  **Limite** : sceau sans clé secrète ; qui a accès à la base **et** connaît le calcul peut tout resceller. À voir avec la conformité (justificatif de l'éditeur).
+- **Export CSV** (`Export_Factures`) : liste affichée des factures (avoirs en négatif) ou des devis, fait par l'interface.
 - `IDFacture` d'un brouillon : « Brouillon - nom », comme dans 4D ; non affiché.
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesFacture.Ordre` (rang ; à la reprise 4D, à remplir) et
   `Membres.SIREN` (contrôlé, effacé à la suppression du membre).
@@ -291,6 +297,15 @@ installée chez chaque association. Ce fichier reprend les décisions prises et 
 - Client supprimé : devis émis et PDF gardés ; plus de facture ni de copie possibles.
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesDevis.Ordre` (à la reprise 4D, à remplir) et `Factures.DevisUUID`.
 - Option `DevisActif` fausse : rubrique et onglet masqués, rien d'effacé, routes toujours ouvertes.
+
+## Envoi par e-mail (fait, `src/envois`)
+- `GET /factures/:id/envoi` et `/devis/:id/envoi` : message proposé (adresse, objet, texte) et envois déjà faits ; `POST` : envoi du PDF enregistré.
+  Documents émis seulement ; refusé si le client a été supprimé. Un seul destinataire. Bouton « Envoyer » dans les listes et les fenêtres.
+- Texte : lettres types `MailFacture` et `MailDevis` (ajoutée, absente de 4D), sinon un court message. Avoir : toujours le court message.
+- Un seul essai (jamais de message en double) ; échec : 502 avec l'erreur du serveur SMTP, trace effacée.
+- Trace comme dans 4D : `Messages` et `Destinataires`, mais PDF non recopié. Colonnes web, **à conserver si le schéma est régénéré** :
+  `Messages.RefUUID` (facture ou devis) et `Destinataires.Adresse`. Suppression du membre : destinataires et texte effacés, date et objet gardés.
+- Ne remplace pas l'envoi par une plateforme agréée, quand la facture électronique sera obligatoire pour l'association.
 
 ## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
 - Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
