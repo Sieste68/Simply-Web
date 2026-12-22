@@ -16,8 +16,12 @@ le cadre légal, ses points faibles et une proposition par étapes. **Rien n'est
   avec le procès-verbal de l'AG et la liste des dirigeants (« nom, prénoms, domicile, nationalité, **date et lieu de naissance** et fonction ») ;
   pas de Cerfa 13971. Amende jusqu'à 10 000 €. Sources : F34797 ci-dessus, [justice.fr](https://www.justice.fr/fiche/changements-administration-association),
   [MAIF](https://www.maif.fr/associationsetcollectivites/associations/guides-fonctionnement/alsace-moselle.html).
-- **Registre spécial** (article 5 de la loi 1901, décret du 16 août 1901) : changements de dirigeants et modifications des statuts, avec les dates des
-  récépissés, à présenter aux autorités sur demande. **Texte exact non relu** (Légifrance refuse la lecture automatique) : à confirmer avant d'en faire un écran.
+- **Registre spécial** : **facultatif depuis le 24 juillet 2015** (vérifié le 22/12/2026). L'ordonnance n° 2015-904 du 23 juillet 2015 a supprimé l'obligation
+  du dernier alinéa de l'article 5 de la loi 1901 (consigner les changements de dirigeants et les modifications des statuts, registre présenté aux autorités sur demande) ;
+  le décret n° 2017-908 du 6 mai 2017 a abrogé l'article 6 du décret du 16 août 1901 qui en réglait la tenue. Sources : [associations.gouv.fr, FAQ Statuts](https://associations.gouv.fr/faq/thematiques/droits-des-associations/statuts)
+  (« jusqu'au 24 juillet 2015 […] obligation légale », « désormais facultative »), [rapport du Sénat sur la ratification de l'ordonnance](https://www.senat.fr/rap/l15-852/l15-8525.html).
+  Attention : le site AIDA (ineris) affiche encore l'ancienne version de l'article 5 et de l'article 6 (modifications listées jusqu'en 2012 seulement), comme les réponses
+  ministérielles de 2011 ; ne pas s'y fier. Les déclarations restent, elles, obligatoires (3 mois, récépissé).
 
 ## 2. Ce que fait 4D
 - Tables : `CA` (un **mandat** : `DateDebut`, `DateFin`, `DateAG`, `Description`) et `CA_Membres` (une personne dans un mandat : `Civilite` en texte
@@ -48,7 +52,7 @@ le cadre légal, ses points faibles et une proposition par étapes. **Rien n'est
 3. **Liste des dirigeants à déclarer** : informations exigées (selon le régime, décision E), imprimée ; sert de liste consolidée à joindre ou à recopier dans le téléservice.
 4. **Documents** du mandat (procès-verbal d'AG, récépissé) : comme les justificatifs de la caisse.
 5. **Fiche membre** : fonctions occupées (mandat, dates, fonction), en lecture.
-6. **Registre spécial** (si décision D) : changements de dirigeants d'un mandat à l'autre, date de déclaration, date du récépissé.
+6. **Registre spécial** (si décision D) : changements de dirigeants d'un mandat à l'autre, date de déclaration, date du récépissé. **Facultatif depuis 2015** (voir § 1) : à redécider.
 - Colonnes web probables (**à garder si le schéma est régénéré**) : rang de fonction, `Infos` (profession, nationalité, domicile, naissance : JSON), date de déclaration.
 - Rubrique « Bureau » dans le menu, masquable par une option comme les dons et les devis.
 
@@ -60,7 +64,7 @@ le cadre légal, ses points faibles et une proposition par étapes. **Rien n'est
   domicile proposé depuis l'adresse de courrier du membre, date de naissance depuis sa fiche).
 - **C. CERFA 13971*03** : dessiner le formulaire officiel en PDF (comme les reçus fiscaux), ou seulement une liste consolidée imprimée, la déclaration se faisant
   surtout en ligne ? (recommandé : liste consolidée d'abord ; le formulaire date de 2012 et le papier recule).
-- **D. Registre spécial** : le tenir dans le logiciel (dates de déclaration et de récépissé, changements) ? Texte à faire confirmer.
+- **D. Registre spécial** : le tenir dans le logiciel (dates de déclaration et de récépissé, changements) ? Texte vérifié le 22/12/2026 : facultatif depuis 2015, à redécider.
 - **E. Alsace-Moselle** : option « association inscrite (droit local) » qui change les informations demandées et les textes ? (même logique que les régimes de TVA).
 - **F. Dates** : fin de mandat future permise, fin avant début refusée, chevauchement de deux mandats signalé sans blocage ? (recommandé : oui).
 - **G. Nom des personnes** : suivre la fiche membre tant qu'elle existe (copie gardée seulement pour un membre supprimé), ou garder le nom du jour de l'ajout ?

@@ -529,7 +529,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Écran : section « Documents » de la fiche du mandat (bouton ou glisser-déposer, `ZoneJustificatif` avec `tousTypes`). Pas de nature du document (PV, récépissé) : à voir avec le registre spécial.
 - **Fiche membre** (étape 5, 22/12/2026) : `GET /membres/:id/bureau` (`BureauMembreController`, module bureau) : mandats où le membre a une fonction, du plus récent au plus ancien,
   fonction accordée avec sa civilité, `EnCours` ; 404 pour un membre supprimé. Onglet « Bureau » de la fiche membre (`membre/OngletBureau.tsx`), en lecture, si l'option `BureauActif` est active.
-- À faire : étape 6 (registre spécial, texte à confirmer).
+- Étape 6 (registre spécial) : **en attente de décision**. Le registre est **facultatif depuis le 24/07/2015** (ordonnance n° 2015-904 ; article 6 du décret de 1901 abrogé en 2017 ; vérifié le 22/12/2026, voir `ANALYSE_BUREAU.md` § 1).
 - Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
 
 ## Ordre de travail prévu
