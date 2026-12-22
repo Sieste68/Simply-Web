@@ -13,13 +13,17 @@ export class RechercheEmpreinteDto {
   code!: string;
 }
 
-/** Empreintes imprimées au bas du registre des reçus et du journal de caisse. */
+/** Empreintes imprimées au bas de la liste des factures, du registre des reçus et du journal de caisse. */
 @Controller('sceaux/empreintes')
 export class EmpreintesController {
   constructor(private readonly empreintes: EmpreintesService) {}
 
   @Get()
-  lire(): Promise<{ Recus: Empreinte | null; Caisse: Empreinte | null }> {
+  lire(): Promise<{
+    Factures: Empreinte | null;
+    Recus: Empreinte | null;
+    Caisse: Empreinte | null;
+  }> {
     return this.empreintes.lire();
   }
 

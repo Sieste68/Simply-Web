@@ -518,6 +518,46 @@ describe('Envois et sceaux (e2e)', () => {
       ]);
     });
 
+    it('donne l’empreinte des factures, sans les factures de 4D', async () => {
+      const marc = await preparer();
+      await emettre('factures', marc);
+      const b = await emettre('factures', marc);
+      await appel('post', `/factures/${b}/avoir`, {
+        Motif: 'Essai',
+        ARembourser: 0,
+        SansEmail: true,
+      }).expect(201);
+      // Facture de 4D, numéro plus grand : son sceau n'est pas de Simply Web
+      await prisma.factures.create({
+        data: {
+          PK_UUID: 'E'.repeat(32),
+          IDFacture: '2099-00001',
+          Statut: 4,
+          Checksum: 'ancien',
+        },
+      });
+      const avoir = await prisma.factures.findFirstOrThrow({
+        where: { Type: 381 },
+      });
+      const { Factures } = (
+        await appel('get', '/sceaux/empreintes').expect(200)
+      ).body;
+      expect(Factures).toMatchObject({
+        Suite: 'factures',
+        Piece: avoir.IDFacture,
+        Avoir: true,
+        Sceau: avoir.Checksum,
+      });
+      expect(
+        (
+          await appel(
+            'get',
+            `/sceaux/empreintes/recherche?code=${Factures.Code}`,
+          ).expect(200)
+        ).body,
+      ).toEqual([Factures]);
+    });
+
     it('clé illisible ou effacée : signalée, plus rien n’est scellé, pas de nouvelle clé', async () => {
       const marc = await preparer();
       await appel('post', '/parametres/cle-sceaux').expect(201);

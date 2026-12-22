@@ -3,11 +3,11 @@ import { ecrireDate } from '../membres/membres.regles';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Suite de pièces scellées dont l'empreinte s'imprime. */
-export type Suite = 'recus' | 'caisse';
+export type Suite = 'factures' | 'recus' | 'caisse';
 
 /**
- * Empreinte d'une suite (demandée le 22/12/2026) : le dernier sceau, imprimé au bas du registre des reçus
- * ou du journal de caisse et gardé sur papier, hors de portée de qui modifierait la base.
+ * Empreinte d'une suite (demandée le 22/12/2026) : le dernier sceau, imprimé au bas de la liste des factures,
+ * du registre des reçus ou du journal de caisse et gardé sur papier, hors de portée de qui modifierait la base.
  * Chaque sceau contient le précédent : ce code résume toutes les pièces jusqu'à la dernière.
  */
 export interface Empreinte {
@@ -16,11 +16,13 @@ export interface Empreinte {
   Code: string;
   /** Sceau complet, pour une comparaison exacte. */
   Sceau: string;
-  /** Rang de la pièce dans la suite. */
+  /** Rang de la pièce dans la suite ; 0 pour une facture (le numéro en tient lieu). */
   Rang: number;
-  /** Reçu : son numéro ; mouvement : sa description. */
+  /** Facture ou reçu : son numéro ; mouvement : sa description. */
   Piece: string;
-  /** Reçu : date de délivrance ; mouvement : date de vérification (AAAA-MM-JJ). */
+  /** Facture : vrai pour un avoir. */
+  Avoir: boolean;
+  /** Facture : date d'émission ; reçu : date de délivrance ; mouvement : date de vérification (AAAA-MM-JJ). */
   Date: string | null;
   /** Mouvement : sa date (AAAA-MM-JJ) ; reçu : null. */
   DatePiece: string | null;
@@ -38,8 +40,26 @@ export class EmpreintesService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Empreinte de chaque suite à cet instant ; null si rien n'est encore scellé. */
-  async lire(): Promise<{ Recus: Empreinte | null; Caisse: Empreinte | null }> {
-    const [recu, mouvement] = await Promise.all([
+  async lire(): Promise<{
+    Factures: Empreinte | null;
+    Recus: Empreinte | null;
+    Caisse: Empreinte | null;
+  }> {
+    const [facture, recu, mouvement] = await Promise.all([
+      // Ordre de la chaîne : numéro ; sceaux de 4D exclus (contrôlables dans 4D seulement)
+      this.prisma.$queryRaw<{ PK_UUID: string }[]>`
+        SELECT "PK_UUID" FROM "Factures"
+        WHERE "IDFacture" COLLATE "C" ~ '^[0-9]{4}-[0-9]{5}$'
+          AND "Checksum" COLLATE "C" ~ '^v[12]:'
+        ORDER BY "IDFacture" COLLATE "C" DESC, "PK_UUID" DESC
+        LIMIT 1`.then(([f]) =>
+        f
+          ? this.prisma.factures.findUniqueOrThrow({
+              where: { PK_UUID: f.PK_UUID },
+              select: CHAMPS_FACTURE,
+            })
+          : null,
+      ),
       this.prisma.recusFiscaux.findFirst({
         orderBy: { Rang: 'desc' },
         select: CHAMPS_RECU,
@@ -51,6 +71,7 @@ export class EmpreintesService {
       }),
     ]);
     return {
+      Factures: facture && empreinteFacture(facture),
       Recus: recu && empreinteRecu(recu),
       Caisse: mouvement && empreinteMouvement(mouvement),
     };
@@ -64,7 +85,11 @@ export class EmpreintesService {
     const debut = code.replace(/-/g, '').toLowerCase();
     // Sceaux faits par Simply Web seulement : « v1: » ou « v2: »
     const motifs = [`v1:${debut}`, `v2:${debut}`];
-    const [recus, mouvements] = await Promise.all([
+    const [factures, recus, mouvements] = await Promise.all([
+      this.prisma.$queryRaw<{ PK_UUID: string }[]>`
+        SELECT "PK_UUID" FROM "Factures"
+        WHERE "IDFacture" COLLATE "C" ~ '^[0-9]{4}-[0-9]{5}$'
+          AND LEFT("Checksum" COLLATE "C", 15) = ANY(${motifs})`,
       this.prisma.$queryRaw<{ PK_UUID: string }[]>`
         SELECT "PK_UUID" FROM "RecusFiscaux"
         WHERE LEFT("Checksum" COLLATE "C", 15) = ANY(${motifs})`,
@@ -73,7 +98,12 @@ export class EmpreintesService {
         WHERE "RangVerification" IS NOT NULL
           AND LEFT("Checksum" COLLATE "C", 15) = ANY(${motifs})`,
     ]);
-    const [r, m] = await Promise.all([
+    const [f, r, m] = await Promise.all([
+      this.prisma.factures.findMany({
+        where: { PK_UUID: { in: factures.map((l) => l.PK_UUID) } },
+        orderBy: { IDFacture: 'asc' },
+        select: CHAMPS_FACTURE,
+      }),
       this.prisma.recusFiscaux.findMany({
         where: { PK_UUID: { in: recus.map((l) => l.PK_UUID) } },
         orderBy: { Rang: 'asc' },
@@ -85,8 +115,40 @@ export class EmpreintesService {
         select: CHAMPS_MOUVEMENT,
       }),
     ]);
-    return [...r.map(empreinteRecu), ...m.map(empreinteMouvement)];
+    return [
+      ...f.map(empreinteFacture),
+      ...r.map(empreinteRecu),
+      ...m.map(empreinteMouvement),
+    ];
   }
+}
+
+/** Type BT-3 d'un avoir. */
+const TYPE_AVOIR = 381;
+
+const CHAMPS_FACTURE = {
+  IDFacture: true,
+  Type: true,
+  DateEmission: true,
+  Checksum: true,
+} as const;
+
+function empreinteFacture(f: {
+  IDFacture: string;
+  Type: number | null;
+  DateEmission: Date | null;
+  Checksum: string;
+}): Empreinte {
+  return {
+    Suite: 'factures',
+    Code: codeDuSceau(f.Checksum),
+    Sceau: f.Checksum,
+    Rang: 0,
+    Piece: f.IDFacture,
+    Avoir: f.Type === TYPE_AVOIR,
+    Date: f.DateEmission && ecrireDate(f.DateEmission),
+    DatePiece: null,
+  };
 }
 
 const CHAMPS_RECU = {
@@ -116,6 +178,7 @@ function empreinteRecu(r: {
     Sceau: r.Checksum,
     Rang: r.Rang,
     Piece: r.Numero,
+    Avoir: false,
     Date: ecrireDate(r.DateEmission),
     DatePiece: null,
   };
@@ -134,6 +197,7 @@ function empreinteMouvement(m: {
     Sceau: m.Checksum,
     Rang: m.RangVerification ?? 0,
     Piece: m.Description,
+    Avoir: false,
     Date: m.DateCloture && ecrireDate(m.DateCloture),
     DatePiece: m.DateEmission && ecrireDate(m.DateEmission),
   };

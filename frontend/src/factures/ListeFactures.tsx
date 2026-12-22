@@ -1,5 +1,6 @@
 import {
   Alert,
+  App,
   Button,
   Card,
   Flex,
@@ -9,12 +10,14 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { messageErreur } from '../api';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import { FenetreFacture } from './FenetreFacture';
 import { Graphique } from './Graphique';
+import { imprimerFactures } from './ImpressionFactures';
 import type { FactureListe } from '../types';
 import { lireStatut, STATUT_EMISE, TYPES } from './statuts';
 import { TableFactures, totalFactures, valeur } from './TableFactures';
@@ -28,6 +31,7 @@ const FILTRES = [
 ];
 
 export function ListeFactures() {
+  const { message } = App.useApp();
   const [filtre, setFiltre] = useState('toutes');
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
@@ -60,6 +64,17 @@ export function ListeFactures() {
             onClick={() => exporter(factures)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.imprimer}
+            disabled={chargement || !factures.length}
+            onClick={() =>
+              imprimerFactures(factures, { filtre, recherche }).catch(
+                (e: unknown) => message.error(messageErreur(e)),
+              )
+            }
+          >
+            Imprimer la liste
           </Button>
           <Button
             type="primary"

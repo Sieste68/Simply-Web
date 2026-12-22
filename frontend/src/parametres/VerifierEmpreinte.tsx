@@ -5,6 +5,12 @@ import type { Empreinte } from '../empreinte';
 import { pieceEmpreinte } from '../empreinte';
 import { ICONES } from '../icones';
 
+const SUITES = {
+  factures: { nom: 'Factures', controle: 'des factures' },
+  recus: { nom: 'Reçus fiscaux', controle: 'des reçus fiscaux' },
+  caisse: { nom: 'Caisse', controle: 'de la caisse' },
+};
+
 const FORME = /^[0-9A-F]{4}-?[0-9A-F]{4}-?[0-9A-F]{4}$/i;
 
 /** Retrouve la pièce d'un code de contrôle imprimé au bas d'un registre ou d'un journal. */
@@ -52,11 +58,12 @@ export function VerifierEmpreinte() {
         Empreinte imprimée
       </Typography.Title>
       <Typography.Paragraph style={{ margin: 0 }}>
-        Le registre des reçus fiscaux et le journal de caisse imprimés portent
-        en bas un code de contrôle. Saisissez celui d'une feuille gardée : s'il
-        est retrouvé et que le contrôle de la suite ne signale rien, aucune
-        pièce jusqu'à celle indiquée sur la feuille n'a été modifiée depuis
-        l'impression, même par quelqu'un qui aurait la clé des sceaux.
+        La liste des factures, le registre des reçus fiscaux et le journal de
+        caisse imprimés portent en bas un code de contrôle. Saisissez celui
+        d'une feuille gardée : s'il est retrouvé et que le contrôle de la suite
+        ne signale rien, aucune pièce jusqu'à celle indiquée sur la feuille n'a
+        été modifiée depuis l'impression, même par quelqu'un qui aurait la clé
+        des sceaux.
       </Typography.Paragraph>
       <Flex gap={8} wrap>
         <Input
@@ -92,8 +99,8 @@ export function VerifierEmpreinte() {
               key={e.Sceau}
               type="success"
               showIcon
-              title={`${e.Suite === 'recus' ? 'Reçus fiscaux' : 'Caisse'} : code retrouvé, ${pieceEmpreinte(e)}`}
-              description={`Vérifiez que la feuille indique la même pièce, puis lancez le contrôle ${e.Suite === 'recus' ? 'des reçus fiscaux' : 'de la caisse'} ci-dessous : s'il ne signale rien, tout est intact jusqu'à cette pièce.`}
+              title={`${SUITES[e.Suite].nom} : code retrouvé, ${pieceEmpreinte(e)}`}
+              description={`Vérifiez que la feuille indique la même pièce, puis lancez le contrôle ${SUITES[e.Suite].controle} ci-dessous : s'il ne signale rien, tout est intact jusqu'à cette pièce.`}
             />
           ))
         ))}

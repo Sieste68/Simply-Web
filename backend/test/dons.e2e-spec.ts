@@ -979,6 +979,7 @@ describe('Dons (e2e)', () => {
 
       it('donne l’empreinte des reçus et de la caisse, et retrouve un code imprimé', async () => {
         await appel('get', '/sceaux/empreintes').expect(200, {
+          Factures: null,
           Recus: null,
           Caisse: null,
         });
