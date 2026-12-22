@@ -1,5 +1,8 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
   IsIn,
   IsNumber,
@@ -169,4 +172,36 @@ export class AnnulerDonDto {
   @Matches(/\S/, { message: 'Le motif est obligatoire' })
   @MaxLength(100)
   Motif: string;
+}
+
+const JOUR = /^[12]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/** Période d'un reçu annuel ou par période : un an au plus. */
+export class PeriodeRecusDto {
+  @Matches(JOUR, { message: 'Date de début incorrecte' })
+  du: string;
+
+  @Matches(JOUR, { message: 'Date de fin incorrecte' })
+  au: string;
+}
+
+/** Dons d'un même donateur, couverts par un seul reçu. */
+export class RecuGroupeDto {
+  @IsArray()
+  @ArrayNotEmpty({ message: 'Aucun don choisi' })
+  @ArrayMaxSize(500)
+  @Matches(UUID, { each: true, message: 'Don inconnu' })
+  Dons: string[];
+}
+
+/** Même liste, en paramètre d'adresse (aperçu ouvert dans un onglet) : identifiants séparés par des virgules. */
+export class ApercuGroupeDto {
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.split(',') : value,
+  )
+  @IsArray()
+  @ArrayNotEmpty({ message: 'Aucun don choisi' })
+  @ArrayMaxSize(500)
+  @Matches(UUID, { each: true, message: 'Don inconnu' })
+  dons: string[];
 }

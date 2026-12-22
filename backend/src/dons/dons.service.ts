@@ -83,8 +83,19 @@ export class DonsService {
     private readonly verification: VerificationService,
   ) {}
 
-  async lister(dto: ListerDonsDto): Promise<Don[]> {
-    const conditions: Prisma.DonateursWhereInput[] = [];
+  /** Dons datés de `du` à `au` inclus (AAAA-MM-JJ), sans reçu en vigueur. */
+  periode(du: string, au: string): Promise<Don[]> {
+    return this.lister({}, [
+      { DateDuDon: { gte: new Date(du), lte: new Date(au) } },
+      { RecuUUID: null },
+    ]);
+  }
+
+  async lister(
+    dto: ListerDonsDto,
+    autres: Prisma.DonateursWhereInput[] = [],
+  ): Promise<Don[]> {
+    const conditions: Prisma.DonateursWhereInput[] = [...autres];
 
     if (dto.annee) {
       conditions.push({

@@ -30,6 +30,8 @@ export interface DonRecu {
   ID_Don: string;
   Date: string;
   Montant: number;
+  /** Nature et paiement en clair, pour l'annexe d'un reçu de plusieurs dons. */
+  Libelle?: string;
 }
 
 interface Commun {
@@ -47,15 +49,17 @@ interface Commun {
 export interface ContenuRecuParticulier extends Commun {
   Modele: '11580*05';
   Donateur: AdresseRecu & { Nom: string; Prenom: string };
-  /** Date du don, ou « cumul 2026 » pour un reçu annuel. */
+  /** Date du don (AAAA-MM-JJ), ou période en clair pour un reçu de plusieurs dons. */
   DateDon: string;
   Article200: boolean;
   Article978: boolean;
-  Forme: FormeDon;
-  Nature: NatureDon;
+  /** Une case par forme, nature et paiement présents parmi les dons du reçu. */
+  Formes: FormeDon[];
+  Natures: NatureDon[];
+  /** Précision des dons de nature « autres ». */
   Detail: string;
-  /** Vide si le don n'est pas en numéraire. */
-  Paiement: 'especes' | 'cheque' | 'virement' | '';
+  /** Vide si aucun don n'est en numéraire. */
+  Paiements: Exclude<FormeVersement, 'autre'>[];
 }
 
 export type FormeVersement = 'especes' | 'cheque' | 'virement' | 'autre';
@@ -110,6 +114,10 @@ export async function construireRecuFiscal(
     entreprise(d, r);
   }
 
+  if (r.Dons.length > 1) {
+    d.annexe(r);
+  }
+
   return d.terminer(r.Numero);
 }
 
@@ -138,32 +146,29 @@ function particulier(d: Dessin, r: ContenuRecuParticulier): void {
   ]);
   d.sousTitre('Forme du don :');
   d.ligneCases([
-    [r.Forme === 'authentique', 'Acte authentique'],
-    [r.Forme === 'seing', 'Acte sous seing privé'],
-    [r.Forme === 'manuel', 'Déclaration de don manuel'],
-    [r.Forme === 'autres', 'Autres'],
+    [r.Formes.includes('authentique'), 'Acte authentique'],
+    [r.Formes.includes('seing'), 'Acte sous seing privé'],
+    [r.Formes.includes('manuel'), 'Déclaration de don manuel'],
+    [r.Formes.includes('autres'), 'Autres'],
   ]);
   d.sousTitre('Nature du don (7) :');
   d.ligneCases([
-    [r.Nature === 'numeraire', 'Numéraire'],
-    [r.Nature === 'titres', 'Titres de sociétés cotés'],
-    [r.Nature === 'abandon', 'Abandon exprès de revenus ou de produits'],
+    [r.Natures.includes('numeraire'), 'Numéraire'],
+    [r.Natures.includes('titres'), 'Titres de sociétés cotés'],
+    [r.Natures.includes('abandon'), 'Abandon exprès de revenus ou de produits'],
   ]);
   d.ligneCases([
     [
-      r.Nature === 'frais',
+      r.Natures.includes('frais'),
       'Frais engagés par les bénévoles, dont ils renoncent expressément au remboursement',
     ],
-    [
-      r.Nature === 'autres',
-      `Autres (précisez) (8) : ${r.Nature === 'autres' ? r.Detail : ''}`,
-    ],
+    [r.Natures.includes('autres'), `Autres (précisez) (8) : ${r.Detail}`],
   ]);
   d.sousTitre('En cas de don en numéraire, mode de versement du don :');
   d.ligneCases([
-    [r.Paiement === 'especes', "Remise d'espèces"],
-    [r.Paiement === 'cheque', 'Chèque'],
-    [r.Paiement === 'virement', 'Virement, prélèvement, carte bancaire'],
+    [r.Paiements.includes('especes'), "Remise d'espèces"],
+    [r.Paiements.includes('cheque'), 'Chèque'],
+    [r.Paiements.includes('virement'), 'Virement, prélèvement, carte bancaire'],
   ]);
   d.signature(r);
   d.renvois([
@@ -490,6 +495,52 @@ class Dessin {
     }
 
     this.y += 74;
+  }
+
+  /** Page jointe au reçu de plusieurs dons : chaque don, puis le total. */
+  annexe(r: ContenuRecu): void {
+    this.doc.addPage();
+    this.y = MARGE;
+    const titre = r.Numero
+      ? `Détail des dons et versements du reçu n° ${r.Numero}`
+      : 'Détail des dons et versements du reçu (spécimen)';
+    this.bandeau(titre);
+    this.champ(
+      'Donateur',
+      r.Modele === '11580*05'
+        ? `${r.Donateur.Nom} ${r.Donateur.Prenom}`.trim()
+        : r.Donateur.Nom,
+    );
+    this.y += 6;
+    // Colonnes : numéro, date, nature, montant
+    const x = [MARGE, MARGE + 80, MARGE + 165, MARGE + LARGEUR - 110];
+    const ligne = (valeurs: string[], police: string) => {
+      this.place(16);
+      this.ecrire(police, 9);
+      valeurs.forEach((v, i) =>
+        this.doc.text(v, x[i], this.y, {
+          width: i === 3 ? 110 : x[i + 1] - x[i] - 6,
+          align: i === 3 ? 'right' : 'left',
+          lineBreak: false,
+        }),
+      );
+      this.y += 14;
+      this.doc
+        .moveTo(MARGE, this.y - 2)
+        .lineTo(MARGE + LARGEUR, this.y - 2)
+        .lineWidth(0.3)
+        .stroke('#bbbbbb');
+    };
+    ligne(['N° du don', 'Date', 'Nature', 'Montant'], GRAS);
+
+    for (const don of r.Dons) {
+      ligne(
+        [don.ID_Don, jour(don.Date), don.Libelle ?? '', montant(don.Montant)],
+        NORMAL,
+      );
+    }
+
+    ligne(['', '', `Total (${r.Dons.length} dons)`, montant(r.Montant)], GRAS);
   }
 
   renvois(lignes: string[]): void {

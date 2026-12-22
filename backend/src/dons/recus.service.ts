@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -52,15 +53,91 @@ export class RecusService {
   ) {}
 
   /** Aperçu marqué « SPÉCIMEN », sans numéro : possible même si les réglages sont incomplets. */
-  async apercu(id: string): Promise<Buffer> {
+  async apercu(ids: string[]): Promise<Buffer> {
     const reglages = await this.reglages.lire();
-    const don = await this.dons.lire(id);
-    const contenu = await this.contenu(don, reglages, '', aujourdhui());
+    const dons = await Promise.all(
+      [...new Set(ids)].map((id) => this.dons.lire(id)),
+    );
+    const contenu = await this.contenu(dons, reglages, '', aujourdhui());
     return construireRecuFiscal(contenu, await this.lireImages());
   }
 
   /** Délivre le reçu du don ; refusé si les réglages ou le don ne le permettent pas. */
   async emettre(id: string, par: string): Promise<Don> {
+    await this.delivrer([id], par);
+    return this.dons.lire(id);
+  }
+
+  /**
+   * Dons d'une période sans reçu en vigueur, réunis par donateur (décision E : reçu annuel ou par période).
+   * Chaque groupe dit ce qui empêcherait son reçu ; rien n'est enregistré.
+   */
+  async groupes(du: string, au: string): Promise<GroupeRecu[]> {
+    if (au < du) {
+      throw new BadRequestException('La fin de la période est avant son début');
+    }
+
+    if (au >= `${Number(du.slice(0, 4)) + 1}${du.slice(4)}`) {
+      throw new BadRequestException('La période dépasse un an');
+    }
+
+    const reglages = await this.reglages.lire();
+    const dons = (await this.dons.periode(du, au)).filter(
+      (d) => !d.Annule && !d.Recu,
+    );
+    const parDonateur = new Map<string, Don[]>();
+
+    for (const d of dons) {
+      const cle = cleDonateur(d);
+      parDonateur.set(cle, [...(parDonateur.get(cle) ?? []), d]);
+    }
+
+    const groupes: GroupeRecu[] = [];
+
+    for (const liste of parDonateur.values()) {
+      const tries = trier(liste);
+      const dernier = tries[tries.length - 1];
+      let Probleme = '';
+
+      try {
+        await this.contenu(tries, reglages, '', aujourdhui());
+      } catch (erreur) {
+        if (!(erreur instanceof ConflictException)) {
+          throw erreur;
+        }
+
+        Probleme = erreur.message;
+      }
+
+      groupes.push({
+        Donateur: [dernier.Nom, dernier.Prenom].filter(Boolean).join(' '),
+        Entreprise: dernier.Entreprise,
+        MembreUUID: dernier.MembreUUID,
+        CP: dernier.CP,
+        Ville: dernier.Ville,
+        Dons: tries.map((d) => ({
+          PK_UUID: d.PK_UUID,
+          ID_Don: d.ID_Don,
+          DateDuDon: d.DateDuDon!,
+          Montant: d.Montant,
+        })),
+        Montant:
+          tries.reduce((total, d) => total + enCentimes(d.Montant), 0) / 100,
+        Probleme,
+      });
+    }
+
+    return groupes.sort((a, b) => a.Donateur.localeCompare(b.Donateur, 'fr'));
+  }
+
+  /** Un seul reçu pour plusieurs dons d'un même donateur ; renvoie son numéro. */
+  async emettreGroupe(ids: string[], par: string): Promise<{ Numero: string }> {
+    return { Numero: await this.delivrer(ids, par) };
+  }
+
+  /** Émission, tout ou rien : un reçu numéroté et scellé, relié à chacun des dons. */
+  private async delivrer(liste: string[], par: string): Promise<string> {
+    const ids = [...new Set(liste)].sort();
     const reglages = await this.reglages.lire();
 
     if (reglages.Manques.length > 0) {
@@ -71,16 +148,30 @@ export class RecusService {
 
     const images = await this.lireImages();
     let chemin: string | undefined;
+    let numero = '';
 
     try {
       await this.prisma.$transaction(
         async (tx) => {
-          await tx.$queryRaw`SELECT 1 FROM "Donateurs" WHERE "PK_UUID" = ${id} FOR UPDATE`;
-          const don = await this.dons.relire(tx, id);
+          // Dons verrouillés dans un ordre fixe : pas d'interblocage entre deux émissions
+          await tx.$queryRaw`SELECT 1 FROM "Donateurs" WHERE "PK_UUID" = ANY(${ids}) ORDER BY "PK_UUID" FOR UPDATE`;
+          const dons: Don[] = [];
 
-          if (don.Recu) {
+          for (const id of ids) {
+            const don = await this.dons.relire(tx, id);
+
+            if (don.Recu) {
+              throw new ConflictException(
+                `Le don n° ${don.ID_Don} a déjà le reçu n° ${don.Recu.Numero}`,
+              );
+            }
+
+            dons.push(don);
+          }
+
+          if (new Set(dons.map(cleDonateur)).size > 1) {
             throw new ConflictException(
-              `Ce don a déjà le reçu n° ${don.Recu.Numero}`,
+              "Ces dons ne sont pas tous du même donateur : un reçu n'en couvre qu'un",
             );
           }
 
@@ -99,7 +190,7 @@ export class RecusService {
           }
 
           const contenu = await this.contenu(
-            don,
+            trier(dons),
             reglages,
             await numeroSuivant(tx, jour.slice(0, 4)),
             jour,
@@ -136,11 +227,12 @@ export class RecusService {
               Doc: chemin,
             },
           });
-          await tx.donateurs.update({
-            where: { PK_UUID: id },
+          await tx.donateurs.updateMany({
+            where: { PK_UUID: { in: ids } },
             data: { RecuUUID: PK_UUID },
           });
-          this.journal.log(`Reçu fiscal ${contenu.Numero} délivré par ${par}`);
+          numero = contenu.Numero;
+          this.journal.log(`Reçu fiscal ${numero} délivré par ${par}`);
         },
         { maxWait: 10_000, timeout: 30_000 },
       );
@@ -149,7 +241,7 @@ export class RecusService {
       throw erreur;
     }
 
-    return this.dons.lire(id);
+    return numero;
   }
 
   /** PDF du reçu en vigueur du don. */
@@ -175,8 +267,8 @@ export class RecusService {
   }
 
   /**
-   * Reçu erroné : il ne vaut plus, son PDF et son numéro restent (décision F). Le don redevient modifiable ;
-   * un nouveau reçu aura un nouveau numéro.
+   * Reçu erroné : il ne vaut plus, son PDF et son numéro restent (décision F). Tous les dons qu'il couvrait
+   * redeviennent modifiables ; un nouveau reçu aura un nouveau numéro.
    */
   async annuler(id: string, motif: string, par: string): Promise<Don> {
     await this.prisma.$transaction(async (tx) => {
@@ -209,32 +301,50 @@ export class RecusService {
         });
       }
 
-      await tx.donateurs.update({
-        where: { PK_UUID: id },
+      await tx.donateurs.updateMany({
+        where: { RecuUUID: don.RecuUUID },
         data: { RecuUUID: null },
       });
     });
     return this.dons.lire(id);
   }
 
-  /** Tout ce qu'imprime le reçu ; refuse ce que le modèle officiel ne permet pas. */
+  /**
+   * Tout ce qu'imprime le reçu ; refuse ce que le modèle officiel ne permet pas.
+   * `dons` : triés par date, d'un même donateur ; ses coordonnées sont celles du don le plus récent.
+   */
   private async contenu(
-    don: Don,
+    dons: Don[],
     r: RecusFiscaux,
     Numero: string,
     Date: string,
   ): Promise<ContenuRecu> {
-    if (don.Annule) {
-      throw new ConflictException('Ce don est annulé : pas de reçu');
+    for (const d of dons) {
+      if (d.Annule) {
+        throw new ConflictException(
+          `Le don n° ${d.ID_Don} est annulé : pas de reçu`,
+        );
+      }
+
+      if (!d.DateDuDon) {
+        throw new ConflictException(`Le don n° ${d.ID_Don} est sans date`);
+      }
     }
 
-    if (!don.DateDuDon) {
-      throw new ConflictException('Ce don est sans date');
+    const don = dons[dons.length - 1];
+    const premier = dons[0].DateDuDon!;
+    const dernier = don.DateDuDon!;
+
+    // Réduction d'impôt sur le revenu : année du versement (BOI-IR-RICI-250-30)
+    if (!don.Entreprise && premier.slice(0, 4) !== dernier.slice(0, 4)) {
+      throw new ConflictException(
+        "Les dons d'un particulier sur un même reçu doivent être de la même année civile",
+      );
     }
 
     if (!(don.Adresse1 && don.CP && don.Ville)) {
       throw new ConflictException(
-        'Adresse du donateur incomplète (adresse, code postal et ville) : à compléter dans le don',
+        `Adresse du donateur incomplète (adresse, code postal et ville) : à compléter dans le don n° ${don.ID_Don}`,
       );
     }
 
@@ -248,7 +358,7 @@ export class RecusService {
       );
     }
 
-    const Montant = enCentimes(don.Montant);
+    const Montant = dons.reduce((t, d) => t + enCentimes(d.Montant), 0);
     const commun = {
       Numero,
       Date,
@@ -266,15 +376,19 @@ export class RecusService {
         InteretGeneral: type?.InteretGeneral ?? false,
         Type: texte ? texteType(texte, r) : '',
       },
-      Dons: [
-        {
-          PK_UUID: don.PK_UUID,
-          ID_Don: don.ID_Don,
-          Date: don.DateDuDon,
-          Montant,
-        },
-      ],
+      Dons: dons.map((d) => ({
+        PK_UUID: d.PK_UUID,
+        ID_Don: d.ID_Don,
+        Date: d.DateDuDon!,
+        Montant: enCentimes(d.Montant),
+        ...(dons.length > 1 && { Libelle: libelleDon(d) }),
+      })),
       Montant,
+      // Un don : sa date ; plusieurs : la période, détaillée en annexe
+      Periode:
+        dons.length === 1
+          ? dernier
+          : `${premier === dernier ? `le ${jj(premier)}` : `du ${jj(premier)} au ${jj(dernier)}`} (${dons.length} dons, détail joint)`,
       Signataire: { Nom: r.SignataireNom, Qualite: r.SignataireQualite },
     };
     const adresse = {
@@ -285,8 +399,8 @@ export class RecusService {
       Pays: don.Pays || 'France',
     };
     const contenu: ContenuRecu = don.Entreprise
-      ? contenuEntreprise(don, r, commun, adresse)
-      : contenuParticulier(don, r, commun, adresse);
+      ? contenuEntreprise(dons, r, commun, adresse)
+      : contenuParticulier(dons, r, commun, adresse);
     const absents = caracteresAbsents(JSON.stringify(contenu));
 
     if (absents.length > 0) {
@@ -369,11 +483,11 @@ type Commun = Omit<
   | 'DateDon'
   | 'Article200'
   | 'Article978'
-  | 'Forme'
-  | 'Nature'
+  | 'Formes'
+  | 'Natures'
   | 'Detail'
-  | 'Paiement'
->;
+  | 'Paiements'
+> & { Periode: string };
 
 /** Mode de paiement saisi → case du modèle (« Autre » n'est jamais saisi). */
 function forme(typePaiement: string): Exclude<FormeVersement, 'autre'> {
@@ -384,15 +498,64 @@ function forme(typePaiement: string): Exclude<FormeVersement, 'autre'> {
       : 'virement';
 }
 
+const uniques = <T>(valeurs: T[]): T[] => [...new Set(valeurs)];
+
+/** Précisions des dons hors numéraire, sans doublon. */
+const details = (dons: Don[]) =>
+  uniques(dons.map((d) => d.Detail.trim()).filter(Boolean)).join(' ; ');
+
+const NATURES: Record<string, string> = {
+  numeraire: 'Numéraire',
+  titres: 'Titres cotés',
+  abandon: 'Abandon de revenus',
+  frais: 'Frais de bénévole',
+  autres: 'En nature ou autre',
+};
+
+/** Ligne de l'annexe : nature, et paiement d'un don en numéraire. */
+function libelleDon(d: Don): string {
+  const nature = NATURES[d.Nature] ?? d.Nature;
+  return d.Nature === 'numeraire' && d.TypePaiement
+    ? `${nature} (${d.TypePaiement.toLowerCase()})`
+    : nature;
+}
+
+/** Même membre ; sinon même nom, prénom et code postal (dénomination et SIREN pour une entreprise). */
+export function cleDonateur(d: Don): string {
+  const n = (t: string) =>
+    t
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  return d.MembreUUID
+    ? `membre:${d.MembreUUID}:${d.Entreprise}`
+    : d.Entreprise
+      ? `entreprise:${n(d.Nom)}:${d.SIREN.replace(/\s/g, '')}`
+      : `particulier:${n(d.Nom)}:${n(d.Prenom)}:${n(d.CP)}`;
+}
+
+/** Par date, puis par numéro. */
+const trier = (dons: Don[]) =>
+  [...dons].sort(
+    (a, b) =>
+      (a.DateDuDon ?? '').localeCompare(b.DateDuDon ?? '') ||
+      a.ID_Don.localeCompare(b.ID_Don),
+  );
+
 /** Modèle 11580*05 : articles 200 et 978. */
 function contenuParticulier(
-  don: Don,
+  dons: Don[],
   r: RecusFiscaux,
-  commun: Commun,
+  { Periode, ...commun }: Commun,
   adresse: AdresseRecu,
 ): ContenuRecuParticulier {
+  const don = dons[dons.length - 1];
   const Article200 = r.Article200;
-  const Article978 = r.Article978 && NATURES_IFI.includes(don.Nature);
+  // L'IFI ne vaut que si chaque don du reçu y ouvre droit (renvoi 7)
+  const Article978 =
+    r.Article978 && dons.every((d) => NATURES_IFI.includes(d.Nature));
 
   // Aucun article coché : réglages incomplets, le spécimen reste possible (l'émission l'exige)
   if (!r.Article200 && !r.Article978 && r.Article238) {
@@ -407,27 +570,30 @@ function contenuParticulier(
     );
   }
 
+  const numeraire = dons.filter((d) => d.Nature === 'numeraire');
   return {
     Modele: '11580*05',
     ...commun,
     Donateur: { Nom: don.Nom, Prenom: don.Prenom, ...adresse },
-    DateDon: don.DateDuDon!,
+    DateDon: Periode,
     Article200,
     Article978,
-    Forme: don.Forme,
-    Nature: don.Nature,
-    Detail: don.Nature === 'autres' ? don.Detail : '',
-    Paiement: don.Nature === 'numeraire' ? forme(don.TypePaiement) : '',
+    Formes: uniques(dons.map((d) => d.Forme)),
+    Natures: uniques(dons.map((d) => d.Nature)),
+    Detail: details(dons.filter((d) => d.Nature === 'autres')),
+    Paiements: uniques(numeraire.map((d) => forme(d.TypePaiement))),
   };
 }
 
 /** Modèle 16216*03 : article 238 bis ; dons en nature et versements séparés. */
 function contenuEntreprise(
-  don: Don,
+  dons: Don[],
   r: RecusFiscaux,
   commun: Commun,
   adresse: AdresseRecu,
 ): ContenuRecuEntreprise {
+  const don = dons[dons.length - 1];
+
   if (!r.Article238 && (r.Article200 || r.Article978)) {
     throw new ConflictException(
       "L'article 238 bis n'est pas coché dans Paramètres, Reçus fiscaux : pas de reçu pour une entreprise",
@@ -436,11 +602,14 @@ function contenuEntreprise(
 
   if (!don.SIREN || !don.FormeJuridique) {
     throw new ConflictException(
-      "SIREN et forme juridique de l'entreprise obligatoires sur le reçu : à compléter dans le don",
+      `SIREN et forme juridique de l'entreprise obligatoires sur le reçu : à compléter dans le don n° ${don.ID_Don}`,
     );
   }
 
-  const numeraire = don.Nature === 'numeraire';
+  const numeraire = dons.filter((d) => d.Nature === 'numeraire');
+  const nature = dons.filter((d) => d.Nature !== 'numeraire');
+  const somme = (liste: Don[]) =>
+    liste.reduce((t, d) => t + enCentimes(d.Montant), 0);
   return {
     Modele: '16216*03',
     ...commun,
@@ -450,10 +619,28 @@ function contenuEntreprise(
       SIREN: don.SIREN,
       ...adresse,
     },
-    Nature: numeraire ? 0 : commun.Montant,
-    Description: numeraire ? '' : don.Detail,
-    Versements: numeraire ? commun.Montant : 0,
-    Formes: numeraire ? [forme(don.TypePaiement)] : [],
-    Periode: don.DateDuDon!,
+    Nature: somme(nature),
+    Description: details(nature),
+    Versements: somme(numeraire),
+    Formes: uniques(numeraire.map((d) => forme(d.TypePaiement))),
   };
+}
+
+/** Groupe de dons d'un même donateur, pour un reçu annuel ou par période. */
+export interface GroupeRecu {
+  Donateur: string;
+  Entreprise: boolean;
+  MembreUUID: string | null;
+  CP: string;
+  Ville: string;
+  Dons: {
+    PK_UUID: string;
+    ID_Don: string;
+    DateDuDon: string;
+    Montant: number;
+  }[];
+  /** Total en euros. */
+  Montant: number;
+  /** Ce qui empêche le reçu ; vide s'il peut être délivré. */
+  Probleme: string;
 }

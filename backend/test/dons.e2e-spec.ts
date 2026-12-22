@@ -490,7 +490,10 @@ describe('Dons (e2e)', () => {
         },
         Donateur: { Nom: 'DUPONT', Prenom: 'Marie-Anne' },
         Montant: 5000,
-        Paiement: 'cheque',
+        Paiements: ['cheque'],
+        Formes: ['manuel'],
+        Natures: ['numeraire'],
+        DateDon: '2026-03-10',
         Article200: true,
       });
       // Nom du document sans le nom du donateur
@@ -646,6 +649,172 @@ describe('Dons (e2e)', () => {
       const d = await creer(don);
       const { body } = await emettre(d.PK_UUID).expect(409);
       expect(body.message).toContain(message);
+    });
+
+    describe('reçu annuel ou par période', () => {
+      type Groupe = {
+        Donateur: string;
+        Dons: { PK_UUID: string }[];
+        Montant: number;
+        Probleme: string;
+      };
+      const groupes = async (du: string, au: string) =>
+        (
+          await appel('get', `/dons/recus-periode?du=${du}&au=${au}`).expect(
+            200,
+          )
+        ).body as Groupe[];
+      const delivrer = (dons: { PK_UUID: string }[]) =>
+        appel('post', '/dons/recus-periode', {
+          Dons: dons.map((d) => d.PK_UUID),
+        });
+
+      it('réunit les dons de l’année par donateur, en un seul reçu', async () => {
+        await pret();
+        const a1 = await creer({ DateDuDon: '2026-01-15', Montant: 20 });
+        const a2 = await creer({
+          DateDuDon: '2026-06-15',
+          Montant: 30,
+          TypePaiement: 'Virement',
+          NumeroCheque: '',
+        });
+        // Même personne saisie avec d'autres majuscules et accents
+        const a3 = await creer({
+          Nom: 'DUPONT',
+          Prenom: 'Marie-Anné',
+          DateDuDon: '2026-09-01',
+          Nature: 'frais',
+          TypePaiement: '',
+          NumeroCheque: '',
+        });
+        const martin = await creer({ Nom: 'Martin', DateDuDon: '2026-02-01' });
+        await creer({ DateDuDon: '2025-12-31' });
+        const durand = await creer({ Nom: 'Durand' });
+        await emettre(durand.PK_UUID).expect(200);
+
+        const liste = await groupes('2026-01-01', '2026-12-31');
+        expect(
+          liste.map((g) => [g.Donateur, g.Dons.length, g.Montant]),
+        ).toEqual([
+          ['DUPONT Marie-Anné', 3, 100],
+          ['MARTIN Marie-Anne', 1, 50],
+        ]);
+        expect(liste.every((g) => g.Probleme === '')).toBe(true);
+        const apercu = await appel(
+          'get',
+          `/dons/recus-periode/apercu?dons=${a1.PK_UUID},${a2.PK_UUID}`,
+        )
+          .buffer(true)
+          .expect(200);
+        expect(apercu.body.subarray(0, 5).toString()).toBe('%PDF-');
+
+        const { body } = await delivrer([a3, a1, a2]).expect(200);
+        expect(body).toEqual({ Numero: `${AN}-00002` });
+        const recu = await prisma.recusFiscaux.findFirst({
+          where: { Numero: body.Numero },
+        });
+        expect(recu).toMatchObject({
+          Rang: 2,
+          Contenu: {
+            Modele: '11580*05',
+            Montant: 10000,
+            DateDon: 'du 15/01/2026 au 01/09/2026 (3 dons, détail joint)',
+            Natures: ['numeraire', 'frais'],
+            Paiements: ['cheque', 'virement'],
+            Donateur: { Prenom: 'Marie-Anné' },
+          },
+        });
+        expect(
+          (recu!.Contenu as { Dons: { ID_Don: string }[] }).Dons.map(
+            (d) => d.ID_Don,
+          ),
+        ).toEqual([a1.ID_Don, a2.ID_Don, a3.ID_Don]);
+        for (const d of [a1, a2, a3]) {
+          const lu = (await appel('get', `/dons/${d.PK_UUID}`).expect(200))
+            .body;
+          expect(lu.Recu.Numero).toBe(`${AN}-00002`);
+        }
+        // Jamais deux reçus valides pour un don
+        await delivrer([a1]).expect(409);
+        await emettre(a2.PK_UUID).expect(409);
+        expect(
+          (await groupes('2026-01-01', '2026-12-31')).map((g) => g.Donateur),
+        ).toEqual(['MARTIN Marie-Anne']);
+
+        // Deux donateurs : refusé
+        const lefevre = await creer({
+          Nom: 'Lefèvre',
+          DateDuDon: '2026-04-01',
+        });
+        const melange = await delivrer([martin, lefevre]).expect(409);
+        expect(melange.body.message).toContain('même donateur');
+
+        // Annulé depuis un de ses dons : tous redeviennent libres
+        await appel('post', `/dons/${a2.PK_UUID}/recu/annulation`, {
+          Motif: 'Adresse changée',
+        }).expect(200);
+        for (const d of [a1, a2, a3]) {
+          const lu = (await appel('get', `/dons/${d.PK_UUID}`).expect(200))
+            .body;
+          expect(lu).toMatchObject({
+            Recu: null,
+            RecusAnnules: [`${AN}-00002`],
+          });
+        }
+      });
+
+      it('refuse deux années civiles pour un particulier, les permet pour une entreprise', async () => {
+        await pret({ Article238: true });
+        const d1 = await creer({ DateDuDon: '2025-12-01' });
+        const d2 = await creer({ DateDuDon: '2026-01-10' });
+        const [g] = await groupes('2025-07-01', '2026-06-30');
+        expect(g.Probleme).toContain('même année civile');
+        await delivrer([d1, d2]).expect(409);
+
+        const e1 = await creer({
+          ...acme,
+          DateDuDon: '2025-12-01',
+          TypePaiement: 'Virement',
+          NumeroCheque: '',
+        });
+        const e2 = await creer({
+          ...acme,
+          DateDuDon: '2026-01-10',
+          Nature: 'autres',
+          Detail: 'Dix tapis',
+          TypePaiement: '',
+          NumeroCheque: '',
+          Montant: 120,
+        });
+        const { body } = await delivrer([e1, e2]).expect(200);
+        const recu = await prisma.recusFiscaux.findFirst({
+          where: { Numero: body.Numero },
+        });
+        expect(recu).toMatchObject({
+          Entreprise: true,
+          Contenu: {
+            Periode: 'du 01/12/2025 au 10/01/2026 (2 dons, détail joint)',
+            Versements: 5000,
+            Nature: 12000,
+            Description: 'Dix tapis',
+            Formes: ['virement'],
+            Montant: 17000,
+          },
+        });
+      });
+
+      it.each([
+        ['2026-02-01', '2026-01-01'],
+        ['2026-01-01', '2027-01-01'],
+        ['2026-13-01', '2026-12-31'],
+      ])('refuse la période du %s au %s', async (du, au) => {
+        await appel('get', `/dons/recus-periode?du=${du}&au=${au}`).expect(400);
+      });
+
+      it('refuse une liste vide ou un identifiant inconnu', async () => {
+        await delivrer([]).expect(400);
+        await appel('post', '/dons/recus-periode', { Dons: ['x'] }).expect(400);
+      });
     });
   });
 });

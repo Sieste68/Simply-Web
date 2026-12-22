@@ -15,10 +15,14 @@ import { enTeteTelechargement } from '../fichiers/fichiers.regles';
 import type { Don } from './dons.service';
 import { DonsService } from './dons.service';
 import { RecusService } from './recus.service';
+import type { GroupeRecu } from './recus.service';
 import {
   AnnulerDonDto,
+  ApercuGroupeDto,
   DonDto,
   ListerDonsDto,
+  PeriodeRecusDto,
+  RecuGroupeDto,
   RetirerDonDto,
 } from './dto/dons.dto';
 
@@ -38,6 +42,31 @@ export class DonsController {
   @Get('imputation-proposee')
   imputationProposee(): Promise<{ CodeImputation: string }> {
     return this.dons.imputationProposee();
+  }
+
+  /** Reçu annuel ou par période : dons sans reçu, réunis par donateur. */
+  @Get('recus-periode')
+  groupes(@Query() dto: PeriodeRecusDto): Promise<GroupeRecu[]> {
+    return this.recus.groupes(dto.du, dto.au);
+  }
+
+  @Get('recus-periode/apercu')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async apercuGroupe(@Query() dto: ApercuGroupeDto): Promise<StreamableFile> {
+    return new StreamableFile(await this.recus.apercu(dto.dons), {
+      type: 'application/pdf',
+      disposition: enTeteTelechargement('Reçu fiscal (spécimen).pdf', 'inline'),
+    });
+  }
+
+  @Post('recus-periode')
+  @HttpCode(200)
+  emettreGroupe(
+    @Body() dto: RecuGroupeDto,
+    @CurrentUser('Initiales') par: string,
+  ): Promise<{ Numero: string }> {
+    return this.recus.emettreGroupe(dto.Dons, par);
   }
 
   @Get(':id')
@@ -86,7 +115,7 @@ export class DonsController {
   @Header('Cache-Control', 'no-store')
   @Header('X-Content-Type-Options', 'nosniff')
   async apercu(@Param('id') id: string): Promise<StreamableFile> {
-    return new StreamableFile(await this.recus.apercu(id), {
+    return new StreamableFile(await this.recus.apercu([id]), {
       type: 'application/pdf',
       disposition: enTeteTelechargement('Reçu fiscal (spécimen).pdf', 'inline'),
     });

@@ -24,9 +24,11 @@ import type { Don } from '../types';
 import { useListe } from '../useListe';
 import { FenetreDon } from './FenetreDon';
 import { libelleForme, libelleNature, nomDonateur } from './libelles';
+import { RecusPeriode } from './RecusPeriode';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
+  | { genre: 'recusPeriode' }
   | { genre: 'retrait' | 'annulation' | 'recu' | 'annulationRecu'; don: Don };
 
 /** Ce que l'écran des réglages des reçus signale. */
@@ -35,7 +37,7 @@ interface EtatRecus {
   Veille: { Changements: string[] };
 }
 
-/** Dons reçus et leurs reçus fiscaux (particuliers et entreprises ; reçu annuel à venir). */
+/** Dons reçus et leurs reçus fiscaux : par don ou par période (reçu annuel), particuliers et entreprises. */
 export function ListeDons() {
   const { message } = App.useApp();
   const [saisie, setSaisie] = useState('');
@@ -87,6 +89,12 @@ export function ListeDons() {
             onClick={() => exporter(affiches)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.emettre}
+            onClick={() => setFenetre({ genre: 'recusPeriode' })}
+          >
+            Reçus annuels
           </Button>
           <Button
             type="primary"
@@ -340,6 +348,13 @@ export function ListeDons() {
           },
         ]}
       />
+      {fenetre?.genre === 'recusPeriode' && (
+        <RecusPeriode
+          annee={annee}
+          surFermeture={fermer}
+          surDelivrance={recharger}
+        />
+      )}
       {fenetre?.genre === 'saisie' && (
         <FenetreDon
           don={fenetre.don}
@@ -415,7 +430,7 @@ export function ListeDons() {
             type="warning"
             showIcon
             title="Le reçu ne vaudra plus. Son PDF et son numéro restent, marqués « annulé »."
-            description="Prévenir le donateur : il ne doit pas utiliser ce reçu. Le don redevient modifiable ; un nouveau reçu aura un nouveau numéro."
+            description="Prévenir le donateur : il ne doit pas utiliser ce reçu. Le don, et les autres dons d'un reçu annuel, redeviennent modifiables ; un nouveau reçu aura un nouveau numéro."
             style={{ marginBottom: 16 }}
           />
           <Motif />

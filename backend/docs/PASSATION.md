@@ -333,7 +333,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
   5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres de 4D : pas faits. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
 
-## Module Dons (étapes 1 et 2 faites, 3 en partie, `src/dons`)
+## Module Dons (étapes 1 à 3 faites, `src/dons`)
 - Lire `docs/ANALYSE_DONS.md` : cadre légal, décisions A à G (21/12/2026), étapes.
 - Routes : `GET /dons` (`annee`, `recherche` : chaque mot dans nom, prénom ou numéro), `GET`, `PUT /dons/:id`, `POST /dons`,
   `POST /dons/:id/retrait` (`Motif`, mouvement non vérifié), `POST /dons/:id/annulation` (`Motif`, mouvement vérifié : mouvement inverse).
@@ -362,10 +362,17 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   - **Reçu des entreprises** (16216*03, fait le 21/12/2026) : mêmes routes, choisi d'après `Donateurs.Entreprise` ; même suite de numéros ; `RecusFiscaux.Entreprise` vrai.
     Dons en nature (valeur et description exhaustive = `Detail`) et versements (formes cochées) séparés, total, date ou période. Exige l'article 238 bis
     coché, le SIREN et la forme juridique. Textes des types d'organisme : colonne « Entreprises » de `organismes.ts`. Dessin commun : classe `Dessin`.
+  - **Reçu annuel ou par période** (décision E, fait le 22/12/2026) : `GET /dons/recus-periode` (`du`, `au` : un an au plus) donne les dons sans reçu en vigueur,
+    réunis par donateur (même membre ; sinon nom, prénom et code postal, casse et accents ignorés ; dénomination et SIREN pour une entreprise), avec ce qui
+    bloquerait chaque reçu (`Probleme`). `GET /dons/recus-periode/apercu?dons=…` (spécimen), `POST /dons/recus-periode` (`Dons`) : un reçu, même suite de numéros.
+    Coordonnées du don le plus récent. Particulier : dons d'une même année civile (sinon refus) ; cases cochées pour chaque forme, nature et paiement présents ;
+    IFI cochée seulement si tous les dons y ouvrent droit. Entreprise : période libre (renvoi 9 : pas à cheval sur deux exercices, rappelé à l'écran),
+    nature et versements additionnés. Page 2 : détail des dons. L'annulation, faite depuis n'importe lequel de ses dons, les libère tous.
+    `Contenu` des particuliers : `Formes`, `Natures`, `Paiements` (listes) depuis le 22/12/2026 ; les reçus émis avant gardent `Forme`, `Nature`, `Paiement`.
+    Écran : bouton « Reçus annuels » de la liste des dons (période, cases, spécimen, émission de plusieurs reçus, refus listés).
   - Précision lue sur les modèles : « reconnue d'utilité publique par **arrêté** en date du » (pas « arrêté préfectoral »), corrigé.
   - Tant qu'un reçu vaut : don non modifiable, non retirable, non annulable (ni depuis la caisse). Annulation du reçu : PDF et numéro gardés (« annulé »), motif et initiales.
-  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), reçu annuel ou par période (les deux modèles le permettent), récapitulatif, registre,
-    contrôle des sceaux des reçus.
+  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), récapitulatif, registre, contrôle des sceaux des reçus (étape 4).
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).

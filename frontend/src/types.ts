@@ -410,3 +410,22 @@ export interface Don {
   /** Numéros des reçus annulés de ce don. */
   RecusAnnules: string[];
 }
+
+/** Dons sans reçu d'un même donateur sur une période : un reçu annuel ou par période. */
+export interface GroupeRecu {
+  Donateur: string;
+  Entreprise: boolean;
+  MembreUUID: string | null;
+  CP: string;
+  Ville: string;
+  /** Triés par date. */
+  Dons: {
+    PK_UUID: string;
+    ID_Don: string;
+    DateDuDon: string;
+    Montant: number;
+  }[];
+  Montant: number;
+  /** Ce qui empêche le reçu ; vide s'il peut être délivré. */
+  Probleme: string;
+}
