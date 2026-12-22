@@ -1,4 +1,4 @@
-import { App, Button, Col, Form, Input, Row, Space } from 'antd';
+import { App, Button, Col, Form, Input, Row, Space, Switch } from 'antd';
 import { ICONES } from '../icones';
 import { ChampsAdresse } from '../membre/ChampsAdresse';
 import { Formulaire } from './Formulaire';
@@ -13,6 +13,7 @@ interface Saisie {
   SIRET: string;
   APE: string;
   NumTVA: string;
+  DroitLocal: boolean;
 }
 
 export function Association() {
@@ -57,6 +58,14 @@ export function Association() {
             </Col>
           </Row>
           <NumeroTva surCalcul={signaler} />
+          <Form.Item
+            name="DroitLocal"
+            label="Association inscrite de droit local (Alsace-Moselle)"
+            valuePropName="checked"
+            extra="Bas-Rhin, Haut-Rhin et Moselle : la liste des dirigeants demande alors la date et le lieu de naissance (et non la profession)."
+          >
+            <Switch />
+          </Form.Item>
         </>
       )}
     </Formulaire>

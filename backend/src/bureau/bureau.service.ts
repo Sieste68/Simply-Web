@@ -11,9 +11,12 @@ import {
   lireDate,
   nomComplet,
 } from '../membres/membres.regles';
+import { ParametresService } from '../parametres/parametres.service';
+import { RecusFiscauxService } from '../parametres/recus-fiscaux.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
+  DeclarationDto,
   FonctionDto,
   MandatDto,
   NouveauMandatDto,
@@ -26,6 +29,13 @@ import {
   normaliserFonction,
   rangFonction,
 } from './fonctions';
+import type { Declaration } from './declaration';
+import {
+  DECLARATION_VIDE,
+  domicile,
+  lireDeclaration,
+  manques,
+} from './declaration';
 
 /** Documents d'un mandat (table 21 dans 4D), joints à une prochaine étape. */
 export const TABLE_DOCUMENTS_MANDAT = 21;
@@ -57,6 +67,35 @@ export interface Personne {
   Libelle: string;
   /** Membre supprimé (ou fiche absente) : nom gardé du jour de la suppression. */
   MembreSupprime: boolean;
+  /** Informations déclarées (profession, nationalité, domicile, naissance) ; null si jamais saisies. */
+  Declaration: Declaration | null;
+}
+
+/** Une ligne de la liste des personnes chargées de l'administration. */
+export interface Dirigeant {
+  PK_UUID: string;
+  /** Fonction accordée avec la civilité. */
+  Fonction: string;
+  Civilite: string;
+  Nom: string;
+  Prenoms: string;
+  Profession: string;
+  Nationalite: string;
+  Domicile: string;
+  /** AAAA-MM-JJ, ou vide. */
+  DateNaissance: string;
+  LieuNaissance: string;
+  /** Informations exigées qui manquent, selon le régime. */
+  Manques: string[];
+}
+
+/** Liste consolidée à joindre à la déclaration, ou à recopier dans le téléservice. */
+export interface ListeDirigeants {
+  /** Association inscrite de droit local (Alsace-Moselle). */
+  DroitLocal: boolean;
+  Association: { Nom: string; Siege: string; Numero: string };
+  Mandat: Mandat;
+  Dirigeants: Dirigeant[];
 }
 
 export interface FicheMandat extends Mandat {
@@ -82,7 +121,11 @@ type Client = Prisma.TransactionClient | PrismaService;
 /** Mandats du bureau ou du comité de direction, et les personnes qui y ont une fonction (tables CA et CA_Membres de 4D). */
 @Injectable()
 export class BureauService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parametres: ParametresService,
+    private readonly recus: RecusFiscauxService,
+  ) {}
 
   /** Du plus récent au plus ancien (début), comme dans 4D. */
   async lister(): Promise<Mandat[]> {
@@ -203,6 +246,8 @@ export class BureauService {
             Nom: p.Nom,
             Prenom: p.Prenom,
             Fonction: p.Fonction,
+            // Mêmes personnes : ce qui a été déclaré reste valable, à revoir si besoin
+            ...(p.Declaration && { Infos: { ...p.Declaration } }),
           },
         });
       }
@@ -323,6 +368,91 @@ export class BureauService {
     return this.lire(id);
   }
 
+  /** Informations déclarées d'une personne du mandat (décision B : gardées dans la ligne du mandat). */
+  async modifierDeclaration(
+    id: string,
+    idPersonne: string,
+    dto: DeclarationDto,
+  ): Promise<FicheMandat> {
+    if (dto.DateNaissance && !lireDate(dto.DateNaissance)) {
+      throw new BadRequestException('Date de naissance inexistante');
+    }
+
+    if (dto.DateNaissance && dto.DateNaissance > aujourdhui()) {
+      throw new BadRequestException(
+        'La date de naissance ne peut pas être dans le futur',
+      );
+    }
+
+    // Seules les clés connues sont gardées
+    const Infos = Object.fromEntries(
+      (Object.keys(DECLARATION_VIDE) as (keyof Declaration)[]).map((cle) => [
+        cle,
+        dto[cle] ?? '',
+      ]),
+    ) as unknown as Declaration;
+    await this.prisma.$transaction(async (tx) => {
+      await verrouiller(tx, id);
+      const { count } = await tx.cA_Membres.updateMany({
+        where: { PK_UUID: idPersonne, CA_UUID: id },
+        data: { Infos: { ...Infos } },
+      });
+
+      if (!count) {
+        throw new NotFoundException('Personne introuvable dans ce mandat');
+      }
+    });
+
+    return this.lire(id);
+  }
+
+  /** Liste des personnes chargées de l'administration, avec ce qui manque selon le régime (décision E). */
+  async listeDirigeants(id: string): Promise<ListeDirigeants> {
+    const [fiche, association, recus] = await Promise.all([
+      this.lire(id),
+      this.parametres.lireAssociation(),
+      this.recus.lire(),
+    ]);
+    const { DroitLocal } = association;
+    const { Personnes, ...Mandat } = fiche;
+
+    return {
+      DroitLocal,
+      Association: {
+        Nom: association.Nom,
+        Siege: domicile({
+          ...DECLARATION_VIDE,
+          Adresse1: association.Adresse1,
+          Adresse2: association.Adresse2,
+          CP: association.CP,
+          Ville: association.Ville,
+        }),
+        Numero: recus.NumeroRNA,
+      },
+      Mandat,
+      Dirigeants: Personnes.map((p) => {
+        // Un seul prénom connu : celui de la fiche, tant que les prénoms ne sont pas saisis
+        const d = {
+          ...(p.Declaration ?? DECLARATION_VIDE),
+          Prenoms: p.Declaration?.Prenoms || p.Prenom,
+        };
+        return {
+          PK_UUID: p.PK_UUID,
+          Fonction: p.Libelle,
+          Civilite: p.Civilite,
+          Nom: p.Nom,
+          Prenoms: d.Prenoms,
+          Profession: d.Profession,
+          Nationalite: d.Nationalite,
+          Domicile: domicile(d),
+          DateNaissance: d.DateNaissance,
+          LieuNaissance: d.LieuNaissance,
+          Manques: manques(p, d, DroitLocal),
+        };
+      }),
+    };
+  }
+
   /** Fonctions proposées (dans l'ordre), puis les fonctions libres déjà utilisées. */
   async fonctions(client: Client = this.prisma): Promise<string[]> {
     const utilisees = await client.cA_Membres.findMany({
@@ -391,6 +521,7 @@ export class BureauService {
           Fonction,
           Libelle: libelleFonction(Fonction, Civilite),
           MembreSupprime: !membre,
+          Declaration: lireDeclaration(l.Infos),
         };
       })
       .sort(

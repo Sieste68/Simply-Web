@@ -40,6 +40,7 @@ const ASSOCIATION_PAR_DEFAUT: FicheAssociation = {
   SIRET: '',
   APE: '',
   NumTVA: '',
+  DroitLocal: false,
 };
 
 const FACTURATION_PAR_DEFAUT: Facturation = {
@@ -95,7 +96,9 @@ export class ParametresService {
       throw new BadRequestException(probleme);
     }
 
-    await this.fiches.ecrireObjet(ASSOCIATION, { ...dto, NumTVA });
+    const DroitLocal =
+      dto.DroitLocal ?? (await this.lireAssociation()).DroitLocal;
+    await this.fiches.ecrireObjet(ASSOCIATION, { ...dto, NumTVA, DroitLocal });
     return this.lireAssociation();
   }
 

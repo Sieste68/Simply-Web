@@ -22,6 +22,47 @@ export interface Personne {
   /** Fonction accordée avec la civilité (« Présidente »). */
   Libelle: string;
   MembreSupprime: boolean;
+  /** Informations déclarées ; null si jamais saisies. */
+  Declaration: Declaration | null;
+}
+
+/** Informations à déclarer pour un dirigeant. */
+export interface Declaration {
+  /** Tous les prénoms, dans l'ordre de l'état civil. */
+  Prenoms: string;
+  Profession: string;
+  Nationalite: string;
+  Adresse1: string;
+  Adresse2: string;
+  CP: string;
+  Ville: string;
+  Pays: string;
+  /** AAAA-MM-JJ, ou vide. */
+  DateNaissance: string;
+  LieuNaissance: string;
+}
+
+export interface Dirigeant {
+  PK_UUID: string;
+  Fonction: string;
+  Civilite: string;
+  Nom: string;
+  Prenoms: string;
+  Profession: string;
+  Nationalite: string;
+  Domicile: string;
+  DateNaissance: string;
+  LieuNaissance: string;
+  /** Informations exigées qui manquent. */
+  Manques: string[];
+}
+
+export interface ListeDirigeants {
+  /** Association inscrite de droit local (Alsace-Moselle). */
+  DroitLocal: boolean;
+  Association: { Nom: string; Siege: string; Numero: string };
+  Mandat: Mandat;
+  Dirigeants: Dirigeant[];
 }
 
 export interface FicheMandat extends Mandat {

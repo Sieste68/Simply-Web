@@ -56,10 +56,7 @@ export class ImagesParametresService {
   async enregistrer(nom: string, fichier?: FichierRecu): Promise<void> {
     const fiche = this.fiche(nom);
 
-    if (
-      !fichier ||
-      !TYPES_ACCEPTES.includes(typeImage(fichier.buffer) ?? '')
-    ) {
+    if (!fichier || !TYPES_ACCEPTES.includes(typeImage(fichier.buffer) ?? '')) {
       throw new BadRequestException("L'image doit être un JPEG ou un PNG");
     }
 

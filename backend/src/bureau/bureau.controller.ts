@@ -9,12 +9,18 @@ import {
   Put,
 } from '@nestjs/common';
 import {
+  DeclarationDto,
   FonctionDto,
   MandatDto,
   NouveauMandatDto,
   PersonneDto,
 } from './bureau.dto';
-import type { Candidat, FicheMandat, Mandat } from './bureau.service';
+import type {
+  Candidat,
+  FicheMandat,
+  ListeDirigeants,
+  Mandat,
+} from './bureau.service';
 import { BureauService } from './bureau.service';
 
 /** Bureau ou comité de direction : mandats et personnes qui y ont une fonction. */
@@ -83,6 +89,22 @@ export class BureauController {
     @Body() dto: FonctionDto,
   ): Promise<FicheMandat> {
     return this.service.modifierPersonne(id, idPersonne, dto);
+  }
+
+  /** Informations à déclarer pour cette personne (profession, nationalité, domicile, naissance). */
+  @Put(':id/personnes/:idPersonne/declaration')
+  modifierDeclaration(
+    @Param('id') id: string,
+    @Param('idPersonne') idPersonne: string,
+    @Body() dto: DeclarationDto,
+  ): Promise<FicheMandat> {
+    return this.service.modifierDeclaration(id, idPersonne, dto);
+  }
+
+  /** Liste des personnes chargées de l'administration, à joindre à la déclaration. */
+  @Get(':id/dirigeants')
+  dirigeants(@Param('id') id: string): Promise<ListeDirigeants> {
+    return this.service.listeDirigeants(id);
   }
 
   @Delete(':id/personnes/:idPersonne')

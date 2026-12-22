@@ -8,12 +8,25 @@ export const MOYENS_PAIEMENT = [
   { Code: '30', Libelle: 'Virement (inclut Virement SEPA pour CHORUSPRO)' },
   { Code: '42', Libelle: 'Paiement sur compte bancaire' },
   { Code: '48', Libelle: 'Paiement par carte bancaire' },
-  { Code: '49', Libelle: 'Prélèvement (inclut Prélèvement SEPA pour CHORUSPRO)' },
+  {
+    Code: '49',
+    Libelle: 'Prélèvement (inclut Prélèvement SEPA pour CHORUSPRO)',
+  },
   { Code: '57', Libelle: 'Moyen de paiement déjà défini entre les parties' },
-  { Code: '58', Libelle: 'Virement SEPA (non utilisé pour CHORUSPRO : code 30)' },
-  { Code: '59', Libelle: 'Prélèvement SEPA (non utilisé pour CHORUSPRO : code 49)' },
+  {
+    Code: '58',
+    Libelle: 'Virement SEPA (non utilisé pour CHORUSPRO : code 30)',
+  },
+  {
+    Code: '59',
+    Libelle: 'Prélèvement SEPA (non utilisé pour CHORUSPRO : code 49)',
+  },
   { Code: '97', Libelle: 'Report' },
-  { Code: 'ZZZ', Libelle: 'Moyen de paiement provisoire défini entre partenaires commerciaux' },
+  {
+    Code: 'ZZZ',
+    Libelle:
+      'Moyen de paiement provisoire défini entre partenaires commerciaux',
+  },
 ];
 
 /** BIC de 8 ou 11 caractères, ou vide. */
@@ -87,10 +100,37 @@ export function problemeNumTVA(numero: string, siren: string): string | null {
 
 /** Longueurs officielles, identiques à celles de IBAN_Valider (4D). */
 const LONGUEURS_IBAN: Record<string, number> = {
-  AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20,
-  ES: 24, FI: 18, FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IT: 27,
-  LT: 20, LU: 20, LV: 21, MC: 27, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25,
-  RO: 24, SE: 24, SI: 19, SK: 24,
+  AT: 20,
+  BE: 16,
+  BG: 22,
+  CH: 21,
+  CY: 28,
+  CZ: 24,
+  DE: 22,
+  DK: 18,
+  EE: 20,
+  ES: 24,
+  FI: 18,
+  FR: 27,
+  GB: 22,
+  GR: 27,
+  HR: 21,
+  HU: 28,
+  IE: 22,
+  IT: 27,
+  LT: 20,
+  LU: 20,
+  LV: 21,
+  MC: 27,
+  MT: 31,
+  NL: 18,
+  NO: 15,
+  PL: 28,
+  PT: 25,
+  RO: 24,
+  SE: 24,
+  SI: 19,
+  SK: 24,
 };
 
 /** IBAN sans espaces : longueur du pays et clé modulo 97. */

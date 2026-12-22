@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -66,4 +67,46 @@ export class PersonneDto extends FonctionDto {
   @IsString()
   @Matches(/^[0-9A-F]{32}$/, { message: 'Membre inconnu' })
   MembreUUID: string;
+}
+
+/** Texte nettoyé, vide permis. */
+const Texte = (longueur: number) =>
+  applyDecorators(Nettoyer(), IsString(), MaxLength(longueur));
+
+/** Informations déclarées d'un dirigeant ; toutes présentes dans la requête, vides permises. */
+export class DeclarationDto {
+  /** Tous les prénoms, dans l'ordre de l'état civil. */
+  @Texte(255)
+  Prenoms: string;
+
+  @Texte(150)
+  Profession: string;
+
+  @Texte(100)
+  Nationalite: string;
+
+  @Texte(255)
+  Adresse1: string;
+
+  @Texte(255)
+  Adresse2: string;
+
+  @Texte(20)
+  CP: string;
+
+  @Texte(100)
+  Ville: string;
+
+  @Texte(100)
+  Pays: string;
+
+  /** AAAA-MM-JJ, ou vide. */
+  @IsString()
+  @Matches(/^$|^\d{4}-\d{2}-\d{2}$/, {
+    message: 'DateNaissance doit être au format AAAA-MM-JJ',
+  })
+  DateNaissance: string;
+
+  @Texte(150)
+  LieuNaissance: string;
 }

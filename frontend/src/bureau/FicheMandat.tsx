@@ -24,6 +24,8 @@ import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import type { CandidatBureau, FicheMandat, Personne } from './types';
 import { periodeMandat } from './types';
+import { FenetreDirigeants } from './Dirigeants';
+import { FenetreDeclaration } from './FenetreDeclaration';
 import type { LigneEmargement, ReglagesEmargement } from './Emargement';
 import { estAssembleeGenerale, imprimerEmargement } from './Emargement';
 import type { MembreListe } from '../types';
@@ -62,6 +64,8 @@ export function FicheMandatFenetre({
   const [fonction, setFonction] = useState<Personne>();
   const [fonctions, setFonctions] = useState<string[]>([]);
   const [emargement, setEmargement] = useState(false);
+  const [dirigeants, setDirigeants] = useState(false);
+  const [declaration, setDeclaration] = useState<Personne>();
 
   useEffect(() => {
     if (!id) return;
@@ -233,6 +237,13 @@ export function FicheMandatFenetre({
           <Button
             icon={ICONES.imprimer}
             disabled={!fiche?.Personnes.length}
+            onClick={() => setDirigeants(true)}
+          >
+            Liste des dirigeants
+          </Button>
+          <Button
+            icon={ICONES.imprimer}
+            disabled={!fiche?.Personnes.length}
             onClick={() => setEmargement(true)}
           >
             Feuille d'émargement
@@ -277,7 +288,7 @@ export function FicheMandatFenetre({
           {
             title: 'Actions',
             align: 'right',
-            width: 210,
+            width: 320,
             render: (_, p) => (
               <>
                 <Button
@@ -287,6 +298,14 @@ export function FicheMandatFenetre({
                   onClick={() => setFonction(p)}
                 >
                   Fonction
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.modifier}
+                  onClick={() => setDeclaration(p)}
+                >
+                  Déclaration
                 </Button>
                 <Button
                   type="link"
@@ -302,6 +321,20 @@ export function FicheMandatFenetre({
           },
         ]}
       />
+      {dirigeants && fiche && (
+        <FenetreDirigeants
+          mandat={fiche.PK_UUID}
+          surFermeture={() => setDirigeants(false)}
+        />
+      )}
+      {declaration && fiche && (
+        <FenetreDeclaration
+          mandat={fiche.PK_UUID}
+          personne={declaration}
+          surFermeture={() => setDeclaration(undefined)}
+          surEnregistrement={recevoir}
+        />
+      )}
       {emargement && fiche && (
         <FenetreEmargement
           personnes={fiche.Personnes}

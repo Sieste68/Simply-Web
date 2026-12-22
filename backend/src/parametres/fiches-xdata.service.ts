@@ -37,10 +37,7 @@ export class FichesXDataService {
   }
 
   /** Enregistre le chemin de l'image et renvoie l'ancien, dont le fichier est à effacer. */
-  remplacerImage(
-    cle: CleFiche,
-    XImage: string | null,
-  ): Promise<string | null> {
+  remplacerImage(cle: CleFiche, XImage: string | null): Promise<string | null> {
     return this.ecrire(cle, { XImage });
   }
 

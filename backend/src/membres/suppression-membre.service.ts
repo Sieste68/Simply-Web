@@ -132,6 +132,8 @@ export class SuppressionMembreService {
           Civilite: membre.Civilite ? 'Monsieur' : 'Madame',
           Nom: membre.Nom,
           Prenom: membre.Prenom,
+          // Profession, nationalité, domicile et naissance déclarés : effacés avec le reste (décision B)
+          Infos: Prisma.DbNull,
         },
       });
 

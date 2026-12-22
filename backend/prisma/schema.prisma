@@ -345,6 +345,7 @@ model CA_Membres {
   Prenom String?
   Fonction String?
   MembreUUID String? @db.Char(32)
+  Infos Json? // propre à Simply Web : informations déclarées du dirigeant (à conserver si le schéma est régénéré)
   oneCA CA? @relation("CA_Membres_CA_UUID", fields: [CA_UUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([CA_UUID])

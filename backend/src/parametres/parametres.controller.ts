@@ -71,9 +71,7 @@ export class ParametresController {
   }
 
   @Put('options')
-  modifierOptions(
-    @Body() dto: ModifierOptionsDto,
-  ): Promise<Options> {
+  modifierOptions(@Body() dto: ModifierOptionsDto): Promise<Options> {
     return this.parametres.modifierOptions(dto);
   }
 

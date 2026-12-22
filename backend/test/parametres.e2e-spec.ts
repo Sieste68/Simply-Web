@@ -144,6 +144,7 @@ describe('Paramètres (e2e)', () => {
       SIREN: '732829320',
       APE: '94.99Z',
       NumTVA: 'FR44732829320',
+      DroitLocal: false,
     });
   });
 

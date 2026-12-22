@@ -25,6 +25,7 @@ interface Personne {
   Fonction: string;
   Libelle: string;
   MembreSupprime: boolean;
+  Declaration: Record<string, string> | null;
 }
 
 interface Fiche {
@@ -339,5 +340,128 @@ describe('Bureau (e2e)', () => {
     await agir('delete', `/${id}`).expect(204);
     expect(await prisma.cA_Membres.count()).toBe(0);
     await agir('delete', `/${id}`).expect(404);
+  });
+
+  it('déclare les dirigeants selon le régime de l’association', async () => {
+    const { PK_UUID: id } = await mandat({ DateDebut: '2025-01-01' });
+    const marie = await membre('MARTIN', 'Marie', false);
+    const fiche = (
+      await agir('post', `/${id}/personnes`, {
+        MembreUUID: marie,
+        Fonction: 'Président',
+      }).expect(201)
+    ).body as Fiche;
+    const ligne = fiche.Personnes[0].PK_UUID;
+    expect(fiche.Personnes[0].Declaration).toBeNull();
+
+    const association = {
+      Nom: 'Club',
+      Adresse1: '1 rue du Stade',
+      Adresse2: '',
+      CP: '67000',
+      Ville: 'Strasbourg',
+      Email: '',
+      SIRET: '',
+      APE: '',
+    };
+    await http()
+      .put('/parametres/association')
+      .set('Cookie', cookie)
+      .send(association)
+      .expect(200);
+
+    // Rien de saisi : le prénom de la fiche est repris, le reste manque
+    let liste = (await agir('get', `/${id}/dirigeants`).expect(200)).body as {
+      DroitLocal: boolean;
+      Association: { Nom: string; Siege: string };
+      Dirigeants: Record<string, unknown>[];
+    };
+    expect(liste.DroitLocal).toBe(false);
+    expect(liste.Association).toMatchObject({
+      Nom: 'Club',
+      Siege: '1 Rue Du Stade, 67000 STRASBOURG',
+    });
+    expect(liste.Dirigeants[0]).toMatchObject({
+      Fonction: 'Présidente',
+      Prenoms: 'Marie',
+      Manques: ['profession', 'nationalité', 'domicile'],
+    });
+
+    const declaration = {
+      Prenoms: 'Marie  Louise',
+      Profession: 'Infirmière',
+      Nationalite: 'Française',
+      Adresse1: '3 Rue Haute',
+      Adresse2: '',
+      CP: '67000',
+      Ville: 'Strasbourg',
+      Pays: 'France',
+      DateNaissance: '',
+      LieuNaissance: '',
+    };
+    await agir('put', `/${id}/personnes/${ligne}/declaration`, {
+      ...declaration,
+      DateNaissance: '2999-01-01',
+    }).expect(400);
+    await agir('put', `/${id}/personnes/${ligne}/declaration`, {
+      ...declaration,
+      Inconnu: 1,
+    }).expect(400);
+    const apres = (
+      await agir(
+        'put',
+        `/${id}/personnes/${ligne}/declaration`,
+        declaration,
+      ).expect(200)
+    ).body as Fiche;
+    expect(apres.Personnes[0].Declaration).toMatchObject({
+      Prenoms: 'Marie Louise',
+      Profession: 'Infirmière',
+    });
+
+    liste = (await agir('get', `/${id}/dirigeants`).expect(200)).body;
+    expect(liste.Dirigeants[0]).toMatchObject({
+      Prenoms: 'Marie Louise',
+      Domicile: '3 Rue Haute, 67000 Strasbourg',
+      Manques: [],
+    });
+
+    // Droit local : naissance exigée ; l'option reste si elle est absente de la requête
+    await http()
+      .put('/parametres/association')
+      .set('Cookie', cookie)
+      .send({ ...association, DroitLocal: true })
+      .expect(200);
+    await http()
+      .put('/parametres/association')
+      .set('Cookie', cookie)
+      .send(association)
+      .expect(200);
+    liste = (await agir('get', `/${id}/dirigeants`).expect(200)).body;
+    expect(liste.DroitLocal).toBe(true);
+    expect(liste.Dirigeants[0].Manques).toEqual([
+      'date de naissance',
+      'lieu de naissance',
+    ]);
+
+    // Nouveau mandat : déclaration recopiée
+    const nouveau = (
+      await agir('post', '/nouveau', {
+        DateDebut: '2026-01-01',
+        ClorePrecedent: true,
+      }).expect(201)
+    ).body as Fiche;
+    expect(nouveau.Personnes[0].Declaration).toMatchObject({
+      Profession: 'Infirmière',
+    });
+
+    // Membre supprimé : déclaration effacée, nom gardé
+    await http().delete(`/membres/${marie}`).set('Cookie', cookie).expect(204);
+    const relue = (await agir('get', `/${id}`).expect(200)).body as Fiche;
+    expect(relue.Personnes[0]).toMatchObject({
+      Nom: 'MARTIN',
+      MembreSupprime: true,
+      Declaration: null,
+    });
   });
 });

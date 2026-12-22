@@ -492,7 +492,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Essayé le 22/12/2026 sur des bases jetables : mauvaise phrase, refus final, base vide, base pleine sans et avec `--remplacer`, fichier modifié, `.env` mis à jour. Tests e2e : aller-retour identique
   (empreinte MD5 de chaque table : json, réels, dates, bytea, montants), fichiers, sessions vidées. Saisie masquée essayée dans un pseudo-terminal (phrase non affichée). **Non essayé** : restauration sur une autre machine, gros volume.
 
-## Bureau / comité de direction (étapes 1 et 2 faites le 22/12/2026, `src/bureau`)
+## Bureau / comité de direction (étapes 1 à 3 faites le 22/12/2026, `src/bureau`)
 - Lire `docs/ANALYSE_BUREAU.md` : 4D (tables `CA`, `CA_Membres`, émargement, composant CERFA 13971), cadre légal, étapes. **Décisions A à G prises le 22/12/2026 : toutes selon la recommandation.**
 - Aucune colonne ajoutée : tables `CA` (mandat) et `CA_Membres` (personne) de 4D. Rubrique « Bureau » (option `BureauActif`, déjà présente).
 - Routes : `GET /bureau` (du plus récent au plus ancien), `GET /bureau/fonctions`, `POST /bureau/nouveau` (`DateDebut`, `ClorePrecedent`), `GET`, `PUT`, `DELETE /bureau/:id`, `POST /bureau`,
@@ -512,7 +512,18 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   **Assemblée générale**, ordinaire ou extraordinaire (titre contenant « assemblée générale », ou commençant par « AG », « AGO », « AGE ») : **tous les membres** signent (demandé le 22/12/2026),
   c'est-à-dire la liste « Membres » (`GET /membres?filtre=membres` : ni prospects ni anciens), triés par nom, fonction rappelée pour ceux du mandat ; case « Avec les membres inactifs » (cochée).
   Nom imprimé comme dans la liste des membres (sans civilité ; dénomination pour une entreprise membre).
-- À faire : étapes 3 (liste des dirigeants à déclarer, avec les informations de la décision B et l'option Alsace-Moselle, décision E), 4 (documents), 5 (fiche membre), 6 (registre spécial, texte à confirmer).
+- **Liste des dirigeants à déclarer** (étape 3, 22/12/2026 ; copie de la base avant migration : `_backup/base_avant_dirigeants_2026-12-22`) :
+  - Colonne web `CA_Membres.Infos` (JSONB, migration `bureau_declaration`, **à conserver si le schéma est régénéré**) : `Prenoms` (tous), `Profession`, `Nationalite`, domicile
+    (`Adresse1`, `Adresse2`, `CP`, `Ville`, `Pays`), `DateNaissance`, `LieuNaissance` (`declaration.ts`). Décision B : gardées dans la ligne du mandat, recopiées par « Nouveau mandat »,
+    **effacées à la suppression du membre** (nom gardé). `PUT /bureau/:id/personnes/:idPersonne/declaration` (date de naissance jamais future).
+  - Option `DroitLocal` dans la fiche Association (décision E, interrupteur dans Paramètres, Association ; absente de la requête : inchangée). Exigé, loi 1901 : prénoms, profession,
+    nationalité, domicile ; droit local : prénoms, nationalité, domicile, date et lieu de naissance (profession non). Nom et fonction viennent du mandat.
+  - `GET /bureau/:id/dirigeants` : association (nom, siège, `NumeroRNA` des réglages des reçus fiscaux), mandat, dirigeants (fonction accordée, domicile sur une ligne, `Manques`).
+    Prénoms vides : prénom de la fiche.
+  - Écran : bouton « Déclaration » de chaque personne (domicile de courrier et date de naissance repris de la fiche membre **sur demande**), bouton « Liste des dirigeants » du mandat
+    (informations manquantes listées, impression permise quand même, cases vides). Impression paysage (décision C : pas de Cerfa dessiné) : « Liste des personnes chargées de
+    l'administration » (droit local : « Liste des membres de la direction »), siège, n° RNA ou au registre, mandat et AG, « liste à jour au », cadre « Certifiée exacte » à signer.
+- À faire : étapes 4 (documents), 5 (fiche membre), 6 (registre spécial, texte à confirmer).
 - Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
 
 ## Ordre de travail prévu

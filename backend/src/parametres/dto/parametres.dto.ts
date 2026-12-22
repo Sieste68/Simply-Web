@@ -82,6 +82,11 @@ export class ModifierAssociationDto {
   @IsString()
   @MaxLength(15)
   NumTVA?: string;
+
+  /** Association inscrite de droit local (Alsace-Moselle) ; absent : inchangé. */
+  @IsOptional()
+  @IsBoolean()
+  DroitLocal?: boolean;
 }
 
 export class ModifierFacturationDto {
