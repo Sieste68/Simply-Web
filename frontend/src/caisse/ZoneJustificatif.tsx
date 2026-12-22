@@ -9,10 +9,13 @@ const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 export function ZoneJustificatif({
   multiple = false,
   envoi = false,
+  tousTypes = false,
   surFichiers,
 }: {
   multiple?: boolean;
   envoi?: boolean;
+  /** Vrai : tout type de fichier (documents d'un mandat) ; faux : PDF et images seulement. */
+  tousTypes?: boolean;
   /** Fichiers d'un format accepté, jamais une liste vide. */
   surFichiers: (fichiers: File[]) => void;
 }) {
@@ -32,7 +35,9 @@ export function ZoneJustificatif({
   }, []);
 
   const recevoir = (fichiers: File[]) => {
-    const acceptes = fichiers.filter((f) => TYPES.includes(f.type));
+    const acceptes = tousTypes
+      ? fichiers
+      : fichiers.filter((f) => TYPES.includes(f.type));
 
     if (acceptes.length < fichiers.length) {
       message.error(
@@ -62,14 +67,19 @@ export function ZoneJustificatif({
   return (
     <Upload.Dragger {...commun} openFileDialogOnClick={false}>
       <Flex vertical align="center" gap={8} style={{ paddingInline: 16 }}>
-        <Upload {...commun} accept={TYPES.join(',')}>
+        <Upload {...commun} accept={tousTypes ? undefined : TYPES.join(',')}>
           <Button icon={ICONES.joindre} loading={envoi}>
-            {multiple ? 'Choisir des fichiers' : 'Choisir un justificatif'}
+            {multiple
+              ? 'Choisir des fichiers'
+              : tousTypes
+                ? 'Choisir un fichier'
+                : 'Choisir un justificatif'}
           </Button>
         </Upload>
         <Typography.Text type="secondary">
-          ou {multiple ? 'glissez-les' : 'glissez-le'} ici. PDF, JPEG, PNG ou
-          WebP, 20 Mo au plus.
+          ou {multiple ? 'glissez-les' : 'glissez-le'} ici.{' '}
+          {tousTypes ? 'Tout type de fichier' : 'PDF, JPEG, PNG ou WebP'}, 20 Mo
+          au plus.
         </Typography.Text>
       </Flex>
     </Upload.Dragger>

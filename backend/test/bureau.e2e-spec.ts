@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -44,6 +47,7 @@ describe('Bureau (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let cookie: string;
+  let dossier: string;
 
   const http = () => request(app.getHttpServer());
   const agir = (
@@ -78,6 +82,8 @@ describe('Bureau (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    dossier = await mkdtemp(join(tmpdir(), 'bureau-'));
+    process.env.DOSSIER_FICHIERS = dossier;
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -114,7 +120,10 @@ describe('Bureau (e2e)', () => {
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });
 
-  afterAll(() => app?.close());
+  afterAll(async () => {
+    await app?.close();
+    if (dossier) await rm(dossier, { recursive: true });
+  });
 
   it('exige une connexion', () => http().get('/bureau').expect(401));
 
@@ -463,5 +472,77 @@ describe('Bureau (e2e)', () => {
       MembreSupprime: true,
       Declaration: null,
     });
+  });
+
+  it('joint, affiche et supprime les documents du mandat', async () => {
+    const { PK_UUID: id } = await mandat({ DateDebut: '2025-01-01' });
+    const joindre = (nom: string, contenu: Buffer) =>
+      http()
+        .post(`/bureau/${id}/documents`)
+        .set('Cookie', cookie)
+        .attach('fichier', contenu, nom);
+    const PDF = Buffer.from('%PDF-1.7 procès-verbal');
+
+    await joindre('PV AG.pdf', Buffer.alloc(0)).expect(400);
+    const pv = (await joindre('PV AG.pdf', PDF).expect(201)).body as {
+      PK_UUID: string;
+      Nom: string;
+      Extension: string;
+    };
+    expect(pv).toMatchObject({ Nom: 'PV AG', Extension: '.pdf' });
+    // Même nom : numéro ajouté, rien n'est remplacé
+    expect((await joindre('pv ag.pdf', PDF).expect(201)).body).toMatchObject({
+      Nom: 'pv ag (2)',
+    });
+    // Même nom, autre extension : gardé tel quel ; tout type accepté
+    const word = (
+      await joindre('PV AG.docx', Buffer.from('PK contenu Word')).expect(201)
+    ).body as { PK_UUID: string; Nom: string };
+    expect(word.Nom).toBe('PV AG');
+
+    const liste = (await agir('get', `/${id}/documents`).expect(200)).body as {
+      Nom: string;
+    }[];
+    expect(liste.map((d) => d.Nom)).toEqual(['PV AG', 'PV AG', 'pv ag (2)']);
+
+    const affiche = await agir('get', `/${id}/documents/${pv.PK_UUID}`).expect(
+      200,
+    );
+    expect(affiche.headers['content-type']).toBe('application/pdf');
+    expect(affiche.headers['content-disposition']).toMatch(/^inline/);
+    const telecharge = await agir(
+      'get',
+      `/${id}/documents/${word.PK_UUID}`,
+    ).expect(200);
+    expect(telecharge.headers['content-type']).toBe('application/octet-stream');
+    expect(telecharge.headers['content-disposition']).toMatch(/^attachment/);
+
+    // Un autre mandat ne donne pas accès à ces documents
+    const autre = await mandat({ DateDebut: '2020-01-01' });
+    await agir('get', `/${autre.PK_UUID}/documents/${pv.PK_UUID}`).expect(404);
+    await http()
+      .post(`/bureau/${nouvelUuid()}/documents`)
+      .set('Cookie', cookie)
+      .attach('fichier', PDF, 'x.pdf')
+      .expect(404);
+
+    // Mandat avec documents : suppression refusée
+    await agir('delete', `/${id}`).expect(409);
+
+    const { Doc } = await prisma.documents.findUniqueOrThrow({
+      where: { PK_UUID: word.PK_UUID },
+    });
+    const surDisque = () =>
+      readdir(dirname(join(dossier, Doc!))).then((f) =>
+        f.includes(basename(Doc!)),
+      );
+    expect(await surDisque()).toBe(true);
+    await agir('delete', `/${id}/documents/${word.PK_UUID}`).expect(204);
+    expect(await surDisque()).toBe(false);
+    await agir('delete', `/${id}/documents/${word.PK_UUID}`).expect(404);
+    expect(
+      ((await agir('get', `/${id}/documents`).expect(200)).body as unknown[])
+        .length,
+    ).toBe(2);
   });
 });

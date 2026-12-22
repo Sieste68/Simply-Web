@@ -25,6 +25,7 @@ import { FenetreSaisie } from '../membre/FenetreSaisie';
 import type { CandidatBureau, FicheMandat, Personne } from './types';
 import { periodeMandat } from './types';
 import { FenetreDirigeants } from './Dirigeants';
+import { DocumentsMandat } from './DocumentsMandat';
 import { FenetreDeclaration } from './FenetreDeclaration';
 import type { LigneEmargement, ReglagesEmargement } from './Emargement';
 import { estAssembleeGenerale, imprimerEmargement } from './Emargement';
@@ -321,6 +322,12 @@ export function FicheMandatFenetre({
           },
         ]}
       />
+      {fiche && (
+        <>
+          <Divider />
+          <DocumentsMandat mandat={fiche.PK_UUID} />
+        </>
+      )}
       {dirigeants && fiche && (
         <FenetreDirigeants
           mandat={fiche.PK_UUID}
