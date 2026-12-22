@@ -1,3 +1,4 @@
+import { SceauxModule } from '../sceaux/sceaux.module';
 import { Module } from '@nestjs/common';
 import { CaisseModule } from '../caisse/caisse.module';
 import { ParametresModule } from '../parametres/parametres.module';
@@ -8,7 +9,7 @@ import { SceauxRecusService } from './sceaux-recus.service';
 import { FichiersService } from '../fichiers/fichiers.service';
 
 @Module({
-  imports: [ParametresModule, CaisseModule],
+  imports: [ParametresModule, SceauxModule, CaisseModule],
   controllers: [DonsController],
   providers: [DonsService, RecusService, SceauxRecusService, FichiersService],
   exports: [DonsService, RecusService],

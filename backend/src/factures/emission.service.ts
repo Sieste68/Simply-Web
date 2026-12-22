@@ -1,3 +1,4 @@
+import { CleSceauxService } from '../sceaux/cle-sceaux.service';
 import {
   ConflictException,
   Injectable,
@@ -154,6 +155,7 @@ export class EmissionService {
     private readonly parametres: ParametresService,
     private readonly images: ImagesParametresService,
     private readonly fichiers: FichiersService,
+    private readonly cles: CleSceauxService,
   ) {}
 
   /** Ce qui empêcherait l'émission du brouillon aujourd'hui. */
@@ -308,6 +310,7 @@ export class EmissionService {
           travail(tx, async (facture, sansEmail, ttcAffiche) => {
             const jour = aujourdhui();
             const precedente = await this.dernierNumero(tx);
+            const cle = await this.cles.pourSceller(tx);
             const numero = numeroSuivant(precedente, jour);
             const document = this.composer(facture, reglages, numero, jour);
             this.exigerCorrect(document, reglages, sansEmail, ttcAffiche);
@@ -320,6 +323,7 @@ export class EmissionService {
               contenu,
               chemin,
               sceauPrecedent: precedente?.Checksum ?? '',
+              cle,
             });
           }),
         { maxWait: 10_000, timeout: 60_000 },
@@ -366,7 +370,12 @@ export class EmissionService {
     tx: Prisma.TransactionClient,
     id: string,
     { Numero, Date, Totaux, Acompte, ARembourser }: DocumentFacture,
-    pdf: { contenu: Buffer; chemin: string; sceauPrecedent: string },
+    pdf: {
+      contenu: Buffer;
+      chemin: string;
+      sceauPrecedent: string;
+      cle: Buffer | null;
+    },
   ): Promise<void> {
     await tx.documents.create({
       data: {
@@ -394,7 +403,9 @@ export class EmissionService {
     });
     await tx.factures.update({
       where: { PK_UUID: id },
-      data: { Checksum: sceller(figee, pdf.contenu, pdf.sceauPrecedent) },
+      data: {
+        Checksum: sceller(figee, pdf.contenu, pdf.sceauPrecedent, pdf.cle),
+      },
     });
     // Numéro et TVA définitifs dans les mouvements des acomptes
     await actualiserCaisse(tx, id);

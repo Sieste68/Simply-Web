@@ -977,6 +977,35 @@ describe('Dons (e2e)', () => {
         ).expect(200, []);
       });
 
+      it('scelle les reçus avec la clé une fois créée, sans casser la chaîne', async () => {
+        await pret();
+        const a = await creer();
+        const b = await creer({ Nom: 'Martin' });
+        await emettre(a.PK_UUID, 200);
+        await appel('post', '/parametres/cle-sceaux').expect(201);
+        await emettre(b.PK_UUID, 200);
+        const [r1, r2] = await prisma.recusFiscaux.findMany({
+          orderBy: { Rang: 'asc' },
+        });
+        expect(r1.Checksum).toMatch(/^v1:/);
+        expect(r2.Checksum).toMatch(/^v2:/);
+        const controle = async () =>
+          (await appel('get', '/dons/sceaux').expect(200)).body.Anomalies;
+        expect(await controle()).toEqual([]);
+
+        // Dernier reçu rescellé sans la clé (calcul connu) : vu grâce au point d'activation
+        await prisma.recusFiscaux.update({
+          where: { PK_UUID: r2.PK_UUID },
+          data: { Checksum: `v1:${'0'.repeat(64)}` },
+        });
+        expect(await controle()).toEqual([
+          {
+            Numero: r2.Numero,
+            Problemes: [expect.stringContaining('Scellé sans la clé')],
+          },
+        ]);
+      });
+
       it('contrôle les sceaux des reçus et signale ce qui a changé hors du logiciel', async () => {
         await pret({ Article238: true });
         const a = await creer();

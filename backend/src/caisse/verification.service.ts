@@ -1,3 +1,5 @@
+import { CleSceauxService } from '../sceaux/cle-sceaux.service';
+import { cleDuSceau, estSceauWeb } from '../sceaux/empreinte';
 import {
   ConflictException,
   Injectable,
@@ -35,6 +37,7 @@ export class VerificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reglements: ReglementsService,
+    private readonly cles: CleSceauxService,
   ) {}
 
   async verifier(
@@ -189,9 +192,21 @@ export class VerificationService {
       orderBy: { XEntier: 'desc' },
       select: { XEntier: true, XTexte: true },
     });
+    const { cle, probleme, depuis } = await this.cles.lire();
+
+    if (probleme) {
+      Anomalies.push({
+        PK_UUID: '',
+        Mouvement: 'Clé des sceaux',
+        Problemes: [probleme],
+      });
+    }
+
     let Controles = 0;
     let rang = 0;
     let sceau = '';
+    /** Un mouvement scellé avec la clé a été vu : les suivants doivent l'être aussi. */
+    let avecCle = false;
 
     for (;;) {
       const lot = await this.prisma.caisse.findMany({
@@ -210,7 +225,22 @@ export class VerificationService {
             l,
             `Vérifiés juste avant celui-ci, puis supprimés de la base : ${rang - attendu} mouvement(s)`,
           );
-        } else if (scellerMouvement(l, sceau) !== l.Checksum) {
+        } else if (l.Checksum.startsWith('v2:') && !cle) {
+          signaler(
+            l,
+            'Sceau avec clé non contrôlable : clé des sceaux absente ou illisible',
+          );
+        } else if (
+          !l.Checksum.startsWith('v2:') &&
+          (avecCle || (depuis && l.RangVerification! > depuis.Caisse))
+        ) {
+          signaler(
+            l,
+            'Scellé sans la clé alors que la clé était déjà en service : scellé de nouveau hors du logiciel',
+          );
+        } else if (
+          scellerMouvement(l, sceau, cleDuSceau(l.Checksum, cle)) !== l.Checksum
+        ) {
           signaler(
             l,
             'Le sceau ne correspond plus : ce mouvement, ou le sceau du précédent, a été modifié hors du logiciel',
@@ -222,6 +252,7 @@ export class VerificationService {
         }
 
         sceau = l.Checksum;
+        avecCle ||= l.Checksum.startsWith('v2:');
       }
 
       if (lot.length < LOT) {
@@ -253,7 +284,7 @@ export class VerificationService {
     let NonVerifiables = 0;
 
     for (const l of sansRang) {
-      if (l.Checksum === '' || l.Checksum.startsWith('v1:')) {
+      if (l.Checksum === '' || estSceauWeb(l.Checksum)) {
         signaler(l, 'Vérifié ou modifié hors du logiciel');
       } else {
         NonVerifiables++;
@@ -270,6 +301,7 @@ export class VerificationService {
     par: string,
   ): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('Caisse/verification'))`;
+    const cle = await this.cles.pourSceller(tx);
     const derniere = await tx.caisse.findFirst({
       where: { RangVerification: { not: null } },
       orderBy: { RangVerification: 'desc' },
@@ -282,7 +314,7 @@ export class VerificationService {
 
     for (const ligne of lignes) {
       const fige = { Verifie: true, DateCloture, RangVerification: rang++ };
-      sceau = scellerMouvement({ ...ligne, ...fige }, sceau);
+      sceau = scellerMouvement({ ...ligne, ...fige }, sceau, cle);
       await tx.caisse.update({
         where: { PK_UUID: ligne.PK_UUID },
         data: { ...fige, Checksum: sceau },

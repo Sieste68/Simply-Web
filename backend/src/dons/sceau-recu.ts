@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { empreinte } from '../sceaux/empreinte';
 
 /** JSON aux clés triées : PostgreSQL (jsonb) ne garde pas l'ordre des clés. */
 export function jsonStable(valeur: unknown): string {
@@ -34,12 +35,13 @@ export interface RecuScelle {
 
 /**
  * Sceau d'un reçu fiscal : empreinte SHA-256 de son contenu, de son PDF et du sceau du reçu précédent (`Rang` - 1).
- * Comme pour les factures, sans clé secrète. « v1 » : à changer avec la composition.
+ * « v1 » sans clé, « v2 » avec la clé des sceaux (même contenu) ; changer la composition demande un autre préfixe.
  */
 export function scellerRecu(
   r: RecuScelle,
   pdf: Buffer,
   sceauPrecedent: string,
+  cle: Buffer | null = null,
 ): string {
   const contenu = JSON.stringify([
     r.PK_UUID,
@@ -52,5 +54,5 @@ export function scellerRecu(
     createHash('sha256').update(pdf).digest('hex'),
     sceauPrecedent,
   ]);
-  return `v1:${createHash('sha256').update(contenu).digest('hex')}`;
+  return empreinte(contenu, cle);
 }

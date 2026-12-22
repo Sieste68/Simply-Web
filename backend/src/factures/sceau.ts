@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { empreinte } from '../sceaux/empreinte';
 import { Prisma } from '../generated/prisma/client';
 
 /** Données figées à l'émission, couvertes par le sceau. */
@@ -36,12 +37,13 @@ type FactureScellee = Prisma.FacturesGetPayload<{
  * Sceau d'une facture émise : empreinte SHA-256 de ses données, de son PDF et du sceau de la
  * facture précédente. Modifier ou retirer une facture se voit donc sur toutes les suivantes.
  * Le statut n'en fait pas partie : il change avec les règlements.
- * « v1 » : à changer avec la composition, pour que les anciens sceaux restent vérifiables.
+ * « v1 » sans clé, « v2 » avec la clé des sceaux (même contenu) ; changer la composition demande un autre préfixe.
  */
 export function sceller(
   f: FactureScellee,
   pdf: Buffer,
   sceauPrecedent: string,
+  cle: Buffer | null = null,
 ): string {
   const contenu = JSON.stringify([
     f.PK_UUID,
@@ -69,5 +71,5 @@ export function sceller(
     // Avoirs seulement : le sceau des autres factures ne change pas
     ...(f.FactureOrigineUUID ? [f.FactureOrigineUUID] : []),
   ]);
-  return `v1:${createHash('sha256').update(contenu).digest('hex')}`;
+  return empreinte(contenu, cle);
 }

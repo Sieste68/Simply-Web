@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
+import { CleSceaux } from './CleSceaux';
 
 interface Anomalie {
   Cle: string;
@@ -76,6 +77,7 @@ const lireRecus = async (): Promise<Resultat> => {
 export function Controles() {
   return (
     <Flex vertical gap={40} style={{ maxWidth: 800 }}>
+      <CleSceaux />
       <Controle
         titre="Factures"
         bouton="Contrôler les factures"

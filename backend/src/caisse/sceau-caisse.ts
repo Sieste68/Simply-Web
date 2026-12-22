@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client';
 import { ecrireDate } from '../membres/membres.regles';
+import { empreinte } from '../sceaux/empreinte';
 
 type Ligne = Prisma.CaisseGetPayload<object>;
 
@@ -10,9 +10,13 @@ const jour = (d: Date | null) => (d ? ecrireDate(d) : '');
  * Sceau d'un mouvement vérifié : empreinte SHA-256 de son contenu, sens compris (absent dans 4D),
  * et du sceau du mouvement vérifié juste avant. Le code d'imputation n'en fait pas partie : simple
  * classement, il doit pouvoir être renommé.
- * « v1 » : à changer avec la composition, pour que les anciens sceaux restent vérifiables.
+ * « v1 » sans clé, « v2 » avec la clé des sceaux (même contenu) ; changer la composition demande un autre préfixe.
  */
-export function scellerMouvement(m: Ligne, sceauPrecedent: string): string {
+export function scellerMouvement(
+  m: Ligne,
+  sceauPrecedent: string,
+  cle: Buffer | null = null,
+): string {
   const contenu = JSON.stringify([
     m.PK_UUID,
     m.RangVerification,
@@ -31,5 +35,5 @@ export function scellerMouvement(m: Ligne, sceauPrecedent: string): string {
     m.AnnuleUUID ?? '',
     sceauPrecedent,
   ]);
-  return `v1:${createHash('sha256').update(contenu).digest('hex')}`;
+  return empreinte(contenu, cle);
 }

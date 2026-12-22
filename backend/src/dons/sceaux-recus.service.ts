@@ -1,3 +1,5 @@
+import { CleSceauxService } from '../sceaux/cle-sceaux.service';
+import { cleDuSceau } from '../sceaux/empreinte';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { enCentimes } from '../factures/factures.regles';
 import { numerosManquants } from '../factures/sceaux.service';
@@ -27,6 +29,7 @@ export class SceauxRecusService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fichiers: FichiersService,
+    private readonly cles: CleSceauxService,
   ) {}
 
   async controler(): Promise<ControleRecus> {
@@ -41,7 +44,15 @@ export class SceauxRecusService {
       if (connue) connue.Problemes.push(probleme);
       else Anomalies.push({ Numero, Problemes: [probleme] });
     };
+    const { cle, probleme, depuis } = await this.cles.lire();
+
+    if (probleme) {
+      signaler('Clé des sceaux', probleme);
+    }
+
     let sceauPrecedent = '';
+    /** Un reçu scellé avec la clé a été vu : les suivants doivent l'être aussi. */
+    let avecCle = false;
 
     for (let debut = 0; debut < liste.length; debut += LOT) {
       const ids = liste.slice(debut, debut + LOT).map((r) => r.PK_UUID);
@@ -84,6 +95,19 @@ export class SceauxRecusService {
 
         if (!pdf) {
           signaler(r.Numero, 'PDF enregistré introuvable');
+        } else if (r.Checksum.startsWith('v2:') && !cle) {
+          signaler(
+            r.Numero,
+            'Sceau avec clé non contrôlable : clé des sceaux absente ou illisible',
+          );
+        } else if (
+          !r.Checksum.startsWith('v2:') &&
+          (avecCle || (depuis && r.Rang > depuis.Recus))
+        ) {
+          signaler(
+            r.Numero,
+            'Scellé sans la clé alors que la clé était déjà en service : scellé de nouveau hors du logiciel',
+          );
         } else if (
           scellerRecu(
             {
@@ -97,6 +121,7 @@ export class SceauxRecusService {
             },
             pdf,
             sceauPrecedent,
+            cleDuSceau(r.Checksum, cle),
           ) !== r.Checksum
         ) {
           signaler(
@@ -106,6 +131,7 @@ export class SceauxRecusService {
         }
 
         sceauPrecedent = r.Checksum;
+        avecCle ||= r.Checksum.startsWith('v2:');
 
         // Reçu en vigueur : ses dons doivent toujours y être rattachés, au même montant
         if (!r.DateAnnulation) {

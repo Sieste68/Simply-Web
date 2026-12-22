@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 21/12/2026)
+# Simply Asso Web — passation (état au 22/12/2026)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -253,7 +253,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     aucune vente de biens).
 - **Contrôle des sceaux** (`sceaux.service.ts`, `GET /factures/sceaux`, écran Paramètres, Contrôle des sceaux) : lecture seule. Signale facture, ligne ou PDF
   modifié, numéro manquant ou double, facture remise en brouillon ou supprimée. Factures de 4D : comptées à part, non vérifiables hors de 4D.
-  **Limite** : sceau sans clé secrète ; qui a accès à la base **et** connaît le calcul peut tout resceller. À voir avec la conformité (justificatif de l'éditeur).
+  Sans la clé des sceaux (voir ce titre), qui a accès à la base **et** connaît le calcul peut tout resceller. À voir avec la conformité (justificatif de l'éditeur).
 - **Graphique** (`graphique.service.ts`, `GET /factures/totaux-saisons`, absent de 4D, demandé le 21/12/2026) : facturé, payé et reste TTC par saison d'émission ; facturé par activité
   (total de la facture partagé entre ses lignes, remise comprise). Brouillons, factures annulées et avoirs exclus.
 - **Export CSV** (`Export_Factures`) : liste affichée des factures (avoirs en négatif) ou des devis, fait par l'interface.
@@ -316,7 +316,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Vérification** (`verification.service.ts`) : `POST /caisse/verification` (`Mouvements`, `Total` affiché, refus s'il a changé), sans retour. Fige aussi le règlement lié.
   `RangVerification` (suite sans trou) et `Checksum` (`sceau-caisse.ts`, `v1:` : contenu, sens compris, et sceau précédent). Imputation **hors du sceau**, pour rester
   renommable. **Ne pas changer sa composition** sans passer à `v2`. Trace XData « Vérification caisse » (`XEntier` = dernier rang : révèle la suppression des derniers).
-- **Contrôle** : `GET /caisse/sceaux`, écran Paramètres, Contrôle des sceaux (avec les factures). Mêmes limites que celui des factures : sceau sans clé secrète.
+- **Contrôle** : `GET /caisse/sceaux`, écran Paramètres, Contrôle des sceaux (avec les factures). Sceau `v2:` avec la clé des sceaux, une fois créée.
 - **Mouvement inverse** : `POST /caisse/:id/annulation` (`Motif`), mouvement vérifié seulement, une seule fois ; même sens, montants négatifs, daté du jour, vérifié aussitôt.
   Facture émise : un `Reglements` **négatif** compense le règlement (ou l'acompte imprimé), la somme redevient due, le reçu est annulé. Facture déjà annulée : la somme à
   rembourser sur l'avoir baisse ; refusé si elle a déjà été remboursée. Le PDF de l'avoir garde l'ancienne somme.
@@ -364,7 +364,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   - **Contrôle des sceaux des reçus** (`sceaux-recus.service.ts`, `GET /dons/sceaux`, écran Paramètres, Contrôle des sceaux ; fait le 22/12/2026), lecture seule :
     sceau recalculé (contenu relu du jsonb, PDF, sceau du rang précédent), rangs sans trou, numéros par année (`numerosManquants` des factures), PDF présent ;
     reçu en vigueur : chaque don rattaché (`RecuUUID`) au même montant, aucun don en plus ; reçu supprimé (PDF noté sans reçu) ; don rattaché à un reçu supprimé
-    ou annulé. Annulation hors du sceau (vient après). Mêmes limites que les autres sceaux : sans clé secrète.
+    ou annulé. Annulation hors du sceau (vient après). Sceau `v2:` avec la clé des sceaux, une fois créée.
   - Refus : réglages incomplets (`Manques`), don annulé, adresse incomplète, IFI seule pour une autre nature que numéraire ou titres.
   - **Reçu des entreprises** (16216*03, fait le 21/12/2026) : mêmes routes, choisi d'après `Donateurs.Entreprise` ; même suite de numéros ; `RecusFiscaux.Entreprise` vrai.
     Dons en nature (valeur et description exhaustive = `Detail`) et versements (formes cochées) séparés, total, date ou période. Exige l'article 238 bis
@@ -400,6 +400,21 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).
   Sans Internet : rien ne bloque, nouvel essai à la lecture suivante.
+
+## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
+- Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**
+  (fiche XData `XNom` « Clé des sceaux », `XType` « Sécurité » ; `XTexte` = 32 octets chiffrés avec `CLE_CHIFFREMENT`, `XDate` et `XAlpha` = activation).
+  Réinstallation : la fiche revient avec la base ; il faut **aussi** l'ancienne `CLE_CHIFFREMENT`.
+- Routes : `GET /parametres/cle-sceaux` (`Active`, `Date`, `Par`, `Probleme`), `POST` (création ; 409 si elle existe, ou si des sceaux `v2:` existent alors qu'elle a disparu).
+  Écran : Paramètres, Contrôle des sceaux, en tête (confirmation avant création).
+- `empreinte.ts` : `v1:` SHA-256 sans clé (inchangé), `v2:` HMAC-SHA256 avec la clé, **même contenu** ; `sceller`, `scellerMouvement`, `scellerRecu` prennent la clé.
+  Factures, vérifications de caisse et reçus : clé lue dans la transaction, après le verrou de la suite ; l'activation prend les trois verrous.
+- Clé illisible (CLE_CHIFFREMENT changée, fiche abîmée) ou fiche effacée alors que des sceaux `v2:` existent : **plus rien n'est scellé** (503), signalé dans l'écran et par les contrôles.
+- `XObjet` (`Depuis`) : dernière facture, dernier rang de caisse et de reçu scellés avant la clé. Les contrôles signalent un sceau `v1:` placé après ce point,
+  ou après un `v2:` (pièce rescellée sans clé hors du logiciel, même la dernière).
+- Limite : qui a la base **et** `CLE_CHIFFREMENT` peut encore tout resceller. Parade proposée : une **empreinte imprimée** en bas du registre des reçus et du journal
+  de caisse (code court tiré du dernier sceau, à garder sur papier, à ressaisir dans le contrôle). Aperçu montré le 22/12/2026, **à décider** ; envoi mensuel par
+  e-mail refusé (lassitude). Le journal de caisse imprimé n'existe pas encore.
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).

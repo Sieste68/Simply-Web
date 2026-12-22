@@ -439,6 +439,122 @@ describe('Envois et sceaux (e2e)', () => {
     });
   });
 
+  describe('clé des sceaux', () => {
+    const etat = async () =>
+      (await appel('get', '/parametres/cle-sceaux').expect(200)).body;
+    const anomaliesFactures = async () =>
+      (await appel('get', '/factures/sceaux').expect(200)).body.Anomalies as {
+        IDFacture: string;
+        Problemes: string[];
+      }[];
+    const mouvement = async () =>
+      (
+        await appel('post', '/caisse', {
+          Recette: false,
+          DateEmission: `${AN}-03-10`,
+          Description: 'Ballons',
+          MontantTTC: 120,
+          MontantTVA: 20,
+          TypePaiement: 'CB',
+          NumeroCheque: '',
+          CodeImputation: 'MATERIEL',
+          PieceNumero: '',
+          CotisationSociale: false,
+        }).expect(201)
+      ).body.PK_UUID as string;
+    const verifier = (id: string) =>
+      appel('post', '/caisse/verification', {
+        Mouvements: [id],
+        Total: -120,
+      });
+
+    it('se crée une fois, scelle ensuite avec la clé, la chaîne reste continue', async () => {
+      expect(await etat()).toEqual({
+        Active: false,
+        Date: null,
+        Par: '',
+        Probleme: '',
+      });
+      const marc = await preparer();
+      const avant = await emettre('factures', marc);
+      const m1 = await mouvement();
+      await verifier(m1).expect(204);
+
+      const active = (await appel('post', '/parametres/cle-sceaux').expect(201))
+        .body;
+      expect(active).toMatchObject({ Active: true, Par: 'JD', Probleme: '' });
+      await appel('post', '/parametres/cle-sceaux').expect(409);
+      // Jamais en clair dans la base ni dans la réponse
+      const fiche = await prisma.xData.findFirstOrThrow({
+        where: { XNom: 'Clé des sceaux' },
+      });
+      expect(fiche.XTexte).toMatch(/^v1:[^:]+:[^:]+:[^:]+$/);
+      expect(JSON.stringify(active)).not.toContain(fiche.XTexte);
+
+      const apres = await emettre('factures', marc);
+      const m2 = await mouvement();
+      await verifier(m2).expect(204);
+      const sceau = async (id: string) =>
+        (await prisma.factures.findUniqueOrThrow({ where: { PK_UUID: id } }))
+          .Checksum;
+      expect(await sceau(avant)).toMatch(/^v1:/);
+      expect(await sceau(apres)).toMatch(/^v2:/);
+      expect(
+        (await prisma.caisse.findUniqueOrThrow({ where: { PK_UUID: m2 } }))
+          .Checksum,
+      ).toMatch(/^v2:/);
+      expect(await anomaliesFactures()).toEqual([]);
+      expect(
+        (await appel('get', '/caisse/sceaux').expect(200)).body.Anomalies,
+      ).toEqual([]);
+
+      // Resceller sans la clé (calcul public) se voit
+      await prisma.factures.update({
+        where: { PK_UUID: apres },
+        data: { Checksum: `v1:${'0'.repeat(64)}` },
+      });
+      expect((await anomaliesFactures())[0].Problemes).toEqual([
+        expect.stringContaining('Scellée sans la clé'),
+      ]);
+    });
+
+    it('clé illisible ou effacée : signalée, plus rien n’est scellé, pas de nouvelle clé', async () => {
+      const marc = await preparer();
+      await appel('post', '/parametres/cle-sceaux').expect(201);
+      await emettre('factures', marc);
+
+      await prisma.xData.updateMany({
+        where: { XNom: 'Clé des sceaux' },
+        data: { XTexte: 'v1:AAAA:AAAA:AAAA' },
+      });
+      expect((await etat()).Probleme).toContain('illisible');
+      const brouillon = await creer('factures', marc);
+      const refus = await appel('post', `/factures/${brouillon}/emission`, {
+        TTC: 199.45,
+        SansEmail: true,
+      }).expect(503);
+      expect(refus.body.message).toContain('Rien n');
+
+      await prisma.xData.deleteMany({ where: { XNom: 'Clé des sceaux' } });
+      expect(await etat()).toMatchObject({
+        Active: false,
+        Probleme: expect.stringContaining('introuvable'),
+      });
+      await appel('post', '/parametres/cle-sceaux').expect(409);
+      const anomalies = await anomaliesFactures();
+      expect(anomalies).toEqual(
+        expect.arrayContaining([
+          {
+            IDFacture: 'Clé des sceaux',
+            Problemes: [expect.stringContaining('introuvable')],
+          },
+        ]),
+      );
+      const m = await mouvement();
+      await verifier(m).expect(503);
+    });
+  });
+
   describe('sceaux', () => {
     const controler = async () =>
       (await appel('get', '/factures/sceaux').expect(200)).body as {

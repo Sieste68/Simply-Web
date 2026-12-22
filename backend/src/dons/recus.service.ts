@@ -1,3 +1,4 @@
+import { CleSceauxService } from '../sceaux/cle-sceaux.service';
 import {
   BadRequestException,
   ConflictException,
@@ -50,6 +51,7 @@ export class RecusService {
     private readonly reglages: RecusFiscauxService,
     private readonly images: ImagesParametresService,
     private readonly fichiers: FichiersService,
+    private readonly cles: CleSceauxService,
   ) {}
 
   /** Aperçu marqué « SPÉCIMEN », sans numéro : possible même si les réglages sont incomplets. */
@@ -307,6 +309,7 @@ export class RecusService {
 
           // Une seule émission à la fois : numéros et rangs sans trou ni doublon
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('Recus/numero'))`;
+          const cle = await this.cles.pourSceller(tx);
           const jour = aujourdhui();
           const dernier = await tx.recusFiscaux.findFirst({
             orderBy: { Rang: 'desc' },
@@ -343,7 +346,7 @@ export class RecusService {
               DateEmission: lireDate(jour)!,
               Montant: contenu.Montant / 100,
               Contenu: contenu as unknown as Prisma.InputJsonObject,
-              Checksum: scellerRecu(scelle, pdf, dernier?.Checksum ?? ''),
+              Checksum: scellerRecu(scelle, pdf, dernier?.Checksum ?? '', cle),
             },
           });
           await tx.documents.create({

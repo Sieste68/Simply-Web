@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FichiersService } from '../fichiers/fichiers.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CleSceauxService } from '../sceaux/cle-sceaux.service';
+import { cleDuSceau, estSceauWeb } from '../sceaux/empreinte';
 import { TABLE_FACTURES } from './emission.service';
 import { STATUT_EMISE } from './factures.regles';
 import { CHAMPS_SCELLES, sceller } from './sceau';
@@ -30,6 +32,7 @@ export class SceauxService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fichiers: FichiersService,
+    private readonly cles: CleSceauxService,
   ) {}
 
   async controler(): Promise<ControleSceaux> {
@@ -45,8 +48,16 @@ export class SceauxService {
       if (connue) connue.Problemes.push(probleme);
       else Anomalies.push({ IDFacture, Problemes: [probleme] });
     };
+    const { cle, probleme, depuis } = await this.cles.lire();
+
+    if (probleme) {
+      signaler('Clé des sceaux', probleme);
+    }
+
     let Controlees = 0;
     let NonVerifiables = 0;
+    /** Une facture scellée avec la clé a été vue : les suivantes doivent l'être aussi. */
+    let avecCle = false;
     /** Sceau de la dernière facture de Simply Web déjà vue. */
     let dernierSceau = '';
 
@@ -83,7 +94,7 @@ export class SceauxService {
           );
         }
 
-        if (Checksum !== '' && !Checksum.startsWith('v1:')) {
+        if (Checksum !== '' && !estSceauWeb(Checksum)) {
           NonVerifiables++;
           continue;
         }
@@ -99,11 +110,26 @@ export class SceauxService {
           signaler(IDFacture, 'PDF enregistré introuvable');
         } else if (!Checksum) {
           signaler(IDFacture, 'Sceau absent');
+        } else if (Checksum.startsWith('v2:') && !cle) {
+          signaler(
+            IDFacture,
+            'Sceau avec clé non contrôlable : clé des sceaux absente ou illisible',
+          );
+        } else if (
+          Checksum.startsWith('v1:') &&
+          (avecCle || (depuis && IDFacture > depuis.Factures))
+        ) {
+          signaler(
+            IDFacture,
+            'Scellée sans la clé alors que la clé était déjà en service : scellée de nouveau hors du logiciel',
+          );
         } else if (
           !facture ||
           // Facture de 4D reprise après coup : la chaîne passe par-dessus
           ![precedente?.Checksum ?? '', dernierSceau].some(
-            (sceau) => sceller(facture, pdf, sceau) === Checksum,
+            (sceau) =>
+              sceller(facture, pdf, sceau, cleDuSceau(Checksum, cle)) ===
+              Checksum,
           )
         ) {
           signaler(
@@ -113,6 +139,7 @@ export class SceauxService {
         }
 
         dernierSceau = Checksum;
+        avecCle ||= Checksum.startsWith('v2:');
       }
     }
 
