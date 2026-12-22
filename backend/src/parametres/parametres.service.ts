@@ -107,9 +107,7 @@ export class ParametresService {
   }
 
   /** Virement sans IBAN : accepté ici, à refuser à l'émission de la facture, comme dans 4D. */
-  async modifierFacturation(
-    dto: Facturation,
-  ): Promise<Facturation> {
+  async modifierFacturation(dto: Facturation): Promise<Facturation> {
     if (dto.IBAN !== '' && !ibanValide(dto.IBAN)) {
       throw new BadRequestException("L'IBAN n'est pas valide");
     }
@@ -131,6 +129,7 @@ export class ParametresService {
     return {
       MailFacture: '',
       MailDevis: '', // absent de 4D
+      MailRecu: '', // absent de 4D
       ConditionsSpecifiques: '',
       ...(await this.fiches.lireObjet<LettresTypes>(LETTRES_TYPES)),
     };

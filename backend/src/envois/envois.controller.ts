@@ -35,4 +35,19 @@ export class EnvoisController {
   ): Promise<Envoi[]> {
     return this.service.envoyer('devis', id, dto);
   }
+
+  /** Reçu fiscal en vigueur du don (reçu annuel compris). */
+  @Get('dons/:id/recu/envoi')
+  preparerRecu(@Param('id') id: string): Promise<PreparationEnvoi> {
+    return this.service.preparer('recus', id);
+  }
+
+  @Post('dons/:id/recu/envoi')
+  @HttpCode(200)
+  envoyerRecu(
+    @Param('id') id: string,
+    @Body() dto: EnvoyerDocumentDto,
+  ): Promise<Envoi[]> {
+    return this.service.envoyer('recus', id, dto);
+  }
 }

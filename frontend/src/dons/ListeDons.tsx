@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { appeler } from '../api';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
+import { BoutonEnvoi } from '../factures/Envoi';
 import { Motif } from '../factures/Reglements';
 import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
@@ -349,6 +350,14 @@ export function ListeDons() {
                 >
                   {d.Annule || d.Recu ? 'Voir' : 'Modifier'}
                 </Button>
+                {d.Recu && (
+                  <BoutonEnvoi
+                    genre="dons"
+                    id={d.PK_UUID}
+                    titre={`Reçu fiscal ${d.Recu.Numero}`}
+                    dansListe
+                  />
+                )}
                 {!d.Annule &&
                   !d.Recu &&
                   (d.Mouvement?.Verifie ? (

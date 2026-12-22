@@ -20,11 +20,7 @@ import {
   EMAIL_REGEX,
   nettoyer,
 } from '../../utilisateurs/utilisateurs.regles';
-import {
-  BIC_REGEX,
-  MOYENS_PAIEMENT,
-  sansEspaces,
-} from '../parametres.regles';
+import { BIC_REGEX, MOYENS_PAIEMENT, sansEspaces } from '../parametres.regles';
 import type { MotifExoneration, RegimeTVA } from '../tva.regles';
 import { MOTIFS_EXONERATION, REGIMES_TVA } from '../tva.regles';
 
@@ -106,10 +102,9 @@ export class ModifierFacturationDto {
   })
   BIC: string;
 
-  @IsIn(
-    MOYENS_PAIEMENT.map((m) => m.Code),
-    { message: 'Moyen de paiement inconnu' },
-  )
+  @IsIn(MOYENS_PAIEMENT.map((m) => m.Code), {
+    message: 'Moyen de paiement inconnu',
+  })
   MoyenPaiement: string;
 
   /** Vide : texte légal par défaut sur les factures. */
@@ -198,6 +193,11 @@ export class ModifierLettresTypesDto {
   @IsString()
   @MaxLength(10_000)
   MailDevis: string;
+
+  /** Message qui accompagne un reçu fiscal envoyé par e-mail. */
+  @IsString()
+  @MaxLength(10_000)
+  MailRecu: string;
 
   /** Ajoutées au pied des devis. */
   @IsString()

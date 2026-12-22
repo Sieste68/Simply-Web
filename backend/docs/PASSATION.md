@@ -120,8 +120,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
 - **Logo et image du RIB** : `GET /parametres/images` (présence), `GET`, `PUT`, `DELETE /parametres/images/logo` et `/rib`. Fiches XData
   « Logo » et « RIB » comme dans 4D, chemin dans `XImage`, fichiers dans `images/`. JPEG ou PNG (WebP exclu : PDF des factures), 5 Mo.
-- **Lettres types** : `GET`, `PUT /parametres/lettres-types` ; `MailFacture` (e-mail de facture) et `ConditionsSpecifiques` (pied
-  des devis) seulement, en texte simple. Reprise 4D : `mailFacture`, `conditionsSpecifiques`, balises de style à retirer.
+- **Lettres types** : `GET`, `PUT /parametres/lettres-types` ; `MailFacture` (e-mail de facture), `MailDevis`, `MailRecu`
+  (e-mails de devis et de reçu fiscal, absents de 4D) et `ConditionsSpecifiques` (pied des devis), en texte simple. Reprise 4D : `mailFacture`, `conditionsSpecifiques`, balises de style à retirer.
 
 ## Interface (commencée, `frontend`)
 - Démarrage : base Docker, puis `npm run start:dev` dans `backend` et `npm run dev` dans `frontend` ; http://localhost:5173.
@@ -392,7 +392,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     Registre des dons : imprimé par l'interface depuis `GET /dons` (du plus ancien au plus récent, caisse, reçu, annulés barrés, totaux). Registre des reçus :
     `GET /dons/registre-recus` (`du`, `au` ; reçus émis dans la période, ordre des rangs, annulés avec date, initiales et motif), impression et export CSV ;
     numéros absents de la suite signalés (par année). Liste des dons : filtre « Sans reçu » / « Reçu délivré ».
-  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre).
+  - **Envoi par e-mail** (22/12/2026) : `GET`, `POST /dons/:id/recu/envoi` (le don ; son reçu en vigueur part). Adresse : `Email` du don. Trace `Messages` avec
+    `MembreUUID` nul si le donateur n'est pas membre, `RefUUID` = reçu (historique commun aux dons d'un reçu annuel). Reçu annulé : refusé, aussi s'il l'est
+    pendant l'envoi (verrou). Lettre type `MailRecu` (absente de 4D), sinon remerciement court. Bouton « Envoyer » sous le numéro du reçu dans la liste.
+    Pas d'envoi groupé des reçus annuels (à proposer si besoin).
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).
@@ -400,9 +403,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).
-- `GET /factures/:id/envoi` et `/devis/:id/envoi` : message proposé (adresse, objet, texte) et envois déjà faits ; `POST` : envoi du PDF enregistré.
+- `GET /factures/:id/envoi`, `/devis/:id/envoi` et `/dons/:id/recu/envoi` (reçus fiscaux, voir Dons) : message proposé (adresse, objet, texte) et envois déjà faits ; `POST` : envoi du PDF enregistré.
   Documents émis seulement ; refusé si le client a été supprimé. Un seul destinataire. Bouton « Envoyer » dans les listes et les fenêtres.
-- Texte : lettres types `MailFacture` et `MailDevis` (ajoutée, absente de 4D), sinon un court message. Avoir : toujours le court message.
+- Texte : lettres types `MailFacture`, `MailDevis` et `MailRecu` (ajoutées, absentes de 4D), sinon un court message. Avoir : toujours le court message.
 - Un seul essai (jamais de message en double) ; échec : 502 avec l'erreur du serveur SMTP, trace effacée.
 - Trace comme dans 4D : `Messages` et `Destinataires`, mais PDF non recopié. Colonnes web, **à conserver si le schéma est régénéré** :
   `Messages.RefUUID` (facture ou devis) et `Destinataires.Adresse`. Suppression du membre : destinataires et texte effacés, date et objet gardés.

@@ -99,6 +99,8 @@ describe('Envois et sceaux (e2e)', () => {
     await prisma.factures.deleteMany();
     await prisma.lignesDevis.deleteMany();
     await prisma.devis.deleteMany();
+    await prisma.recusFiscaux.deleteMany();
+    await prisma.donateurs.deleteMany();
     await prisma.documents.deleteMany();
     await prisma.destinataires.deleteMany();
     await prisma.messages.deleteMany();
@@ -216,6 +218,7 @@ describe('Envois et sceaux (e2e)', () => {
     await appel('put', '/parametres/lettres-types', {
       MailFacture: 'Votre facture est jointe.',
       MailDevis: '',
+      MailRecu: '',
       ConditionsSpecifiques: '',
     }).expect(200);
     await appel('post', `/membres/${marc}/contacts`, {
@@ -312,6 +315,128 @@ describe('Envois et sceaux (e2e)', () => {
     expect(JSON.stringify(body)).not.toContain('mdp-smtp');
     expect(await prisma.messages.count()).toBe(0);
     expect(await prisma.destinataires.count()).toBe(0);
+  });
+
+  describe('reçus fiscaux', () => {
+    /** Don d'un particulier qui n'est pas membre ; frais de bénévole : rien à vérifier en caisse. */
+    const don = async (corps: object = {}) =>
+      (
+        await appel('post', '/dons', {
+          MembreUUID: null,
+          Entreprise: false,
+          Civilite: 'Monsieur',
+          Nom: 'Martin',
+          Prenom: 'Paul',
+          FormeJuridique: '',
+          SIREN: '',
+          Email: 'paul@exemple.fr',
+          Adresse1: '3 rue Basse',
+          Adresse2: '',
+          CP: '67000',
+          Ville: 'Strasbourg',
+          Pays: 'France',
+          DateDuDon: '2026-02-01',
+          Montant: 80,
+          Nature: 'frais',
+          Forme: 'manuel',
+          Detail: '',
+          TypePaiement: '',
+          NumeroCheque: '',
+          CodeImputation: '',
+          ...corps,
+        }).expect(201)
+      ).body as { PK_UUID: string; ID_Don: string };
+    const reglerRecus = async () => {
+      await preparer();
+      await appel('put', '/parametres/recus-fiscaux', {
+        NumeroRNA: '',
+        Pays: 'France',
+        Objet: 'Yoga',
+        TypeOrganisme: 'loi1901',
+        TypeAutre: '',
+        DateDecret: '',
+        DatePublication: '',
+        DateArrete: '',
+        DateAgrement: '',
+        Article200: true,
+        Article978: false,
+        Article238: false,
+        SignataireNom: 'Jean Dupont',
+        SignataireQualite: 'Président',
+        DroitConfirme: true,
+      }).expect(200);
+    };
+
+    it('envoie le reçu au donateur, même non membre, avec la trace sur le reçu', async () => {
+      await reglerRecus();
+      await reglerMessagerie();
+      const d = await don();
+      await appel('get', `/dons/${d.PK_UUID}/recu/envoi`).expect(409);
+      await appel('post', `/dons/${d.PK_UUID}/recu`).expect(200);
+      const chemin = `/dons/${d.PK_UUID}/recu/envoi`;
+      expect((await appel('get', chemin).expect(200)).body).toEqual({
+        MessagerieReglee: true,
+        Destinataire: 'paul@exemple.fr',
+        Objet: `Reçu fiscal ${AN}-00001 - Club Test`,
+        Texte: `Bonjour,\n\nVeuillez trouver ci-joint votre reçu fiscal n° ${AN}-00001, pour vos dons à Club Test.\n\nNous vous remercions de votre soutien.\n\nCordialement,\nClub Test`,
+        PieceJointe: `Reçu fiscal ${AN}-00001.pdf`,
+        Envois: [],
+      });
+      await appel('post', chemin, {
+        ...MESSAGE,
+        Destinataire: 'paul@exemple.fr',
+      }).expect(200);
+      const parti = smtp.messages.at(-1)!;
+      expect(parti.destinataires).toEqual(['paul@exemple.fr']);
+      const pdf = await appel('get', `/dons/${d.PK_UUID}/recu`).expect(200);
+      expect(parti.contenu.replace(/\s/g, '')).toContain(
+        (pdf.body as Buffer).toString('base64'),
+      );
+      const recu = await prisma.recusFiscaux.findFirstOrThrow();
+      expect(await prisma.messages.findMany()).toEqual([
+        expect.objectContaining({
+          MembreUUID: null,
+          RefUUID: recu.PK_UUID,
+          EnvoiRealise: true,
+        }),
+      ]);
+
+      // Lettre type des reçus
+      await appel('put', '/parametres/lettres-types', {
+        MailFacture: '',
+        MailDevis: '',
+        MailRecu: 'Merci pour votre don, voici votre reçu.',
+        ConditionsSpecifiques: '',
+      }).expect(200);
+      expect((await appel('get', chemin)).body).toMatchObject({
+        Texte: 'Merci pour votre don, voici votre reçu.',
+        Envois: [expect.objectContaining({ Destinataire: 'paul@exemple.fr' })],
+      });
+
+      // Reçu annulé : plus d'envoi
+      await appel('post', `/dons/${d.PK_UUID}/recu/annulation`, {
+        Motif: 'Erreur',
+      }).expect(200);
+      await appel('get', chemin).expect(409);
+      await appel('post', chemin, MESSAGE).expect(409);
+      expect(smtp.messages).toHaveLength(1);
+    });
+
+    it('un reçu annuel garde un seul historique, quel que soit le don choisi', async () => {
+      await reglerRecus();
+      await reglerMessagerie();
+      const d1 = await don();
+      const d2 = await don({ DateDuDon: '2026-05-01' });
+      await appel('post', '/dons/recus-periode', {
+        Dons: [d1.PK_UUID, d2.PK_UUID],
+      }).expect(200);
+      await appel('post', `/dons/${d1.PK_UUID}/recu/envoi`, MESSAGE).expect(
+        200,
+      );
+      expect(
+        (await appel('get', `/dons/${d2.PK_UUID}/recu/envoi`)).body.Envois,
+      ).toHaveLength(1);
+    });
   });
 
   describe('sceaux', () => {

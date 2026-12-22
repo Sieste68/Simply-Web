@@ -19,14 +19,17 @@ function moment({ Date: date, Heure }: Envoi): string {
   return `${dateFr(date)} à ${deux(Heure / 3600)}:${deux((Heure / 60) % 60)}`;
 }
 
-/** Envoi par e-mail d'une facture, d'un avoir ou d'un devis émis : message à relire, puis envoyé. */
+/**
+ * Envoi par e-mail d'une facture, d'un avoir, d'un devis émis ou d'un reçu fiscal : message à relire, puis envoyé.
+ * `dons` : `id` est le don, le reçu envoyé est son reçu en vigueur.
+ */
 export function BoutonEnvoi({
   genre,
   id,
   titre,
   dansListe = false,
 }: {
-  genre: 'factures' | 'devis';
+  genre: 'factures' | 'devis' | 'dons';
   id: string;
   /** « Facture 2026-00001 ». */
   titre: string;
@@ -35,7 +38,8 @@ export function BoutonEnvoi({
   const { message } = App.useApp();
   const [preparation, setPreparation] = useState<PreparationEnvoi>();
   const [attente, setAttente] = useState(false);
-  const chemin = `/${genre}/${id}/envoi`;
+  const chemin =
+    genre === 'dons' ? `/dons/${id}/recu/envoi` : `/${genre}/${id}/envoi`;
 
   const ouvrir = async () => {
     setAttente(true);
@@ -101,7 +105,9 @@ export function BoutonEnvoi({
             label="Adresse e-mail"
             extra={
               !preparation.Destinataire &&
-              "Le client n'a pas d'adresse e-mail dans sa fiche."
+              (genre === 'dons'
+                ? "Le donateur n'a pas d'adresse e-mail dans le don."
+                : "Le client n'a pas d'adresse e-mail dans sa fiche.")
             }
             rules={[
               { required: true, message: "L'adresse e-mail est obligatoire" },

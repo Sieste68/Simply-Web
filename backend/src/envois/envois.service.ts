@@ -1,5 +1,7 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { DevisService } from '../devis/devis.service';
+import { DonsService } from '../dons/dons.service';
+import { RecusService } from '../dons/recus.service';
 import { STATUT_EMIS } from '../devis/devis.regles';
 import { EmissionDevisService } from '../devis/emission-devis.service';
 import { TITRES } from '../factures/document-facture';
@@ -13,7 +15,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import { EnvoyerDocumentDto } from './dto/envois.dto';
 
-export type Genre = 'factures' | 'devis';
+/** `recus` : reçu fiscal en vigueur d'un don ; l'identifiant est celui du don. */
+export type Genre = 'factures' | 'devis' | 'recus';
 
 export interface Envoi {
   PK_UUID: string;
@@ -40,16 +43,19 @@ export interface PreparationEnvoi {
 }
 
 interface DocumentAEnvoyer {
-  MembreUUID: string;
+  /** Null : donateur qui n'est pas membre. */
+  MembreUUID: string | null;
+  /** Document envoyé, noté dans `Messages.RefUUID` (le reçu, pas le don). */
+  RefUUID: string;
   Email: string;
-  /** « la facture 2026-00001 ». */
-  Designation: string;
+  /** Texte proposé si la lettre type est vide, après « Bonjour, ». */
+  Phrase: string;
   Titre: string;
   /** Texte réglé dans les lettres types ; vide : texte par défaut. */
   Lettre: string;
 }
 
-/** Envoi par e-mail des factures, avoirs et devis émis, avec leur PDF enregistré (Facture_envoiParEmail). */
+/** Envoi par e-mail des factures, avoirs, devis et reçus fiscaux émis, avec leur PDF enregistré (Facture_envoiParEmail). */
 @Injectable()
 export class EnvoisService {
   private readonly journal = new Logger(EnvoisService.name);
@@ -62,17 +68,17 @@ export class EnvoisService {
     private readonly emissionFactures: EmissionService,
     private readonly devis: DevisService,
     private readonly emissionDevis: EmissionDevisService,
+    private readonly dons: DonsService,
+    private readonly recus: RecusService,
   ) {}
 
   async preparer(genre: Genre, id: string): Promise<PreparationEnvoi> {
-    const [document, association, MessagerieReglee, Envois] = await Promise.all(
-      [
-        this.lireDocument(genre, id),
-        this.parametres.lireAssociation(),
-        this.messagerie.estReglee(),
-        this.lister(id),
-      ],
-    );
+    const [document, association, MessagerieReglee] = await Promise.all([
+      this.lireDocument(genre, id),
+      this.parametres.lireAssociation(),
+      this.messagerie.estReglee(),
+    ]);
+    const Envois = await this.lister(document.RefUUID);
     return {
       MessagerieReglee,
       Destinataire: document.Email,
@@ -81,7 +87,7 @@ export class EnvoisService {
         document.Lettre.trim() ||
         [
           'Bonjour,',
-          `Veuillez trouver ci-joint ${document.Designation}.`,
+          document.Phrase,
           ['Cordialement,', association.Nom].filter(Boolean).join('\n'),
         ].join('\n\n'),
       PieceJointe: `${document.Titre}.pdf`,
@@ -95,28 +101,45 @@ export class EnvoisService {
     id: string,
     dto: EnvoyerDocumentDto,
   ): Promise<Envoi[]> {
-    const { MembreUUID } = await this.lireDocument(genre, id);
+    const { MembreUUID, RefUUID } = await this.lireDocument(genre, id);
     const { nom, contenu } = await (
-      genre === 'factures' ? this.emissionFactures : this.emissionDevis
+      genre === 'factures'
+        ? this.emissionFactures
+        : genre === 'devis'
+          ? this.emissionDevis
+          : this.recus
     ).pdf(id);
     const PK_UUID = nouvelUuid();
     const heure = new Date();
 
     // Noté avant l'envoi : jamais de message parti sans trace
     await this.prisma.$transaction(async (tx) => {
-      const actifs = await tx.$queryRaw<unknown[]>`
-        SELECT 1 FROM "Membres"
-        WHERE "PK_UUID" = ${MembreUUID} AND "DateSuppression" IS NULL FOR SHARE`;
+      if (genre === 'recus') {
+        // Reçu annulé entre-temps : il ne doit pas partir
+        const valables = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM "RecusFiscaux"
+          WHERE "PK_UUID" = ${RefUUID} AND "DateAnnulation" IS NULL FOR SHARE`;
 
-      if (actifs.length === 0) {
-        throw clientSupprime();
+        if (valables.length === 0) {
+          throw new ConflictException(
+            "Ce reçu a été annulé : il n'est plus envoyé",
+          );
+        }
+      } else {
+        const actifs = await tx.$queryRaw<unknown[]>`
+          SELECT 1 FROM "Membres"
+          WHERE "PK_UUID" = ${MembreUUID} AND "DateSuppression" IS NULL FOR SHARE`;
+
+        if (actifs.length === 0) {
+          throw clientSupprime();
+        }
       }
 
       await tx.messages.create({
         data: {
           PK_UUID,
           MembreUUID,
-          RefUUID: id,
+          RefUUID,
           ObjetMessage: dto.Objet,
           Texte: dto.Texte,
           DateEnvoi: lireDate(aujourdhui()),
@@ -162,12 +185,12 @@ export class EnvoisService {
       );
     }
 
-    return this.lister(id);
+    return this.lister(RefUUID);
   }
 
-  private async lister(id: string): Promise<Envoi[]> {
+  private async lister(RefUUID: string): Promise<Envoi[]> {
     const messages = await this.prisma.messages.findMany({
-      where: { RefUUID: id, EnvoiRealise: true },
+      where: { RefUUID, EnvoiRealise: true },
       select: {
         PK_UUID: true,
         DateEnvoi: true,
@@ -207,14 +230,38 @@ export class EnvoisService {
   ): Promise<DocumentAEnvoyer> {
     const lettres = await this.parametres.lireLettresTypes();
 
+    if (genre === 'recus') {
+      const don = await this.dons.lire(id);
+
+      if (!don.Recu) {
+        throw new ConflictException(
+          "Ce don n'a pas de reçu fiscal en vigueur : rien à envoyer",
+        );
+      }
+
+      const { Nom } = await this.parametres.lireAssociation();
+      return {
+        MembreUUID: don.MembreUUID,
+        RefUUID: don.Recu.PK_UUID,
+        Email: don.Email,
+        Titre: `Reçu fiscal ${don.Recu.Numero}`,
+        Phrase: [
+          `Veuillez trouver ci-joint votre reçu fiscal n° ${don.Recu.Numero}${Nom ? `, pour vos dons à ${Nom}` : ''}.`,
+          'Nous vous remercions de votre soutien.',
+        ].join('\n\n'),
+        Lettre: lettres.MailRecu,
+      };
+    }
+
     if (genre === 'devis') {
       const d = await this.devis.lire(id);
       exigerEnvoyable(d, STATUT_EMIS, "Ce devis n'est pas encore émis");
       return {
         MembreUUID: d.MembreUUID,
+        RefUUID: id,
         Email: d.Client.Email ?? '',
         Titre: `Devis ${d.IDDevis}`,
-        Designation: `le devis ${d.IDDevis}`,
+        Phrase: `Veuillez trouver ci-joint le devis ${d.IDDevis}.`,
         Lettre: lettres.MailDevis,
       };
     }
@@ -223,11 +270,13 @@ export class EnvoisService {
     exigerEnvoyable(f, STATUT_EMISE, "Cette facture n'est pas encore émise");
     const avoir = f.Type === TYPE_AVOIR;
     const titre = TITRES[f.Type] ?? 'Facture';
+    const Designation = `${avoir ? "l'avoir" : `la ${titre.toLowerCase()}`} ${f.IDFacture}`;
     return {
       MembreUUID: f.MembreUUID,
+      RefUUID: id,
       Email: f.Client.Email ?? '',
       Titre: `${titre} ${f.IDFacture}`,
-      Designation: `${avoir ? "l'avoir" : `la ${titre.toLowerCase()}`} ${f.IDFacture}`,
+      Phrase: `Veuillez trouver ci-joint ${Designation}.`,
       // La lettre type parle d'une facture à payer
       Lettre: avoir ? '' : lettres.MailFacture,
     };

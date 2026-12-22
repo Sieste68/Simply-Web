@@ -11,5 +11,6 @@ import { FichiersService } from '../fichiers/fichiers.service';
   imports: [ParametresModule, CaisseModule],
   controllers: [DonsController],
   providers: [DonsService, RecusService, SceauxRecusService, FichiersService],
+  exports: [DonsService, RecusService],
 })
 export class DonsModule {}
