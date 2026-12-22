@@ -977,6 +977,101 @@ describe('Dons (e2e)', () => {
         ).expect(200, []);
       });
 
+      it('contrôle les sceaux des reçus et signale ce qui a changé hors du logiciel', async () => {
+        await pret({ Article238: true });
+        const a = await creer();
+        const m1 = await creer({ Nom: 'Martin', DateDuDon: '2026-02-01' });
+        const m2 = await creer({ Nom: 'Martin', DateDuDon: '2026-03-01' });
+        const e = await creer({
+          ...acme,
+          Nature: 'autres',
+          Detail: 'Dix tapis',
+          TypePaiement: '',
+          NumeroCheque: '',
+        });
+        const d = await creer({ Nom: 'Durand' });
+        await emettre(a.PK_UUID, 200);
+        await delivrer([m1, m2], 200);
+        await emettre(e.PK_UUID, 200);
+        await emettre(d.PK_UUID, 200);
+        await appel('post', `/dons/${a.PK_UUID}/recu/annulation`, {
+          Motif: 'Erreur',
+        }).expect(200);
+        const controler = async () =>
+          (await appel('get', '/dons/sceaux').expect(200)).body as {
+            Controles: number;
+            Anomalies: { Numero: string; Problemes: string[] }[];
+          };
+
+        // Base saine : sceaux recalculés à l'identique (contenu relu du jsonb)
+        expect(await controler()).toEqual({
+          Controles: 4,
+          NonVerifiables: 0,
+          Anomalies: [],
+        });
+
+        const [r1, r2, r3, r4] = await prisma.recusFiscaux.findMany({
+          orderBy: { Rang: 'asc' },
+        });
+        // Nom changé dans le contenu du reçu 2
+        await prisma.$executeRaw`UPDATE "RecusFiscaux"
+          SET "Contenu" = jsonb_set("Contenu", '{Donateur,Nom}', '"MARTINEZ"')
+          WHERE "PK_UUID" = ${r2.PK_UUID}`;
+        // Montant d'un don couvert par le reçu 3 changé
+        await prisma.donateurs.update({
+          where: { PK_UUID: e.PK_UUID },
+          data: { Montant: 999 },
+        });
+        // PDF du reçu 1 effacé du disque
+        const doc1 = await prisma.documents.findFirstOrThrow({
+          where: { RefUUID: r1.PK_UUID },
+        });
+        await rm(join(dossier, doc1.Doc!));
+        let anomalies = (await controler()).Anomalies;
+        expect(anomalies).toEqual([
+          { Numero: r1.Numero, Problemes: ['PDF enregistré introuvable'] },
+          {
+            Numero: r2.Numero,
+            Problemes: [expect.stringContaining('Le sceau ne correspond plus')],
+          },
+          {
+            Numero: r3.Numero,
+            Problemes: [
+              `Le montant du don n° ${e.ID_Don} a été modifié hors du logiciel`,
+            ],
+          },
+        ]);
+
+        // Dernier reçu supprimé de la base : son PDF noté et son don le trahissent
+        await prisma.recusFiscaux.delete({ where: { PK_UUID: r4.PK_UUID } });
+        anomalies = (await controler()).Anomalies;
+        expect(anomalies).toEqual(
+          expect.arrayContaining([
+            {
+              Numero: `Reçu fiscal ${r4.Numero}`,
+              Problemes: [expect.stringContaining('Reçu supprimé de la base')],
+            },
+            {
+              Numero: `Don n° ${d.ID_Don}`,
+              Problemes: [expect.stringContaining('reçu supprimé ou annulé')],
+            },
+          ]),
+        );
+
+        // Reçu du milieu supprimé : trou dans les rangs et les numéros
+        await prisma.recusFiscaux.delete({ where: { PK_UUID: r2.PK_UUID } });
+        const r3Ensuite = (await controler()).Anomalies.find(
+          (x) => x.Numero === r3.Numero,
+        );
+        expect(r3Ensuite?.Problemes).toEqual(
+          expect.arrayContaining([
+            expect.stringContaining('rang 2'),
+            `Le numéro ${r2.Numero} manque`,
+            expect.stringContaining('Le sceau ne correspond plus'),
+          ]),
+        );
+      });
+
       it('refuse une liste vide ou un identifiant inconnu', async () => {
         await delivrer([], 400);
         await appel('post', '/dons/recus-periode', { Dons: ['x'] }).expect(400);

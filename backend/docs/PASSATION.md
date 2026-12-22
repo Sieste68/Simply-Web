@@ -360,7 +360,11 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   - Table web `RecusFiscaux` et colonne `Donateurs.RecuUUID` (reçu en vigueur), **à conserver si le schéma est régénéré**. `Contenu` : tout ce qui est imprimé, figé ;
     `Dons` : liste, prête pour le reçu annuel. Numéro `AAAA-NNNNN` par année d'émission (verrou `Recus/numero`), `Rang` sans trou pour le sceau.
   - PDF dessiné (A4, une page) avec toutes les mentions du 11580*05, renvois compris ; PDF/A-3b ; `Documents` `RefTable` 20, `RefUUID` = reçu, nom sans le donateur.
-  - Sceau `sceau-recu.ts` (`v1:`, JSON aux clés triées : jsonb ne garde pas l'ordre). **Contrôle des sceaux des reçus : pas encore fait** (avec l'étape 4).
+  - Sceau `sceau-recu.ts` (`v1:`, JSON aux clés triées : jsonb ne garde pas l'ordre).
+  - **Contrôle des sceaux des reçus** (`sceaux-recus.service.ts`, `GET /dons/sceaux`, écran Paramètres, Contrôle des sceaux ; fait le 22/12/2026), lecture seule :
+    sceau recalculé (contenu relu du jsonb, PDF, sceau du rang précédent), rangs sans trou, numéros par année (`numerosManquants` des factures), PDF présent ;
+    reçu en vigueur : chaque don rattaché (`RecuUUID`) au même montant, aucun don en plus ; reçu supprimé (PDF noté sans reçu) ; don rattaché à un reçu supprimé
+    ou annulé. Annulation hors du sceau (vient après). Mêmes limites que les autres sceaux : sans clé secrète.
   - Refus : réglages incomplets (`Manques`), don annulé, adresse incomplète, IFI seule pour une autre nature que numéraire ou titres.
   - **Reçu des entreprises** (16216*03, fait le 21/12/2026) : mêmes routes, choisi d'après `Donateurs.Entreprise` ; même suite de numéros ; `RecusFiscaux.Entreprise` vrai.
     Dons en nature (valeur et description exhaustive = `Detail`) et versements (formes cochées) séparés, total, date ou période. Exige l'article 238 bis
@@ -388,7 +392,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     Registre des dons : imprimé par l'interface depuis `GET /dons` (du plus ancien au plus récent, caisse, reçu, annulés barrés, totaux). Registre des reçus :
     `GET /dons/registre-recus` (`du`, `au` ; reçus émis dans la période, ordre des rangs, annulés avec date, initiales et motif), impression et export CSV ;
     numéros absents de la suite signalés (par année). Liste des dons : filtre « Sans reçu » / « Reçu délivré ».
-  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), contrôle des sceaux des reçus.
+  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre).
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).

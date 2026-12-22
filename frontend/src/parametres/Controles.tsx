@@ -54,6 +54,24 @@ const lireCaisse = async (): Promise<Resultat> => {
   };
 };
 
+interface ReponseRecus {
+  Controles: number;
+  NonVerifiables: number;
+  Anomalies: { Numero: string; Problemes: string[] }[];
+}
+
+const lireRecus = async (): Promise<Resultat> => {
+  const r = await appeler<ReponseRecus>('GET', '/dons/sceaux');
+  return {
+    ...r,
+    Anomalies: r.Anomalies.map(({ Numero, Problemes }) => ({
+      Cle: Numero,
+      Nom: Numero,
+      Problemes,
+    })),
+  };
+};
+
 /** Vérifie que rien n'a été modifié hors du logiciel. */
 export function Controles() {
   return (
@@ -80,6 +98,18 @@ export function Controles() {
         Chaque mouvement reçoit un sceau quand il est vérifié. Ce contrôle
         signale les mouvements vérifiés qui ont été modifiés ou supprimés hors
         du logiciel.
+      </Controle>
+      <Controle
+        titre="Reçus fiscaux"
+        bouton="Contrôler les reçus fiscaux"
+        nom="reçu(s)"
+        lire={lireRecus}
+        conseil="Comparez-les avec leur PDF, le registre des reçus ou une sauvegarde."
+      >
+        Chaque reçu fiscal reçoit un sceau à sa délivrance. Ce contrôle le
+        recalcule avec le reçu et son PDF, et vérifie la suite des numéros et
+        les dons couverts : il signale toute modification ou suppression faite
+        hors du logiciel. Rien n'est modifié.
       </Controle>
     </Flex>
   );

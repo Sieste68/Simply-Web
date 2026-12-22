@@ -4,11 +4,12 @@ import { ParametresModule } from '../parametres/parametres.module';
 import { DonsController } from './dons.controller';
 import { DonsService } from './dons.service';
 import { RecusService } from './recus.service';
+import { SceauxRecusService } from './sceaux-recus.service';
 import { FichiersService } from '../fichiers/fichiers.service';
 
 @Module({
   imports: [ParametresModule, CaisseModule],
   controllers: [DonsController],
-  providers: [DonsService, RecusService, FichiersService],
+  providers: [DonsService, RecusService, SceauxRecusService, FichiersService],
 })
 export class DonsModule {}
