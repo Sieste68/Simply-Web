@@ -121,6 +121,64 @@ describe('Membres (e2e)', () => {
 
   it('exige une connexion', () => http().get('/membres').expect(401));
 
+  describe('graphique', () => {
+    it('compte nouveaux, départs et effectif par saison, sans prospects ni supprimés', async () => {
+      await get('/membres/totaux-saisons').expect(200, {
+        DebutSaison: 1,
+        Saisons: [],
+        SansInscription: 0,
+      });
+      await creer({ Nom: 'A', DateInscription: '2024-03-01' });
+      await creer({
+        Nom: 'B',
+        Actif: false,
+        DateInscription: '2024-05-01',
+        DateSortie: '2025-06-01',
+      });
+      await creer({ Nom: 'C', DateInscription: '2026-02-01' });
+      await creer({
+        Nom: 'Prospect',
+        EstUnProspect: true,
+        DateInscription: '2025-01-01',
+      });
+      await creer({ Nom: 'Sans date' });
+      const supprime = await creer({
+        Nom: 'Parti',
+        DateInscription: '2023-01-01',
+      });
+      // Membre supprimé : fiche gardée, marquée
+      await prisma.membres.update({
+        where: { PK_UUID: supprime.PK_UUID },
+        data: { DateSuppression: new Date() },
+      });
+
+      expect((await get('/membres/totaux-saisons').expect(200)).body).toEqual({
+        DebutSaison: 1,
+        Saisons: [
+          { Annee: 2024, Nouveaux: 2, Departs: 0, Effectif: 2 },
+          // Saison sans mouvement : présente, effectif inchangé
+          { Annee: 2025, Nouveaux: 0, Departs: 1, Effectif: 1 },
+          { Annee: 2026, Nouveaux: 1, Departs: 0, Effectif: 2 },
+        ],
+        SansInscription: 1,
+      });
+
+      // Saison de septembre à août
+      const { body: options } = await get('/parametres/options').expect(200);
+      await put('/parametres/options', { ...options, DebutSaison: 9 }).expect(
+        200,
+      );
+      expect(
+        (await get('/membres/totaux-saisons').expect(200)).body.Saisons,
+      ).toEqual([
+        { Annee: 2023, Nouveaux: 2, Departs: 0, Effectif: 2 },
+        { Annee: 2024, Nouveaux: 0, Departs: 1, Effectif: 1 },
+        { Annee: 2025, Nouveaux: 1, Departs: 0, Effectif: 2 },
+        { Annee: 2026, Nouveaux: 0, Departs: 0, Effectif: 2 },
+      ]);
+    });
+  });
+
   describe('fiche', () => {
     it('crée un membre mis en forme, facturé à lui-même', async () => {
       const membre = await creer({

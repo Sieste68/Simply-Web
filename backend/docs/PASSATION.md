@@ -189,6 +189,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   RIB, interactions et leurs documents, participations, groupes, envois de mails. Archive XData « Archivage Suppression »
   (`XType` « Membre ») : identifiant, nom, date,
   et référence, date et totaux des factures et devis gardés (justificatifs comptables). Les fiches du CA (`CA_Membres`) gardent leur copie du nom, comme dans 4D.
+- **Graphique** (22/12/2026, `graphique-membres.service.ts`, `GET /membres/totaux-saisons` ; « Evolution du nombre de membres » de 4D) : bouton « Graphique »
+  de la liste des membres. Par saison de gestion : nouveaux (date d'inscription), départs (date de sortie), effectif en fin de saison (courbe, sans total).
+  Chaque saison de la première inscription à aujourd'hui. Prospects et membres supprimés exclus (dates effacées) ; sans date d'inscription : comptés à part.
+  Écart avec 4D : effectif calculé pour chaque saison (4D cumulait et ne retirait pas les membres partis avant la première année affichée).
 - À faire : import, filtre « factures non payées ».
 
 ## Module Activités et participations (fait, `src/activites`)
@@ -331,7 +335,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Mouvements vérifiés et règlements compris ; variantes de casse et d'accents réunies ; code d'arrivée déjà utilisé : 409 sans `Fusion`. Trace XData « Renommage imputation »,
   avec l'ancien code de chaque ligne. Les mouvements vérifiés dans 4D et renommés ici ne seraient plus contrôlables dans 4D (son sceau contient l'imputation).
 - **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
-  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphique des dons : fait (voir Dons) ; graphique des membres de 4D : pas fait. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
+  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres : faits (voir Dons et Membres). Fenêtre commune : `unite` `nombre` (sinon euros) et `sansTotal` par série. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
 
 ## Module Dons (étapes 1 à 3 faites, `src/dons`)
 - Lire `docs/ANALYSE_DONS.md` : cadre légal, décisions A à G (21/12/2026), étapes.

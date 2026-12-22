@@ -15,6 +15,7 @@ import { appeler, messageErreur } from '../api';
 import type { MembreListe } from '../types';
 import { dateFr } from '../dates';
 import { FenetreMembre } from '../membre/FenetreMembre';
+import { Graphique } from '../membre/Graphique';
 
 /** Filtres de l'écran principal de 4D ; « factures non payées » viendra avec les factures. */
 const FILTRES = [
@@ -39,6 +40,7 @@ export function ListeMembres() {
   const [erreur, setErreur] = useState<string>();
   /** Identifiant du membre ouvert, ou « nouveau ». */
   const [ouvert, setOuvert] = useState<string>();
+  const [graphique, setGraphique] = useState(false);
 
   // Recherche lancée après une courte pause dans la frappe
   useEffect(() => {
@@ -79,13 +81,18 @@ export function ListeMembres() {
         <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
           Membres
         </Typography.Title>
-        <Button
-          type="primary"
-          icon={ICONES.ajouter}
-          onClick={() => setOuvert('nouveau')}
-        >
-          Nouveau membre
-        </Button>
+        <Flex gap={8} wrap>
+          <Button icon={ICONES.graphique} onClick={() => setGraphique(true)}>
+            Graphique
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setOuvert('nouveau')}
+          >
+            Nouveau membre
+          </Button>
+        </Flex>
       </Flex>
       <Flex gap={16} wrap style={{ marginBlock: 16 }}>
         {/* Sur téléphone, les filtres défilent au lieu de déborder */}
@@ -178,6 +185,7 @@ export function ListeMembres() {
           },
         ]}
       />
+      {graphique && <Graphique surFermeture={() => setGraphique(false)} />}
       {ouvert && (
         <FenetreMembre
           key={ouvert}

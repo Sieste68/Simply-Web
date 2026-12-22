@@ -16,10 +16,10 @@ import { appeler, messageErreur } from '../api';
 import { cleCode } from '../codes';
 import { ICONES } from '../icones';
 import { echapper, imprimer } from '../impression';
-import { formaterEuros } from '../montants';
 import { libelleSaison, saisonCourante } from '../saisons';
 import { Barres, Colonnes } from './Diagrammes';
-import type { Serie } from './Diagrammes';
+import { formater } from './Diagrammes';
+import type { Serie, Unite } from './Diagrammes';
 import { regrouper } from './regrouper';
 import type { Point } from './regrouper';
 
@@ -38,6 +38,8 @@ export interface Vue {
   titre: string;
   series: Serie[];
   montants: Montants[];
+  /** Euros par défaut. */
+  unite?: Unite;
 }
 
 /** Saisons proposées à l'ouverture (4D : deux années). */
@@ -67,7 +69,7 @@ export function FenetreGraphique<T extends { DebutSaison: number }>({
   /** Route des totaux. */
   chemin: string;
   /** Ce que comptent les montants. */
-  note: string;
+  note: string | ((donnees: T) => string);
   vues: (donnees: T) => Vue[];
   surFermeture: () => void;
 }) {
@@ -105,6 +107,12 @@ export function FenetreGraphique<T extends { DebutSaison: number }>({
     (m) => m.annee >= de && m.annee <= a,
   );
   const series = vue?.series ?? [];
+  const texteNote =
+    typeof note === 'function' ? (donnees ? note(donnees) : '') : note;
+  const unite = vue?.unite ?? 'euros';
+  /** Total d'une série, vide quand il n'a pas de sens. */
+  const texteTotal = (v: number, i: number) =>
+    series[i]?.sansTotal ? '' : formater(v, unite);
   const points =
     vue?.par === 'saison'
       ? regrouper(
@@ -130,20 +138,23 @@ export function FenetreGraphique<T extends { DebutSaison: number }>({
   }`;
 
   const imprimerTout = async () => {
-    const ligne = (p: Point) =>
+    const ligne = (p: Point, estTotal = false) =>
       `<tr class="ligne"><td>${echapper(p.nom)}</td>${p.valeurs
-        .map((v) => `<td class="montant">${echapper(formaterEuros(v))}</td>`)
+        .map(
+          (v, i) =>
+            `<td class="montant">${echapper(estTotal ? texteTotal(v, i) : formater(v, unite))}</td>`,
+        )
         .join('')}</tr>`;
 
     try {
       await imprimer({
         titre: titreComplet,
-        avant: `<div class="dessin">${dessin.current?.innerHTML ?? ''}</div><p>${echapper(note)}</p>`,
+        avant: `<div class="dessin">${dessin.current?.innerHTML ?? ''}</div><p>${echapper(texteNote)}</p>`,
         tableau: `<thead><tr><th>${echapper(colonne)}</th>${series
           .map((s) => `<th class="montant">${echapper(s.nom)}</th>`)
           .join(
             '',
-          )}</tr></thead><tbody>${[...points, total].map(ligne).join('')}</tbody>`,
+          )}</tr></thead><tbody>${points.map((p) => ligne(p)).join('')}${ligne(total, true)}</tbody>`,
         styles: `.montant { text-align: right; } .dessin { margin-bottom: 16px; }
   .dessin svg { width: 100%; height: auto; print-color-adjust: exact; -webkit-print-color-adjust: exact; }`,
       });
@@ -211,12 +222,12 @@ export function FenetreGraphique<T extends { DebutSaison: number }>({
             style={{ overflowX: 'auto' }}
           >
             {vue?.par === 'saison' ? (
-              <Colonnes points={points} series={series} />
+              <Colonnes points={points} series={series} unite={unite} />
             ) : (
-              <Barres points={points} series={series} />
+              <Barres points={points} series={series} unite={unite} />
             )}
           </div>
-          <Typography.Text type="secondary">{note}</Typography.Text>
+          <Typography.Text type="secondary">{texteNote}</Typography.Text>
           <Table<Point>
             rowKey="nom"
             size="small"
@@ -230,7 +241,7 @@ export function FenetreGraphique<T extends { DebutSaison: number }>({
                 title: s.nom,
                 align: 'right' as const,
                 width: 150,
-                render: (_: unknown, p: Point) => formaterEuros(p.valeurs[i]),
+                render: (_: unknown, p: Point) => formater(p.valeurs[i], unite),
               })),
             ]}
             summary={() =>
@@ -245,7 +256,7 @@ export function FenetreGraphique<T extends { DebutSaison: number }>({
                       index={i + 1}
                       align="right"
                     >
-                      <strong>{formaterEuros(v)}</strong>
+                      <strong>{texteTotal(v, i)}</strong>
                     </Table.Summary.Cell>
                   ))}
                 </Table.Summary.Row>

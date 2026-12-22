@@ -1,3 +1,5 @@
+import { GraphiqueMembresService } from './graphique-membres.service';
+import type { TotauxMembres } from './graphique-membres.service';
 import {
   Body,
   Controller,
@@ -32,11 +34,18 @@ export class MembresController {
   constructor(
     private readonly service: MembresService,
     private readonly suppression: SuppressionMembreService,
+    private readonly graphique: GraphiqueMembresService,
   ) {}
 
   @Get()
   lister(@Query() dto: ListerMembresDto): Promise<MembreListe[]> {
     return this.service.lister(dto);
+  }
+
+  /** Nouveaux, départs et effectif par saison de gestion, pour le graphique. */
+  @Get('totaux-saisons')
+  totaux(): Promise<TotauxMembres> {
+    return this.graphique.totaux();
   }
 
   @Get('types-prospect')

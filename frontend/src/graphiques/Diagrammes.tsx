@@ -8,7 +8,18 @@ export interface Serie {
   couleur: string;
   /** `tableau` : montrée au survol et dans le tableau, pas dessinée. */
   genre: 'barre' | 'courbe' | 'tableau';
+  /** Vrai : pas de total (un effectif ne s'additionne pas d'une saison à l'autre). */
+  sansTotal?: boolean;
 }
+
+/** Ce que comptent les valeurs : des euros (par défaut) ou un nombre (de membres…). */
+export type Unite = 'euros' | 'nombre';
+
+const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+
+/** Valeur en clair selon son unité. */
+export const formater = (v: number, unite: Unite = 'euros') =>
+  unite === 'euros' ? formaterEuros(v) : nombre.format(v);
 
 /** Couleurs distinguables aussi en cas de daltonisme (palette contrôlée), à prendre dans cet ordre. */
 export const COULEURS = ['#257de0', '#f47230', '#00b894'] as const;
@@ -26,13 +37,16 @@ const court = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 const choisir = (series: Serie[], genre: Serie['genre']) =>
   series.map((s, rang) => ({ ...s, rang })).filter((s) => s.genre === genre);
 
-/** Bornes et graduations rondes (1, 2 ou 5 × 10ⁿ), zéro toujours compris. */
-function graduer(valeurs: number[]): number[] {
+/** Bornes et graduations rondes (1, 2 ou 5 × 10ⁿ), zéro toujours compris ; pas entier pour un nombre. */
+function graduer(valeurs: number[], unite: Unite): number[] {
   const min = Math.min(0, ...valeurs);
   const max = Math.max(0, ...valeurs);
   const brut = (max - min || 1) / 5;
   const dizaine = 10 ** Math.floor(Math.log10(brut));
-  const pas = [1, 2, 5, 10].find((m) => m * dizaine >= brut)! * dizaine;
+  const pas = Math.max(
+    [1, 2, 5, 10].find((m) => m * dizaine >= brut)! * dizaine,
+    unite === 'nombre' ? 1 : 0,
+  );
   const debut = Math.floor(min / pas);
   const fin = Math.ceil(max / pas);
   return Array.from(
@@ -78,10 +92,12 @@ function Legende({ series }: { series: Serie[] }) {
 function Zone({
   point,
   series,
+  unite,
   ...cadre
 }: {
   point: Point;
   series: Serie[];
+  unite?: Unite;
   x: number;
   y: number;
   width: number;
@@ -95,7 +111,7 @@ function Zone({
           <div>{point.nom}</div>
           {series.map((s, i) => (
             <div key={s.nom}>
-              <strong>{formaterEuros(point.valeurs[i])}</strong> {s.nom}
+              <strong>{formater(point.valeurs[i], unite)}</strong> {s.nom}
             </div>
           ))}
         </>
@@ -109,7 +125,7 @@ function Zone({
         tabIndex={0}
         role="img"
         aria-label={`${point.nom} : ${series
-          .map((s, i) => `${s.nom} ${formaterEuros(point.valeurs[i])}`)
+          .map((s, i) => `${s.nom} ${formater(point.valeurs[i], unite)}`)
           .join(', ')}`}
       />
     </Tooltip>
@@ -119,10 +135,15 @@ function Zone({
 interface Donnees {
   points: Point[];
   series: Serie[];
+  unite?: Unite;
 }
 
+/** Libellé d'une graduation. */
+const graduation = (g: number, unite: Unite) =>
+  unite === 'euros' ? `${court.format(g)} €` : nombre.format(g);
+
 /** Séries côte à côte, une courbe éventuelle par-dessus : évolution dans le temps. */
-export function Colonnes({ points, series }: Donnees) {
+export function Colonnes({ points, series, unite = 'euros' }: Donnees) {
   const barres = choisir(series, 'barre');
   const courbes = choisir(series, 'courbe');
   const pas = Math.max(24 * barres.length + 26, (LARGEUR - 90) / points.length);
@@ -131,6 +152,7 @@ export function Colonnes({ points, series }: Donnees) {
     points.flatMap((p) =>
       [...barres, ...courbes].map((s) => p.valeurs[s.rang]),
     ),
+    unite,
   );
   const min = graduations[0];
   const max = graduations.at(-1)!;
@@ -163,7 +185,7 @@ export function Colonnes({ points, series }: Donnees) {
             fill={ENCRE_2}
             style={TEXTE}
           >
-            {court.format(g)} €
+            {graduation(g, unite)}
           </text>
         </g>
       ))}
@@ -222,6 +244,7 @@ export function Colonnes({ points, series }: Donnees) {
           key={p.nom}
           point={p}
           series={series}
+          unite={unite}
           x={centre(i) - pas / 2}
           y={30}
           width={pas}
@@ -233,12 +256,13 @@ export function Colonnes({ points, series }: Donnees) {
 }
 
 /** Barres horizontales, pour des noms qui peuvent être longs. */
-export function Barres({ points, series }: Donnees) {
+export function Barres({ points, series, unite = 'euros' }: Donnees) {
   const barres = choisir(series, 'barre');
   const pas = 18 * barres.length + 12;
   const bas = 30 + pas * points.length;
   const graduations = graduer(
     points.flatMap((p) => barres.map((s) => p.valeurs[s.rang])),
+    unite,
   );
   const min = graduations[0];
   const max = graduations.at(-1)!;
@@ -266,7 +290,7 @@ export function Barres({ points, series }: Donnees) {
             fill={ENCRE_2}
             style={TEXTE}
           >
-            {court.format(g)} €
+            {graduation(g, unite)}
           </text>
         </g>
       ))}
@@ -299,6 +323,7 @@ export function Barres({ points, series }: Donnees) {
             <Zone
               point={p}
               series={series}
+              unite={unite}
               x={0}
               y={haut}
               width={LARGEUR}
