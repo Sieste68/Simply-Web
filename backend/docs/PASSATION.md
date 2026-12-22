@@ -537,7 +537,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     `a-faire` / `en-retard` (**seul le mandat le plus récent**, pour ne pas alerter sur les anciens mandats repris de 4D), sinon `non-renseignee`. `Echeance` = AG (sinon début) + 3 mois, fin de mois ramenée au dernier jour.
   - Écran : colonne « Déclaration » de la liste, alerte en tête (orange à faire, rouge en retard, bouton « Ouvrir le mandat »), dates « Déclaré le » et « Récépissé du » dans la fiche avec l'état.
   - Le récépissé lui-même se range dans les documents du mandat. Les modifications des statuts (autre déclaration) ne sont pas suivies.
-- Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
+- Menu (corrigé le 22/12/2026, `ecrans/Cadre.tsx`) : sous 1 600 px, rubriques resserrées et « Se déconnecter » réduit à son icône (infobulle gardée) ; les 9 rubriques tiennent dès 1 200 px.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~

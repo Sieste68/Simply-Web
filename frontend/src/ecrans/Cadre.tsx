@@ -1,4 +1,13 @@
-import { Button, Dropdown, Flex, Grid, Layout, Menu, Typography } from 'antd';
+import {
+  Button,
+  ConfigProvider,
+  Dropdown,
+  Flex,
+  Grid,
+  Layout,
+  Menu,
+  Typography,
+} from 'antd';
 import { useCallback, useState } from 'react';
 import { ICONES } from '../icones';
 import { ListeActivites } from '../activites/ListeActivites';
@@ -82,13 +91,22 @@ export function Cadre({
             </Typography.Text>
           )}
           {large ? (
-            <Menu
-              mode="horizontal"
-              items={menu}
-              selectedKeys={[rubrique]}
-              onClick={({ key }) => setRubrique(key)}
-              style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
-            />
+            // Écran moyen : rubriques resserrées pour qu'elles tiennent toutes (1 280 px)
+            <ConfigProvider
+              theme={{
+                components: {
+                  Menu: { itemPaddingInline: ecran.xxl ? 20 : 12 },
+                },
+              }}
+            >
+              <Menu
+                mode="horizontal"
+                items={menu}
+                selectedKeys={[rubrique]}
+                onClick={({ key }) => setRubrique(key)}
+                style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
+              />
+            </ConfigProvider>
           ) : (
             <Dropdown
               trigger={['click']}
@@ -117,7 +135,8 @@ export function Cadre({
               title={`Se déconnecter (${utilisateur.Prenom} ${utilisateur.Nom})`}
               onClick={() => surSortie()}
             >
-              {large && 'Se déconnecter'}
+              {/* Écran moyen : l'icône seule, la place va aux rubriques */}
+              {ecran.xxl && 'Se déconnecter'}
             </Button>
           </Flex>
         </Flex>
