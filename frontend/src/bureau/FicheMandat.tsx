@@ -3,11 +3,13 @@ import {
   App,
   AutoComplete,
   Button,
+  Checkbox,
   Col,
   Divider,
   Flex,
   Form,
   Input,
+  InputNumber,
   Modal,
   Row,
   Select,
@@ -22,6 +24,9 @@ import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import type { CandidatBureau, FicheMandat, Personne } from './types';
 import { periodeMandat } from './types';
+import type { LigneEmargement, ReglagesEmargement } from './Emargement';
+import { estAssembleeGenerale, imprimerEmargement } from './Emargement';
+import type { MembreListe } from '../types';
 
 interface SaisieMandat {
   DateDebut: string | null;
@@ -56,6 +61,7 @@ export function FicheMandatFenetre({
   const [ajout, setAjout] = useState(false);
   const [fonction, setFonction] = useState<Personne>();
   const [fonctions, setFonctions] = useState<string[]>([]);
+  const [emargement, setEmargement] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -223,14 +229,23 @@ export function FicheMandatFenetre({
         <Typography.Title level={2} style={{ fontSize: 18, margin: 0 }}>
           Personnes
         </Typography.Title>
-        <Button
-          icon={ICONES.ajouter}
-          disabled={!fiche}
-          title={fiche ? undefined : "Créez d'abord le mandat"}
-          onClick={() => setAjout(true)}
-        >
-          Ajouter une personne
-        </Button>
+        <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.imprimer}
+            disabled={!fiche?.Personnes.length}
+            onClick={() => setEmargement(true)}
+          >
+            Feuille d'émargement
+          </Button>
+          <Button
+            icon={ICONES.ajouter}
+            disabled={!fiche}
+            title={fiche ? undefined : "Créez d'abord le mandat"}
+            onClick={() => setAjout(true)}
+          >
+            Ajouter une personne
+          </Button>
+        </Flex>
       </Flex>
       <Table<Personne>
         rowKey="PK_UUID"
@@ -287,6 +302,12 @@ export function FicheMandatFenetre({
           },
         ]}
       />
+      {emargement && fiche && (
+        <FenetreEmargement
+          personnes={fiche.Personnes}
+          surFermeture={() => setEmargement(false)}
+        />
+      )}
       {ajout && fiche && (
         <AjoutPersonne
           fiche={fiche}
@@ -415,6 +436,175 @@ function AjoutPersonne({
       </Form.Item>
       <ChampFonction fonctions={fonctions} />
     </FenetreSaisie>
+  );
+}
+
+/** Objets proposés pour la feuille d'émargement ; saisie libre possible. */
+const OBJETS = [
+  'Réunion du bureau',
+  'Réunion du comité de direction',
+  "Réunion du conseil d'administration",
+  'Assemblée générale',
+  'Assemblée générale extraordinaire',
+];
+
+/** Réglages de la feuille, puis impression par le navigateur. */
+function FenetreEmargement({
+  personnes,
+  surFermeture,
+}: {
+  personnes: Personne[];
+  surFermeture: () => void;
+}) {
+  // Pour une assemblée générale : tous les membres (filtre « Membres » de la liste)
+  const [membres, setMembres] = useState<MembreListe[]>();
+  const [erreurMembres, setErreurMembres] = useState<string>();
+
+  useEffect(() => {
+    appeler<MembreListe[]>('GET', '/membres?filtre=membres')
+      .then(setMembres)
+      .catch((e: unknown) => setErreurMembres(messageErreur(e)));
+  }, []);
+
+  /** Personnes à faire signer, selon le type de réunion. */
+  const lignes = (reglages: ReglagesEmargement): LigneEmargement[] => {
+    if (!estAssembleeGenerale(reglages.Objet ?? '')) {
+      return personnes.map((p) => ({
+        Nom: [p.Civilite, p.Nom, p.Prenom].filter(Boolean).join(' '),
+        Fonction: p.Libelle,
+      }));
+    }
+
+    if (!membres) {
+      throw new Error(
+        erreurMembres ?? 'La liste des membres n’est pas encore chargée',
+      );
+    }
+
+    // Fonction rappelée pour les membres du bureau
+    const fonctions = new Map(
+      personnes.flatMap((p) =>
+        p.MembreUUID ? [[p.MembreUUID, p.Libelle]] : [],
+      ),
+    );
+    return membres
+      .filter((m) => reglages.AvecInactifs || m.Actif)
+      .map((m) => ({
+        Nom: m.NomComplet,
+        Fonction: fonctions.get(m.PK_UUID) ?? '',
+      }))
+      .sort((a, b) => a.Nom.localeCompare(b.Nom, 'fr'));
+  };
+
+  return (
+    <FenetreSaisie<ReglagesEmargement>
+      titre="Feuille d'émargement"
+      valeurs={{
+        Objet: OBJETS[0],
+        Date: null,
+        Lieu: '',
+        LignesVides: 0,
+        AvecInactifs: true,
+      }}
+      action={{ texte: 'Imprimer', icone: ICONES.imprimer }}
+      enregistrer={async (saisie) => {
+        const reglages = {
+          ...saisie,
+          Date: saisie.Date ?? null,
+          Lieu: saisie.Lieu ?? '',
+          LignesVides: saisie.LignesVides ?? 0,
+          AvecInactifs: saisie.AvecInactifs ?? true,
+        };
+        await imprimerEmargement(lignes(reglages), reglages);
+      }}
+      surFermeture={surFermeture}
+    >
+      <Form.Item name="Objet" label="Titre de la feuille">
+        <AutoComplete
+          maxLength={150}
+          options={OBJETS.map((o) => ({ value: o }))}
+        />
+      </Form.Item>
+      <QuiSigne
+        personnes={personnes.length}
+        membres={membres}
+        erreur={erreurMembres}
+      />
+      <ChampDate
+        name="Date"
+        label="Date de la réunion"
+        futurPermis
+        extra="Vide : une ligne à remplir à la main."
+      />
+      <Form.Item
+        name="Lieu"
+        label="Lieu"
+        extra="Vide : une ligne à remplir à la main."
+      >
+        <Input maxLength={150} />
+      </Form.Item>
+      <Form.Item
+        name="LignesVides"
+        label="Lignes vides en plus"
+        extra="Pour les invités ou les personnes qui ne sont pas sur la liste."
+      >
+        <InputNumber min={0} max={30} precision={0} style={{ width: 120 }} />
+      </Form.Item>
+    </FenetreSaisie>
+  );
+}
+
+/** Rappelle qui figurera sur la feuille : le mandat, ou tous les membres pour une assemblée générale. */
+function QuiSigne({
+  personnes,
+  membres,
+  erreur,
+}: {
+  personnes: number;
+  membres?: MembreListe[];
+  erreur?: string;
+}) {
+  const form = Form.useFormInstance<ReglagesEmargement>();
+  const objet = Form.useWatch('Objet', form) ?? '';
+  const avecInactifs = Form.useWatch('AvecInactifs', form) ?? true;
+
+  if (!estAssembleeGenerale(objet)) {
+    return (
+      <Typography.Paragraph>
+        Les {personnes} personne(s) du mandat, chacune avec sa fonction et une
+        case pour signer.
+      </Typography.Paragraph>
+    );
+  }
+
+  const actifs = membres?.filter((m) => m.Actif).length ?? 0;
+  const nombre = avecInactifs ? (membres?.length ?? 0) : actifs;
+  return (
+    <>
+      {erreur ? (
+        <Alert type="error" showIcon title={erreur} />
+      ) : (
+        <Alert
+          type="info"
+          showIcon
+          title={
+            membres
+              ? `Assemblée générale : tous les membres signent (${nombre}).`
+              : 'Chargement de la liste des membres…'
+          }
+          description="Membres de la liste « Membres » : ni les prospects, ni les anciens membres. La fonction des membres du bureau est rappelée."
+        />
+      )}
+      <Form.Item
+        name="AvecInactifs"
+        valuePropName="checked"
+        style={{ marginTop: 12 }}
+      >
+        <Checkbox>
+          Avec les membres inactifs ({(membres?.length ?? 0) - actifs})
+        </Checkbox>
+      </Form.Item>
+    </>
   );
 }
 

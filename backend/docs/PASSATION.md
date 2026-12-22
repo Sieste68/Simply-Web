@@ -492,7 +492,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Essayé le 22/12/2026 sur des bases jetables : mauvaise phrase, refus final, base vide, base pleine sans et avec `--remplacer`, fichier modifié, `.env` mis à jour. Tests e2e : aller-retour identique
   (empreinte MD5 de chaque table : json, réels, dates, bytea, montants), fichiers, sessions vidées. Saisie masquée essayée dans un pseudo-terminal (phrase non affichée). **Non essayé** : restauration sur une autre machine, gros volume.
 
-## Bureau / comité de direction (étape 1 faite le 22/12/2026, `src/bureau`)
+## Bureau / comité de direction (étapes 1 et 2 faites le 22/12/2026, `src/bureau`)
 - Lire `docs/ANALYSE_BUREAU.md` : 4D (tables `CA`, `CA_Membres`, émargement, composant CERFA 13971), cadre légal, étapes. **Décisions A à G prises le 22/12/2026 : toutes selon la recommandation.**
 - Aucune colonne ajoutée : tables `CA` (mandat) et `CA_Membres` (personne) de 4D. Rubrique « Bureau » (option `BureauActif`, déjà présente).
 - Routes : `GET /bureau` (du plus récent au plus ancien), `GET /bureau/fonctions`, `POST /bureau/nouveau` (`DateDebut`, `ClorePrecedent`), `GET`, `PUT`, `DELETE /bureau/:id`, `POST /bureau`,
@@ -506,7 +506,13 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   doit suivre le début du précédent. `ClorePrecedent` : fin du précédent, s'il n'en a pas, fixée à la veille.
 - Suppression d'un mandat : avec ses personnes, confirmée par l'interface ; refusée (409) s'il a des documents (`Documents`, `RefTable` 21, étape 4).
 - Écran : `frontend/src/bureau` (liste, fiche avec dates et personnes, ajout, fonction, nouveau mandat). Tests : `fonctions.spec.ts`, `test/bureau.e2e-spec.ts` ; parcours navigateur essayé (ordinateur et téléphone).
-- À faire : étapes 2 (émargement), 3 (liste des dirigeants à déclarer, avec les informations de la décision B et l'option Alsace-Moselle, décision E), 4 (documents), 5 (fiche membre), 6 (registre spécial, texte à confirmer).
+- **Feuille d'émargement** (étape 2, `frontend/src/bureau/Emargement.ts`, `CA_Emargement` de 4D) : bouton de la fiche du mandat, imprimée par le navigateur (`impression.ts` : logo, nom de l'association).
+  Titre proposé (réunion du bureau, du comité, du CA, AG, AGE) ou libre ; date et lieu facultatifs (vides : ligne à remplir à la main) ; chaque personne (civilité, nom, prénom), sa fonction accordée,
+  case de signature ; lignes vides en plus (0 à 30) pour les invités. Rien n'est enregistré. Personnes des membres supprimés imprimées aussi (elles font partie du mandat).
+  **Assemblée générale**, ordinaire ou extraordinaire (titre contenant « assemblée générale », ou commençant par « AG », « AGO », « AGE ») : **tous les membres** signent (demandé le 22/12/2026),
+  c'est-à-dire la liste « Membres » (`GET /membres?filtre=membres` : ni prospects ni anciens), triés par nom, fonction rappelée pour ceux du mandat ; case « Avec les membres inactifs » (cochée).
+  Nom imprimé comme dans la liste des membres (sans civilité ; dénomination pour une entreprise membre).
+- À faire : étapes 3 (liste des dirigeants à déclarer, avec les informations de la décision B et l'option Alsace-Moselle, décision E), 4 (documents), 5 (fiche membre), 6 (registre spécial, texte à confirmer).
 - Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
 
 ## Ordre de travail prévu
