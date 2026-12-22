@@ -19,7 +19,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import { DonsService } from './dons.service';
 import type { Don } from './dons.service';
-import type { ContenuRecu } from './recu-fiscal-pdf';
+import type {
+  AdresseRecu,
+  ContenuRecu,
+  ContenuRecuEntreprise,
+  ContenuRecuParticulier,
+  FormeVersement,
+} from './recu-fiscal-pdf';
 import { construireRecuFiscal } from './recu-fiscal-pdf';
 import { scellerRecu } from './sceau-recu';
 
@@ -105,7 +111,7 @@ export class RecusService {
             PK_UUID,
             Numero: contenu.Numero,
             Rang: (dernier?.Rang ?? 0) + 1,
-            Entreprise: false,
+            Entreprise: contenu.Modele === '16216*03',
             DateEmission: jour,
             Montant: contenu.Montant,
             Contenu: contenu,
@@ -218,12 +224,6 @@ export class RecusService {
     Numero: string,
     Date: string,
   ): Promise<ContenuRecu> {
-    if (don.Entreprise) {
-      throw new ConflictException(
-        "Le reçu des entreprises (modèle 16216) n'est pas encore fait",
-      );
-    }
-
     if (don.Annule) {
       throw new ConflictException('Ce don est annulé : pas de reçu');
     }
@@ -240,30 +240,16 @@ export class RecusService {
 
     const association = await this.parametres.lireAssociation();
     const type = TYPES_ORGANISME.find((t) => t.Code === r.TypeOrganisme);
+    const texte = don.Entreprise ? type?.Entreprises : type?.Particuliers;
 
-    if (type && !type.Particuliers) {
+    if (type && !texte) {
       throw new ConflictException(
-        "Ce type d'organisme ne figure pas sur le reçu des particuliers",
+        `Ce type d'organisme ne figure pas sur le reçu des ${don.Entreprise ? 'entreprises' : 'particuliers'}`,
       );
     }
 
-    const Article200 = r.Article200;
-    const Article978 = r.Article978 && NATURES_IFI.includes(don.Nature);
-
-    if (!Article200 && !Article978 && (r.Article200 || r.Article978)) {
-      throw new ConflictException(
-        "Seule la réduction d'IFI est cochée dans les réglages : elle ne vaut que pour les dons en numéraire et les titres cotés",
-      );
-    }
-
-    if (!r.Article200 && !r.Article978 && r.Article238) {
-      throw new ConflictException(
-        "Les réglages ne prévoient que le reçu des entreprises (article 238 bis) : cocher l'article 200 ou 978 pour les particuliers",
-      );
-    }
-
-    const contenu: ContenuRecu = {
-      Modele: '11580*05',
+    const Montant = enCentimes(don.Montant);
+    const commun = {
       Numero,
       Date,
       Organisme: {
@@ -278,42 +264,29 @@ export class RecusService {
         Pays: r.Pays,
         Objet: r.Objet,
         InteretGeneral: type?.InteretGeneral ?? false,
-        Type: type ? texteType(type.Particuliers!, r) : '',
-      },
-      Donateur: {
-        Nom: don.Nom,
-        Prenom: don.Prenom,
-        Adresse1: don.Adresse1,
-        Adresse2: don.Adresse2,
-        CP: don.CP,
-        Ville: don.Ville,
-        Pays: don.Pays || 'France',
+        Type: texte ? texteType(texte, r) : '',
       },
       Dons: [
         {
           PK_UUID: don.PK_UUID,
           ID_Don: don.ID_Don,
           Date: don.DateDuDon,
-          Montant: enCentimes(don.Montant),
+          Montant,
         },
       ],
-      Montant: enCentimes(don.Montant),
-      DateDon: don.DateDuDon,
-      Article200,
-      Article978,
-      Forme: don.Forme,
-      Nature: don.Nature,
-      Detail: don.Nature === 'autres' ? don.Detail : '',
-      Paiement:
-        don.Nature !== 'numeraire'
-          ? ''
-          : don.TypePaiement === 'Espèce'
-            ? 'especes'
-            : don.TypePaiement === 'Chèque'
-              ? 'cheque'
-              : 'virement',
+      Montant,
       Signataire: { Nom: r.SignataireNom, Qualite: r.SignataireQualite },
     };
+    const adresse = {
+      Adresse1: don.Adresse1,
+      Adresse2: don.Adresse2,
+      CP: don.CP,
+      Ville: don.Ville,
+      Pays: don.Pays || 'France',
+    };
+    const contenu: ContenuRecu = don.Entreprise
+      ? contenuEntreprise(don, r, commun, adresse)
+      : contenuParticulier(don, r, commun, adresse);
     const absents = caracteresAbsents(JSON.stringify(contenu));
 
     if (absents.length > 0) {
@@ -382,9 +355,105 @@ export function texteType(texte: string, r: RecusFiscaux): string {
     r.DateDecret && ` par décret en date du ${jj(r.DateDecret)}`,
     r.DatePublication &&
       ` publié au Journal officiel du ${jj(r.DatePublication)}`,
-    r.DateArrete && ` par arrêté préfectoral en date du ${jj(r.DateArrete)}`,
+    r.DateArrete && ` par arrêté en date du ${jj(r.DateArrete)}`,
     r.DateAgrement && ` (agrément du ${jj(r.DateAgrement)})`,
   ]
     .filter(Boolean)
     .join('');
+}
+
+type Commun = Omit<
+  ContenuRecuParticulier,
+  | 'Modele'
+  | 'Donateur'
+  | 'DateDon'
+  | 'Article200'
+  | 'Article978'
+  | 'Forme'
+  | 'Nature'
+  | 'Detail'
+  | 'Paiement'
+>;
+
+/** Mode de paiement saisi → case du modèle (« Autre » n'est jamais saisi). */
+function forme(typePaiement: string): Exclude<FormeVersement, 'autre'> {
+  return typePaiement === 'Espèce'
+    ? 'especes'
+    : typePaiement === 'Chèque'
+      ? 'cheque'
+      : 'virement';
+}
+
+/** Modèle 11580*05 : articles 200 et 978. */
+function contenuParticulier(
+  don: Don,
+  r: RecusFiscaux,
+  commun: Commun,
+  adresse: AdresseRecu,
+): ContenuRecuParticulier {
+  const Article200 = r.Article200;
+  const Article978 = r.Article978 && NATURES_IFI.includes(don.Nature);
+
+  // Aucun article coché : réglages incomplets, le spécimen reste possible (l'émission l'exige)
+  if (!r.Article200 && !r.Article978 && r.Article238) {
+    throw new ConflictException(
+      "Les réglages ne prévoient que le reçu des entreprises (article 238 bis) : cocher l'article 200 ou 978 pour les particuliers",
+    );
+  }
+
+  if (!Article200 && !Article978 && r.Article978) {
+    throw new ConflictException(
+      "Seule la réduction d'IFI est cochée dans les réglages : elle ne vaut que pour les dons en numéraire et les titres cotés",
+    );
+  }
+
+  return {
+    Modele: '11580*05',
+    ...commun,
+    Donateur: { Nom: don.Nom, Prenom: don.Prenom, ...adresse },
+    DateDon: don.DateDuDon!,
+    Article200,
+    Article978,
+    Forme: don.Forme,
+    Nature: don.Nature,
+    Detail: don.Nature === 'autres' ? don.Detail : '',
+    Paiement: don.Nature === 'numeraire' ? forme(don.TypePaiement) : '',
+  };
+}
+
+/** Modèle 16216*03 : article 238 bis ; dons en nature et versements séparés. */
+function contenuEntreprise(
+  don: Don,
+  r: RecusFiscaux,
+  commun: Commun,
+  adresse: AdresseRecu,
+): ContenuRecuEntreprise {
+  if (!r.Article238 && (r.Article200 || r.Article978)) {
+    throw new ConflictException(
+      "L'article 238 bis n'est pas coché dans Paramètres, Reçus fiscaux : pas de reçu pour une entreprise",
+    );
+  }
+
+  if (!don.SIREN || !don.FormeJuridique) {
+    throw new ConflictException(
+      "SIREN et forme juridique de l'entreprise obligatoires sur le reçu : à compléter dans le don",
+    );
+  }
+
+  const numeraire = don.Nature === 'numeraire';
+  return {
+    Modele: '16216*03',
+    ...commun,
+    Donateur: {
+      Nom: don.Nom,
+      FormeJuridique: don.FormeJuridique,
+      SIREN: don.SIREN,
+      ...adresse,
+    },
+    Nature: numeraire ? 0 : commun.Montant,
+    Description: numeraire ? '' : don.Detail,
+    Versements: numeraire ? commun.Montant : 0,
+    Formes: numeraire ? [forme(don.TypePaiement)] : [],
+    Periode: don.DateDuDon!,
+  };
 }

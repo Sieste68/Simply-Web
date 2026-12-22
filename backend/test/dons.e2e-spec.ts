@@ -575,11 +575,65 @@ describe('Dons (e2e)', () => {
       }).expect(409);
     });
 
+    const acme = {
+      Entreprise: true,
+      Nom: 'Acme',
+      Prenom: '',
+      Civilite: '',
+      FormeJuridique: 'SARL',
+      SIREN: '732829320',
+    };
+
+    it('délivre le reçu des entreprises : nature et versements séparés', async () => {
+      await pret({ Article238: true });
+      const argent = await creer({ ...acme, TypePaiement: 'Virement' });
+      const nature = await creer({
+        ...acme,
+        Nature: 'autres',
+        TypePaiement: '',
+        Detail: 'Vingt tapis de yoga',
+        Montant: 300,
+      });
+      expect((await emettre(argent.PK_UUID).expect(200)).body.Recu.Numero).toBe(
+        `${AN}-00001`,
+      );
+      await emettre(nature.PK_UUID).expect(200);
+      const [r1, r2] = await prisma.recusFiscaux.findMany({
+        orderBy: { Rang: 'asc' },
+      });
+      expect(r1).toMatchObject({
+        Entreprise: true,
+        Contenu: {
+          Modele: '16216*03',
+          Donateur: { Nom: 'Acme', FormeJuridique: 'SARL', SIREN: '732829320' },
+          Organisme: {
+            Type: "Association ou fondation reconnue d'utilité publique par décret en date du 02/01/2020 publié au Journal officiel du 10/01/2020",
+          },
+          Nature: 0,
+          Versements: 5000,
+          Formes: ['virement'],
+          Montant: 5000,
+        },
+      });
+      expect(r2.Contenu).toMatchObject({
+        Nature: 30000,
+        Description: 'Vingt tapis de yoga',
+        Versements: 0,
+        Formes: [],
+      });
+      const pdf = await appel('get', `/dons/${nature.PK_UUID}/recu`)
+        .buffer(true)
+        .expect(200);
+      expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+    });
+
     it.each([
+      [acme, {}, '238 bis'],
+      [{ ...acme, SIREN: '' }, { Article238: true }, 'SIREN'],
       [
-        { Entreprise: true, Nom: 'Acme', Prenom: '', Civilite: '' },
         {},
-        'entreprises',
+        { Article200: false, Article238: true },
+        'que le reçu des entreprises',
       ],
       [{ Adresse1: '' }, {}, 'Adresse du donateur'],
       [

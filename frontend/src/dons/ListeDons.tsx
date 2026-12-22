@@ -35,7 +35,7 @@ interface EtatRecus {
   Veille: { Changements: string[] };
 }
 
-/** Dons reçus et leurs reçus fiscaux (particuliers ; entreprises et reçu annuel à venir). */
+/** Dons reçus et leurs reçus fiscaux (particuliers et entreprises ; reçu annuel à venir). */
 export function ListeDons() {
   const { message } = App.useApp();
   const [saisie, setSaisie] = useState('');
@@ -278,8 +278,6 @@ export function ListeDons() {
                   </>
                 ) : d.Annule ? (
                   <Typography.Text type="secondary">-</Typography.Text>
-                ) : d.Entreprise ? (
-                  <Typography.Text type="secondary">À venir</Typography.Text>
                 ) : (
                   <Button
                     size="small"
