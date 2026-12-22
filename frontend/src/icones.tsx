@@ -10,6 +10,7 @@ export const ICONES = {
   adresse: <Icones.HomeOutlined aria-hidden />,
   afficher: <Icones.EyeOutlined aria-hidden />,
   annuler: <Icones.StopOutlined aria-hidden />,
+  bureau: <Icones.SolutionOutlined aria-hidden />,
   ajouter: <Icones.PlusOutlined aria-hidden />,
   association: <Icones.BankOutlined aria-hidden />,
   caisse: <Icones.AccountBookOutlined aria-hidden />,

@@ -64,7 +64,13 @@ export class SuppressionMembreService {
       await tx.$queryRaw`SELECT 1 FROM "Membres" WHERE "PK_UUID" = ${id} FOR UPDATE`;
       const membre = await tx.membres.findFirst({
         where: { PK_UUID: id, DateSuppression: null },
-        select: { Nom: true, Prenom: true, Entreprise: true, Photo: true },
+        select: {
+          Nom: true,
+          Prenom: true,
+          Civilite: true,
+          Entreprise: true,
+          Photo: true,
+        },
       });
 
       if (!membre) {
@@ -119,6 +125,15 @@ export class SuppressionMembreService {
         data: { MembreUUID: null },
       });
       await tx.infoBancaire.deleteMany({ where: { PK_UUID: id } });
+      // Bureau : le nom suit la fiche tant qu'elle existe ; la copie gardée est celle du jour de la suppression
+      await tx.cA_Membres.updateMany({
+        ...duMembre,
+        data: {
+          Civilite: membre.Civilite ? 'Monsieur' : 'Madame',
+          Nom: membre.Nom,
+          Prenom: membre.Prenom,
+        },
+      });
 
       const maintenant = new Date();
       const DateSuppression = new Date(`${aujourdhui()}T00:00:00Z`);

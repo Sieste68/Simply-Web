@@ -193,7 +193,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   de la liste des membres. Par saison de gestion : nouveaux (date d'inscription), départs (date de sortie), effectif en fin de saison (courbe, sans total).
   Chaque saison de la première inscription à aujourd'hui. Prospects et membres supprimés exclus (dates effacées) ; sans date d'inscription : comptés à part.
   Écart avec 4D : effectif calculé pour chaque saison (4D cumulait et ne retirait pas les membres partis avant la première année affichée).
-- À faire : import, filtre « factures non payées ».
+- À faire : filtre « factures non payées ». **Import des membres : reporté** (demandé le 22/12/2026, à reprendre plus tard).
 
 ## Module Activités et participations (fait, `src/activites`)
 - Routes : `GET /activites` (`filtre` = `toutes`, `avenir` ; `recherche` dans code et description), `GET`, `PUT`, `DELETE /activites/:id`, `POST`.
@@ -491,6 +491,23 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 8. Démarrer le serveur ; contrôler (Paramètres, Contrôle des sceaux).
 - Essayé le 22/12/2026 sur des bases jetables : mauvaise phrase, refus final, base vide, base pleine sans et avec `--remplacer`, fichier modifié, `.env` mis à jour. Tests e2e : aller-retour identique
   (empreinte MD5 de chaque table : json, réels, dates, bytea, montants), fichiers, sessions vidées. Saisie masquée essayée dans un pseudo-terminal (phrase non affichée). **Non essayé** : restauration sur une autre machine, gros volume.
+
+## Bureau / comité de direction (étape 1 faite le 22/12/2026, `src/bureau`)
+- Lire `docs/ANALYSE_BUREAU.md` : 4D (tables `CA`, `CA_Membres`, émargement, composant CERFA 13971), cadre légal, étapes. **Décisions A à G prises le 22/12/2026 : toutes selon la recommandation.**
+- Aucune colonne ajoutée : tables `CA` (mandat) et `CA_Membres` (personne) de 4D. Rubrique « Bureau » (option `BureauActif`, déjà présente).
+- Routes : `GET /bureau` (du plus récent au plus ancien), `GET /bureau/fonctions`, `POST /bureau/nouveau` (`DateDebut`, `ClorePrecedent`), `GET`, `PUT`, `DELETE /bureau/:id`, `POST /bureau`,
+  `GET /bureau/:id/candidats`, `POST /bureau/:id/personnes` (`MembreUUID`, `Fonction`), `PUT`, `DELETE /bureau/:id/personnes/:idPersonne`. Écritures et ajouts : renvoient la fiche.
+- **Dates** (décision F) : début obligatoire, fin future permise, fin avant début refusée ; `Chevauchements` (mandats qui ont un jour en commun) signalé, jamais bloqué ; `EnCours` d'après la date du jour.
+- **Fonctions** (décision A, `fonctions.ts`) : liste proposée et classée (Président … Administrateur), variantes ramenées à son nom (« présidente » → « Président »), accord féminin à l'affichage
+  (`Libelle`, d'après la civilité « Madame ») ; fonction libre acceptée, rangée après, orthographe d'une fonction libre déjà utilisée reprise. Personnes triées par rang, puis nom.
+- **Personnes** : membres sans entreprise (comme 4D), non supprimés, une fois par mandat. Civilité (« Monsieur »/« Madame »), nom et prénom recopiés à l'ajout ; affichés **depuis la fiche membre**
+  tant qu'elle existe (décision G) ; à la suppression du membre, la copie est mise à jour ce jour-là (`suppression-membre.service.ts`) et marquée « Membre supprimé ».
+- **Nouveau mandat** : recopie le mandat au début le plus récent (4D : plus grande date d'AG) : description et personnes (noms à jour), fin et AG vides ; début proposé = AG du précédent, sinon aujourd'hui ;
+  doit suivre le début du précédent. `ClorePrecedent` : fin du précédent, s'il n'en a pas, fixée à la veille.
+- Suppression d'un mandat : avec ses personnes, confirmée par l'interface ; refusée (409) s'il a des documents (`Documents`, `RefTable` 21, étape 4).
+- Écran : `frontend/src/bureau` (liste, fiche avec dates et personnes, ajout, fonction, nouveau mandat). Tests : `fonctions.spec.ts`, `test/bureau.e2e-spec.ts` ; parcours navigateur essayé (ordinateur et téléphone).
+- À faire : étapes 2 (émargement), 3 (liste des dirigeants à déclarer, avec les informations de la décision B et l'option Alsace-Moselle, décision E), 4 (documents), 5 (fiche membre), 6 (registre spécial, texte à confirmer).
+- Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~

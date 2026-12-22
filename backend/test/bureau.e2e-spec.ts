@@ -1,0 +1,343 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { configurerApplication } from '../src/configurer-application';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { nouvelUuid } from '../src/utilisateurs/utilisateurs.regles';
+
+// Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
+const url = process.env.DATABASE_URL_TEST ?? '';
+
+if (!url || !new URL(url).pathname.endsWith('_test')) {
+  throw new Error(
+    'DATABASE_URL_TEST doit désigner une base dont le nom finit par _test',
+  );
+}
+
+interface Personne {
+  PK_UUID: string;
+  MembreUUID: string | null;
+  Civilite: string;
+  Nom: string;
+  Prenom: string;
+  Fonction: string;
+  Libelle: string;
+  MembreSupprime: boolean;
+}
+
+interface Fiche {
+  PK_UUID: string;
+  DateDebut: string | null;
+  DateFin: string | null;
+  DateAG: string | null;
+  Description: string;
+  EnCours: boolean;
+  NbPersonnes: number;
+  Chevauchements: string[];
+  Personnes: Personne[];
+}
+
+describe('Bureau (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let cookie: string;
+
+  const http = () => request(app.getHttpServer());
+  const agir = (
+    methode: 'get' | 'post' | 'put' | 'delete',
+    chemin = '',
+    corps?: object,
+  ) => http()[methode](`/bureau${chemin}`).set('Cookie', cookie).send(corps);
+
+  const jour = (decalage: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + decalage);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+      .map((n) => String(n).padStart(2, '0'))
+      .join('-');
+  };
+
+  const membre = async (
+    Nom: string,
+    Prenom: string,
+    Civilite: boolean,
+    Entreprise = '',
+  ) => {
+    const PK_UUID = nouvelUuid();
+    await prisma.membres.create({
+      data: { PK_UUID, Nom, Prenom, Civilite, Entreprise, Actif: true },
+    });
+    return PK_UUID;
+  };
+
+  const mandat = async (corps: object): Promise<Fiche> =>
+    (await agir('post', '', corps).expect(201)).body as Fiche;
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = url;
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = module.createNestApplication();
+    configurerApplication(app);
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    await prisma.xSessions.deleteMany();
+    await prisma.xTentatives.deleteMany();
+    await prisma.xUtilisateurs.deleteMany();
+    await prisma.cA_Membres.deleteMany();
+    await prisma.cA.deleteMany();
+    await prisma.documents.deleteMany();
+    await prisma.membres.deleteMany();
+    await prisma.xData.deleteMany();
+    await http()
+      .post('/premier-utilisateur')
+      .send({
+        Initiales: 'JD',
+        Nom: 'Dupont',
+        Prenom: 'Jean',
+        Email: 'jd@exemple.fr',
+        MotDePasse: 'secret',
+        Confirmation: 'secret',
+      })
+      .expect(201);
+    const reponse = await http()
+      .post('/connexion')
+      .send({ Initiales: 'JD', MotDePasse: 'secret' })
+      .expect(200);
+    cookie = reponse.headers['set-cookie'][0].split(';')[0];
+  });
+
+  afterAll(() => app?.close());
+
+  it('exige une connexion', () => http().get('/bureau').expect(401));
+
+  it('contrôle les dates et signale le mandat en cours', async () => {
+    await agir('post', '', {
+      DateDebut: '2026-06-01',
+      DateFin: '2026-05-31',
+    }).expect(400);
+    await agir('post', '', { DateDebut: '2026-02-30' }).expect(400);
+
+    // Fin future permise
+    const fiche = await mandat({
+      DateDebut: jour(-10),
+      DateFin: jour(700),
+      DateAG: jour(-10),
+      Description: '  Bureau élu  ',
+    });
+    expect(fiche).toMatchObject({
+      DateFin: jour(700),
+      Description: 'Bureau élu',
+      EnCours: true,
+      NbPersonnes: 0,
+      Chevauchements: [],
+      Personnes: [],
+    });
+
+    const ancien = await mandat({
+      DateDebut: '2020-01-01',
+      DateFin: '2021-12-31',
+    });
+    expect(ancien.EnCours).toBe(false);
+
+    // Liste : du plus récent au plus ancien
+    const liste = (await agir('get').expect(200)).body as Fiche[];
+    expect(liste.map((m) => m.PK_UUID)).toEqual([
+      fiche.PK_UUID,
+      ancien.PK_UUID,
+    ]);
+
+    // Chevauchement signalé sans blocage
+    const autre = await mandat({ DateDebut: jour(-5) });
+    expect(autre.Chevauchements).toEqual([fiche.PK_UUID]);
+
+    await agir('put', `/${ancien.PK_UUID}`, {
+      DateDebut: '2020-01-01',
+      DateFin: '2019-12-31',
+    }).expect(400);
+    await agir('get', `/${nouvelUuid()}`).expect(404);
+  });
+
+  it('gère les personnes : fonction, ordre, doublon, entreprise', async () => {
+    const { PK_UUID: id } = await mandat({ DateDebut: '2025-01-01' });
+    const marie = await membre('MARTIN', 'Marie', false);
+    const paul = await membre('DURAND', 'Paul', true);
+    const societe = await membre('', '', true, 'ACME');
+
+    const candidats = (await agir('get', `/${id}/candidats`).expect(200))
+      .body as { PK_UUID: string }[];
+    expect(candidats.map((c) => c.PK_UUID).sort()).toEqual(
+      [marie, paul].sort(),
+    );
+
+    await agir('post', `/${id}/personnes`, {
+      MembreUUID: paul,
+      Fonction: 'trésorier',
+    }).expect(201);
+    let fiche = (
+      await agir('post', `/${id}/personnes`, {
+        MembreUUID: marie,
+        Fonction: ' présidente ',
+      }).expect(201)
+    ).body as Fiche;
+
+    expect(fiche.Personnes).toMatchObject([
+      {
+        MembreUUID: marie,
+        Civilite: 'Madame',
+        Nom: 'MARTIN',
+        Fonction: 'Président',
+        Libelle: 'Présidente',
+        MembreSupprime: false,
+      },
+      { MembreUUID: paul, Fonction: 'Trésorier', Libelle: 'Trésorier' },
+    ]);
+    expect(fiche.NbPersonnes).toBe(2);
+
+    await agir('post', `/${id}/personnes`, {
+      MembreUUID: marie,
+      Fonction: 'Secrétaire',
+    }).expect(409);
+    await agir('post', `/${id}/personnes`, {
+      MembreUUID: societe,
+      Fonction: 'Secrétaire',
+    }).expect(400);
+    await agir('post', `/${id}/personnes`, {
+      MembreUUID: paul,
+      Fonction: '',
+    }).expect(400);
+
+    expect(
+      ((await agir('get', `/${id}/candidats`).expect(200)).body as unknown[])
+        .length,
+    ).toBe(0);
+
+    // Fonction libre : l'orthographe déjà utilisée est reprise
+    const paulLigne = fiche.Personnes[1].PK_UUID;
+    await agir('put', `/${id}/personnes/${paulLigne}`, {
+      Fonction: 'Chargé de communication',
+    }).expect(200);
+    fiche = (
+      await agir('put', `/${id}/personnes/${paulLigne}`, {
+        Fonction: 'CHARGE DE COMMUNICATION',
+      }).expect(200)
+    ).body as Fiche;
+    expect(fiche.Personnes[1].Fonction).toBe('Chargé de communication');
+
+    const fonctions = (await agir('get', '/fonctions').expect(200))
+      .body as string[];
+    expect(fonctions[0]).toBe('Président');
+    expect(fonctions.at(-1)).toBe('Chargé de communication');
+
+    fiche = (await agir('delete', `/${id}/personnes/${paulLigne}`).expect(200))
+      .body as Fiche;
+    expect(fiche.Personnes.map((p) => p.MembreUUID)).toEqual([marie]);
+    await agir('delete', `/${id}/personnes/${paulLigne}`).expect(404);
+  });
+
+  it('suit le nom de la fiche membre et garde la copie à sa suppression', async () => {
+    const { PK_UUID: id } = await mandat({ DateDebut: '2025-01-01' });
+    const marie = await membre('MARTIN', 'Marie', false);
+    await agir('post', `/${id}/personnes`, {
+      MembreUUID: marie,
+      Fonction: 'Secrétaire',
+    }).expect(201);
+
+    await prisma.membres.update({
+      where: { PK_UUID: marie },
+      data: { Nom: 'LEROY' },
+    });
+    let fiche = (await agir('get', `/${id}`).expect(200)).body as Fiche;
+    expect(fiche.Personnes[0].Nom).toBe('LEROY');
+
+    await http().delete(`/membres/${marie}`).set('Cookie', cookie).expect(204);
+    fiche = (await agir('get', `/${id}`).expect(200)).body as Fiche;
+    expect(fiche.Personnes[0]).toMatchObject({
+      Civilite: 'Madame',
+      Nom: 'LEROY',
+      Prenom: 'Marie',
+      MembreSupprime: true,
+    });
+  });
+
+  it('crée un nouveau mandat depuis le plus récent', async () => {
+    await agir('post', '/nouveau', {
+      DateDebut: '2026-01-01',
+      ClorePrecedent: true,
+    }).expect(409);
+
+    await mandat({ DateDebut: '2018-01-01', DateFin: '2019-12-31' });
+    const recent = await mandat({
+      DateDebut: '2024-01-01',
+      DateAG: '2025-12-06',
+      Description: 'Bureau 2024',
+    });
+    const marie = await membre('MARTIN', 'Marie', false);
+    await agir('post', `/${recent.PK_UUID}/personnes`, {
+      MembreUUID: marie,
+      Fonction: 'Président',
+    }).expect(201);
+
+    await agir('post', '/nouveau', {
+      DateDebut: '2024-01-01',
+      ClorePrecedent: true,
+    }).expect(400);
+
+    // Sans clôture : chevauchement signalé
+    const sansCloture = (
+      await agir('post', '/nouveau', {
+        DateDebut: '2025-12-06',
+        ClorePrecedent: false,
+      }).expect(201)
+    ).body as Fiche;
+    expect(sansCloture.Chevauchements).toContain(recent.PK_UUID);
+    await agir('delete', `/${sansCloture.PK_UUID}`).expect(204);
+
+    const nouveau = (
+      await agir('post', '/nouveau', {
+        DateDebut: '2025-12-06',
+        ClorePrecedent: true,
+      }).expect(201)
+    ).body as Fiche;
+    expect(nouveau).toMatchObject({
+      DateDebut: '2025-12-06',
+      DateFin: null,
+      DateAG: null,
+      Description: 'Bureau 2024',
+      Chevauchements: [],
+    });
+    expect(nouveau.Personnes).toMatchObject([
+      { MembreUUID: marie, Fonction: 'Président', Libelle: 'Présidente' },
+    ]);
+
+    const ancien = (await agir('get', `/${recent.PK_UUID}`).expect(200))
+      .body as Fiche;
+    expect(ancien.DateFin).toBe('2025-12-05');
+    expect(ancien.Personnes).toHaveLength(1);
+  });
+
+  it('supprime un mandat, sauf s’il a des documents', async () => {
+    const { PK_UUID: id } = await mandat({ DateDebut: '2025-01-01' });
+    const marie = await membre('MARTIN', 'Marie', false);
+    await agir('post', `/${id}/personnes`, {
+      MembreUUID: marie,
+      Fonction: 'Président',
+    }).expect(201);
+
+    await prisma.documents.create({
+      data: { PK_UUID: nouvelUuid(), RefTable: 21, RefUUID: id, Nom: 'PV' },
+    });
+    await agir('delete', `/${id}`).expect(409);
+
+    await prisma.documents.deleteMany();
+    await agir('delete', `/${id}`).expect(204);
+    expect(await prisma.cA_Membres.count()).toBe(0);
+    await agir('delete', `/${id}`).expect(404);
+  });
+});

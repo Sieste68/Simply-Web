@@ -1,0 +1,238 @@
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Checkbox,
+  Flex,
+  Form,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { useEffect, useState } from 'react';
+import { appeler, messageErreur } from '../api';
+import { aujourdhui, ChampDate, dateFr } from '../dates';
+import { ICONES } from '../icones';
+import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { FicheMandatFenetre } from './FicheMandat';
+import type { FicheMandat, Mandat } from './types';
+import { periodeMandat } from './types';
+
+/** Mandats du bureau ou du comité de direction (liste « comité » de 4D). */
+export function ListeBureau() {
+  const { message, modal } = App.useApp();
+  const [version, setVersion] = useState(0);
+  const [mandats, setMandats] = useState<Mandat[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState<string>();
+  /** Fiche ouverte : identifiant, ou '' pour un mandat vide à créer. */
+  const [ouverte, setOuverte] = useState<string>();
+  const [recopie, setRecopie] = useState(false);
+
+  useEffect(() => {
+    const annulation = new AbortController();
+    setChargement(true);
+    appeler<Mandat[]>('GET', '/bureau', undefined, annulation.signal)
+      .then((lignes) => {
+        setMandats(lignes);
+        setErreur(undefined);
+        setChargement(false);
+      })
+      .catch((e: unknown) => {
+        if (annulation.signal.aborted) return;
+        setMandats([]);
+        setErreur(messageErreur(e));
+        setChargement(false);
+      });
+    return () => annulation.abort();
+  }, [version]);
+
+  const recharger = () => setVersion((v) => v + 1);
+  // Le plus récent : celui que « Nouveau mandat » recopie
+  const dernier = mandats.find((m) => m.DateDebut);
+
+  const supprimer = (m: Mandat) =>
+    modal.confirm({
+      title: `Supprimer le mandat ${periodeMandat(m, dateFr)} ?`,
+      content:
+        m.NbPersonnes > 0
+          ? `Les ${m.NbPersonnes} personne(s) de ce mandat en seront retirées. Cette suppression est sans retour possible.`
+          : 'Cette suppression est sans retour possible.',
+      okText: 'Supprimer',
+      okButtonProps: { danger: true, icon: ICONES.supprimer },
+      onOk: async () => {
+        try {
+          await appeler('DELETE', `/bureau/${m.PK_UUID}`);
+          message.success('Mandat supprimé');
+        } catch (e) {
+          message.error(messageErreur(e));
+        }
+
+        recharger();
+      },
+    });
+
+  return (
+    <Card>
+      <Flex align="center" justify="space-between" gap={16} wrap>
+        <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
+          Bureau et comité de direction
+        </Typography.Title>
+        <Flex gap={8} wrap>
+          <Button icon={ICONES.ajouter} onClick={() => setOuverte('')}>
+            Mandat vide
+          </Button>
+          <Button
+            type="primary"
+            icon={ICONES.dupliquer}
+            disabled={!dernier}
+            title={
+              dernier
+                ? 'Reprend la description et les personnes du mandat le plus récent'
+                : 'Aucun mandat à recopier'
+            }
+            onClick={() => setRecopie(true)}
+          >
+            Nouveau mandat
+          </Button>
+        </Flex>
+      </Flex>
+      <Typography.Paragraph type="secondary" style={{ marginBlock: 16 }}>
+        Un mandat va d'une élection à la suivante. « Nouveau mandat » reprend
+        les personnes du plus récent : il reste à modifier ce qui a changé.
+      </Typography.Paragraph>
+      {erreur && (
+        <Alert
+          type="error"
+          showIcon
+          title={erreur}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <Table<Mandat>
+        rowKey="PK_UUID"
+        size="middle"
+        loading={chargement}
+        dataSource={mandats}
+        scroll={{ x: 'max-content' }}
+        pagination={false}
+        locale={{ emptyText: 'Aucun mandat enregistré' }}
+        onRow={(m) => ({
+          onDoubleClick: () => setOuverte(m.PK_UUID),
+        })}
+        columns={[
+          {
+            title: 'Période',
+            render: (_, m) => (
+              <Flex gap={8} wrap align="center">
+                {periodeMandat(m, dateFr)}
+                {m.EnCours && <Tag color="green">En cours</Tag>}
+                {m.Chevauchements.length > 0 && (
+                  <Tag
+                    color="orange"
+                    title="Ses dates chevauchent celles d'un autre mandat"
+                  >
+                    Chevauchement
+                  </Tag>
+                )}
+              </Flex>
+            ),
+          },
+          {
+            title: 'AG',
+            dataIndex: 'DateAG',
+            width: 120,
+            render: (d: string | null) => dateFr(d),
+          },
+          { title: 'Description', dataIndex: 'Description' },
+          {
+            title: 'Personnes',
+            dataIndex: 'NbPersonnes',
+            align: 'right',
+            width: 100,
+          },
+          {
+            title: 'Actions',
+            align: 'right',
+            width: 230,
+            render: (_, m) => (
+              <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.modifier}
+                  onClick={() => setOuverte(m.PK_UUID)}
+                >
+                  Ouvrir
+                </Button>
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  icon={ICONES.supprimer}
+                  onClick={() => supprimer(m)}
+                >
+                  Supprimer
+                </Button>
+              </>
+            ),
+          },
+        ]}
+      />
+      {recopie && dernier && (
+        <FenetreSaisie<{ DateDebut: string; ClorePrecedent: boolean }>
+          titre="Nouveau mandat"
+          valeurs={{
+            // Comme dans 4D : le nouveau mandat commence le jour de l'AG du précédent
+            DateDebut:
+              dernier.DateAG && dernier.DateAG > dernier.DateDebut!
+                ? dernier.DateAG
+                : aujourdhui(),
+            ClorePrecedent: !dernier.DateFin,
+          }}
+          action={{ texte: 'Créer le mandat', icone: ICONES.dupliquer }}
+          enregistrer={async (saisie) => {
+            const fiche = await appeler<FicheMandat>(
+              'POST',
+              '/bureau/nouveau',
+              // Case absente quand le mandat précédent a déjà une fin
+              {
+                DateDebut: saisie.DateDebut,
+                ClorePrecedent: !dernier.DateFin && !!saisie.ClorePrecedent,
+              },
+            );
+            recharger();
+            setOuverte(fiche.PK_UUID);
+          }}
+          surFermeture={() => setRecopie(false)}
+        >
+          <Typography.Paragraph>
+            Recopie du mandat {periodeMandat(dernier, dateFr)} :{' '}
+            {dernier.NbPersonnes} personne(s) reprise(s), description comprise.
+          </Typography.Paragraph>
+          <ChampDate
+            name="DateDebut"
+            label="Début du nouveau mandat"
+            futurPermis
+            rules={[{ required: true, message: 'Indiquez la date de début' }]}
+          />
+          {!dernier.DateFin && (
+            <Form.Item name="ClorePrecedent" valuePropName="checked">
+              <Checkbox>
+                Terminer le mandat précédent la veille de ce début
+              </Checkbox>
+            </Form.Item>
+          )}
+        </FenetreSaisie>
+      )}
+      {ouverte !== undefined && (
+        <FicheMandatFenetre
+          id={ouverte || undefined}
+          surFermeture={() => setOuverte(undefined)}
+          surChangement={recharger}
+        />
+      )}
+    </Card>
+  );
+}

@@ -2,6 +2,7 @@ import { Button, Dropdown, Flex, Grid, Layout, Menu, Typography } from 'antd';
 import { useCallback, useState } from 'react';
 import { ICONES } from '../icones';
 import { ListeActivites } from '../activites/ListeActivites';
+import { ListeBureau } from '../bureau/ListeBureau';
 import { ListeCaisse } from '../caisse/ListeCaisse';
 import { ListeDons } from '../dons/ListeDons';
 import { ListeDevis } from '../devis/ListeDevis';
@@ -20,6 +21,7 @@ const MENU = [
   { key: 'factures', label: 'Factures', icon: ICONES.factures },
   { key: 'caisse', label: 'Caisse', icon: ICONES.caisse },
   { key: 'dons', label: 'Dons', icon: ICONES.dons },
+  { key: 'bureau', label: 'Bureau', icon: ICONES.bureau },
   { key: 'utilisateurs', label: 'Utilisateurs', icon: ICONES.utilisateurs },
   { key: 'parametres', label: 'Paramètres', icon: ICONES.parametres },
 ];
@@ -44,7 +46,8 @@ export function Cadre({
   const menu = MENU.filter(
     ({ key }) =>
       (key !== 'devis' || options?.DevisActif) &&
-      (key !== 'dons' || options?.DonActif),
+      (key !== 'dons' || options?.DonActif) &&
+      (key !== 'bureau' || options?.BureauActif),
   );
 
   useInactivite(
@@ -126,6 +129,7 @@ export function Cadre({
         {rubrique === 'factures' && <ListeFactures />}
         {rubrique === 'caisse' && <ListeCaisse />}
         {rubrique === 'dons' && <ListeDons />}
+        {rubrique === 'bureau' && <ListeBureau />}
         {rubrique === 'utilisateurs' && (
           <ListeUtilisateurs
             connecte={utilisateur}
