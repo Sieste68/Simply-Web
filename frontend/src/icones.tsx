@@ -53,6 +53,7 @@ export const ICONES = {
   present: <Icones.CheckOutlined aria-hidden />,
   reglement: <Icones.WalletOutlined aria-hidden />,
   rib: <Icones.CreditCardOutlined aria-hidden />,
+  sauvegardes: <Icones.DatabaseOutlined aria-hidden />,
   securite: <Icones.LockOutlined aria-hidden />,
   suivi: <Icones.MessageOutlined aria-hidden />,
   supprimer: <Icones.DeleteOutlined aria-hidden />,

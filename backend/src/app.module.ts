@@ -16,6 +16,7 @@ import { MessagerieModule } from './messagerie/messagerie.module';
 import { TransportMessagerie } from './messagerie/transport-messagerie';
 import { ParametresModule } from './parametres/parametres.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SauvegardesModule } from './sauvegardes/sauvegardes.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 
 @Module({
@@ -51,6 +52,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     DevisModule,
     DonsModule,
     EnvoisModule,
+    SauvegardesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

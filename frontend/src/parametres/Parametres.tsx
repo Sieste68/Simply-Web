@@ -9,6 +9,7 @@ import { LettresTypes } from './LettresTypes';
 import { Messagerie } from './Messagerie';
 import { Options } from './Options';
 import { RecusFiscaux } from './RecusFiscaux';
+import { Sauvegardes } from './Sauvegardes';
 import { Securite } from './Securite';
 
 export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
@@ -75,6 +76,12 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
             label: 'Contrôle des sceaux',
             icon: ICONES.controle,
             children: <Controles />,
+          },
+          {
+            key: 'sauvegardes',
+            label: 'Sauvegardes',
+            icon: ICONES.sauvegardes,
+            children: <Sauvegardes />,
           },
         ]}
       />

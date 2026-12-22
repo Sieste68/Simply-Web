@@ -117,7 +117,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Longueurs d'IBAN et majuscule à chaque mot (reste inchangé) : mêmes règles que le composant 4D QualiSoft, corrigé le
   20/12/2026 (`IBAN_Valider`, `ZCapitaliseChaine` ; **non testé dans 4D**).
 - **Abandonnés** : téléphone, site web, fax, pays, adresse du dossier de constitution, rappel automatique des impayés,
-  sauvegarde cloud, logs techniques, comptes mail multiples et POP/IMAP.
+  sauvegarde cloud (remplacée par les sauvegardes chiffrées, dossier partagé possible), logs techniques, comptes mail multiples et POP/IMAP.
 - **Logo et image du RIB** : `GET /parametres/images` (présence), `GET`, `PUT`, `DELETE /parametres/images/logo` et `/rib`. Fiches XData
   « Logo » et « RIB » comme dans 4D, chemin dans `XImage`, fichiers dans `images/`. JPEG ou PNG (WebP exclu : PDF des factures), 5 Mo.
 - **Lettres types** : `GET`, `PUT /parametres/lettres-types` ; `MailFacture` (e-mail de facture), `MailDevis`, `MailRecu`
@@ -140,7 +140,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Utilisateurs : modification, mot de passe, suppression (son propre compte exclu).
 - Activités (`src/activites`) : liste, filtre, recherche, création, modification, duplication, suppression.
 - Sur téléphone, les rubriques sont sous un bouton « Menu ».
-- **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité).
+- **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité), contrôle des sceaux, sauvegardes.
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
 - Fiche membre : onglets Activités (participations), Devis et Factures.
 - Devis (`src/devis`) : saisie commune avec les factures (`factures/SaisieCommune.tsx`, `LignesFacture.tsx`) ; listes lues par `useListe.ts`.
@@ -450,12 +450,47 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   `Messages.RefUUID` (facture ou devis) et `Destinataires.Adresse`. Suppression du membre : destinataires et texte effacés, date et objet gardés.
 - Ne remplace pas l'envoi par une plateforme agréée, quand la facture électronique sera obligatoire pour l'association.
 
-## Sauvegarde des données (demandée le 20/12/2026, à faire ultérieurement)
-- Sauvegarde **compressée puis chiffrée** (protection contre le vol de données), contenant la base **et `CLE_CHIFFREMENT`**.
-- Conséquence : la sauvegarde ne peut pas être chiffrée avec `CLE_CHIFFREMENT` elle-même (la clé serait enfermée dedans).
-  Il faut un secret distinct, gardé hors du serveur. Proposé, **à valider** : phrase secrète choisie par l'association.
-- À prévoir : les fichiers du dossier monté (photos, PDF, documents joints), la restauration et son test sur une autre machine.
-- À décider : secret, déclenchement (manuel ou planifié), destination, nombre de sauvegardes gardées.
+## Sauvegardes chiffrées (faites le 22/12/2026, `src/sauvegardes`)
+- Demandées le 20/12/2026 : compressées, **chiffrées** (vol de données), avec `CLE_CHIFFREMENT`. Décisions du 22/12/2026 : phrase secrète + paire de clés ;
+  bouton + automatique **seulement si la base a été modifiée**, dans un dossier où un partage peut être monté ; conservation 7 jours + 4 semaines + 12 mois ;
+  restauration **par une commande sur le serveur** (pas depuis le navigateur).
+- **Clés** (`cles.ts`, `cle-sauvegarde.service.ts`) : phrase choisie **une seule fois** (12 caractères au moins), jamais gardée. Paire X25519 ; clé privée enfermée par
+  scrypt (N = 2^17) + AES-256-GCM. Fiche XData `XNom` « Sauvegardes », `XType` « Sécurité » (`XObjet` : clé publique, clé privée enfermée, empreinte).
+  Le serveur ne sait que chiffrer. **Phrase perdue = sauvegardes illisibles** (personne ne peut la retrouver). Changement de phrase : non prévu.
+- **Fichier** (`format.ts`, version 1) : en-tête en clair et authentifié (date, empreinte, **copie de la clé privée enfermée**, clé jetable) ; le fichier et la phrase
+  suffisent donc à restaurer. Contenu gzip puis AES-256-GCM, clé tirée d'un échange X25519 avec une clé jetable (HKDF). Un octet changé : refus.
+  Entrées : `cle-chiffrement`, `base/<Table>/NNNNNN.json` (2 000 lignes, JSON fait par PostgreSQL), `fichiers/<chemin>`, `manifeste.json` (migrations, lignes par table, nombre de fichiers).
+- **Lecture de la base** (`export.ts`) : une transaction `REPEATABLE READ` en lecture seule (copie cohérente), toutes les tables sauf `XSessions`, `XTentatives`, `XCodes`
+  et `_prisma_migrations`. Pas de `pg_dump` : il n'existe que dans le conteneur de la base. Fichiers : tout `DOSSIER_FICHIERS`, liens symboliques ignorés.
+- Routes (`parametres/sauvegardes`) : `GET` (état), `POST cle` (`Phrase`, `Confirmation` ; 409 si déjà choisie), `POST cle/verification` (`Correcte`), `GET telechargement`
+  (sauvegarde créée dans un dossier temporaire, envoyée puis effacée), `GET fichiers/:nom` (une sauvegarde du dossier), `POST maintenant` (dans le dossier, sans attendre).
+- **Automatique** (`sauvegardes.service.ts`, minuterie propre, sans `@nestjs/schedule`) : contrôle 2 minutes après le démarrage puis toutes les 15 minutes ; au plus **une par jour**,
+  et seulement si le compteur de modifications de PostgreSQL (`pg_stat_user_tables`, tables des connexions exclues) a changé, ou si le dernier fichier a disparu.
+  Un poste éteint la nuit est donc sauvegardé dans la journée. Le compteur se met à jour en 10 secondes au plus. État dans `.etat-sauvegardes.json` du dossier (pas dans la base).
+  Écrit `auto-AAAA-MM-JJ-HHMMSS.sauvegarde.partiel`, puis renommé. Échec : message à l'écran et dans le journal du serveur ; nouvel essai 15 minutes après.
+- **Conservation** (`conservation.ts`) : la plus récente de chacun des 7 derniers jours, des 4 dernières semaines et des 12 derniers mois **qui ont une sauvegarde** (pas le calendrier :
+  sans modification pendant un an, rien ne disparaît). Seuls les fichiers `auto-…` sont effacés ; une copie déposée sous un autre nom est gardée.
+- `.env` : `DOSSIER_SAUVEGARDES` (par défaut `backend/sauvegardes`, ignoré par Git ; un dossier partagé ou un NAS peut y être monté), `SAUVEGARDE_AUTO=non` coupe l'automatique.
+  Dossier créé en 700, fichiers en 600. **Docker : monter ce dossier** (à prévoir avec la distribution).
+- Écran : Paramètres, Sauvegardes (choix de la phrase confirmé, case « J'ai noté la phrase », vérification de la phrase, téléchargement, sauvegarde immédiate, liste du dossier).
+- Limites : chaque sauvegarde est complète (pas d'incrémental) ; les fichiers sont lus après la base (un fichier ajouté entre les deux peut manquer) ;
+  sauvegarde **sur le même disque** que le serveur si le dossier n'est pas un partage monté : la garder aussi ailleurs (téléchargement).
+
+### Restauration, pas à pas (`restauration.ts`, `restaurer.ts`)
+1. Sur la machine de destination : base PostgreSQL démarrée, schéma créé (`npx prisma migrate deploy` dans `backend`), **même version de Simply Asso Web** que la sauvegarde
+   (refus sinon : plus récente, mettre le logiciel à jour ; plus ancienne, pas encore prévu).
+2. **Arrêter le serveur** Simply Asso Web.
+3. Dans `backend` : `npm run build` (une fois), puis `npm run restaurer -- /chemin/de/la/sauvegarde`.
+4. La commande affiche la date de la sauvegarde et la base visée, demande la **phrase secrète** (non affichée, 3 essais), puis **relit tout le fichier** sans rien modifier.
+5. Base vide : « Restaurer dans cette base ? » → `oui`. Base qui contient des données : refus, sauf avec `--remplacer` **et** la saisie de `REMPLACER`
+   (ce qui a été saisi après la date de la sauvegarde est perdu).
+6. Base restaurée en une seule transaction (tout ou rien), tables des connexions vidées (chacun se reconnecte). Fichiers écrits à côté, puis l'ancien dossier des fichiers
+   **mis de côté** (`fichiers.avant-restauration-<date>`), jamais effacé.
+7. Si `CLE_CHIFFREMENT` de `.env` diffère de celle de la sauvegarde : proposition de la remplacer (`oui`) ; l'ancien `.env` est gardé (`.env.avant-restauration-<date>`, droits 600),
+   le nouveau passe en droits 600. Sinon, à corriger avant de démarrer (RIB, messagerie et clé des sceaux illisibles).
+8. Démarrer le serveur ; contrôler (Paramètres, Contrôle des sceaux).
+- Essayé le 22/12/2026 sur des bases jetables : mauvaise phrase, refus final, base vide, base pleine sans et avec `--remplacer`, fichier modifié, `.env` mis à jour. Tests e2e : aller-retour identique
+  (empreinte MD5 de chaque table : json, réels, dates, bytea, montants), fichiers, sessions vidées. Saisie masquée essayée dans un pseudo-terminal (phrase non affichée). **Non essayé** : restauration sur une autre machine, gros volume.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
@@ -463,7 +498,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
 4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (étape 1 faite : `docs/ANALYSE_DONS.md`) → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
-6. Distribution Docker, licence, sauvegarde ; 7. Reprise des données 4D.
+6. Distribution Docker, licence (~~sauvegarde~~ faite) ; 7. Reprise des données 4D.
 
 ## Questions en suspens
 - **MotsClefs** (XUtilisateurs) : recalculer (en 4D : initiales, Mec/Nana, noms, fonctions, localisations, Soundex) ou abandonner ?
