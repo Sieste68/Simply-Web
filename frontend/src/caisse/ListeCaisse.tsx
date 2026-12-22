@@ -14,7 +14,7 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import type { Key } from 'react';
-import { appeler } from '../api';
+import { appeler, messageErreur } from '../api';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { FenetreDon } from '../dons/FenetreDon';
@@ -30,6 +30,7 @@ import { ChampPeriode } from './ChampPeriode';
 import { Corrections } from './Corrections';
 import { Graphique } from './Graphique';
 import { Imputations } from './Imputations';
+import { imprimerJournal } from './Journal';
 import { Justificatifs } from './Justificatifs';
 import { FenetreInverse, FenetreVerification } from './Verification';
 import { FenetreClassement, FenetreMouvement } from './FenetreMouvement';
@@ -146,6 +147,17 @@ export function ListeCaisse() {
             onClick={() => exporter(lignes)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.imprimer}
+            disabled={chargement || !lignes.length}
+            onClick={() =>
+              imprimerJournal(lignes, criteres).catch((e: unknown) =>
+                message.error(messageErreur(e)),
+              )
+            }
+          >
+            Imprimer le journal
           </Button>
           <Button
             icon={ICONES.present}

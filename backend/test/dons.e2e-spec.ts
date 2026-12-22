@@ -977,6 +977,53 @@ describe('Dons (e2e)', () => {
         ).expect(200, []);
       });
 
+      it('donne l’empreinte des reçus et de la caisse, et retrouve un code imprimé', async () => {
+        await appel('get', '/sceaux/empreintes').expect(200, {
+          Recus: null,
+          Caisse: null,
+        });
+        await pret();
+        const a = await creer();
+        const b = await creer({ Nom: 'Martin' });
+        await emettre(a.PK_UUID, 200);
+        await emettre(b.PK_UUID, 200);
+        const { Recus, Caisse } = (
+          await appel('get', '/sceaux/empreintes').expect(200)
+        ).body;
+        const r2 = await prisma.recusFiscaux.findFirstOrThrow({
+          where: { Rang: 2 },
+        });
+        expect(Recus).toMatchObject({
+          Suite: 'recus',
+          Rang: 2,
+          Piece: r2.Numero,
+          Sceau: r2.Checksum,
+        });
+        expect(Recus.Code).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+        expect(r2.Checksum.slice(3, 15).toUpperCase()).toBe(
+          Recus.Code.replace(/-/g, ''),
+        );
+        expect(Caisse).toMatchObject({ Suite: 'caisse', Rang: 2 });
+
+        // Code saisi en minuscules, sans tirets
+        const trouve = await appel(
+          'get',
+          `/sceaux/empreintes/recherche?code=${Recus.Code.replace(/-/g, '').toLowerCase()}`,
+        ).expect(200);
+        expect(trouve.body).toEqual([Recus]);
+        await appel('get', '/sceaux/empreintes/recherche?code=XYZ').expect(400);
+
+        // Suite scellée de nouveau depuis l'impression : le code n'existe plus
+        await prisma.recusFiscaux.update({
+          where: { PK_UUID: r2.PK_UUID },
+          data: { Checksum: `v2:${'1'.repeat(64)}` },
+        });
+        await appel(
+          'get',
+          `/sceaux/empreintes/recherche?code=${Recus.Code}`,
+        ).expect(200, []);
+      });
+
       it('scelle les reçus avec la clé une fois créée, sans casser la chaîne', async () => {
         await pret();
         const a = await creer();

@@ -412,9 +412,17 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Clé illisible (CLE_CHIFFREMENT changée, fiche abîmée) ou fiche effacée alors que des sceaux `v2:` existent : **plus rien n'est scellé** (503), signalé dans l'écran et par les contrôles.
 - `XObjet` (`Depuis`) : dernière facture, dernier rang de caisse et de reçu scellés avant la clé. Les contrôles signalent un sceau `v1:` placé après ce point,
   ou après un `v2:` (pièce rescellée sans clé hors du logiciel, même la dernière).
-- Limite : qui a la base **et** `CLE_CHIFFREMENT` peut encore tout resceller. Parade proposée : une **empreinte imprimée** en bas du registre des reçus et du journal
-  de caisse (code court tiré du dernier sceau, à garder sur papier, à ressaisir dans le contrôle). Aperçu montré le 22/12/2026, **à décider** ; envoi mensuel par
-  e-mail refusé (lassitude). Le journal de caisse imprimé n'existe pas encore.
+- Limite : qui a la base **et** `CLE_CHIFFREMENT` peut encore tout resceller. Parade : l'**empreinte imprimée** (ci-dessous). Envoi mensuel par e-mail refusé (lassitude).
+
+## Empreinte imprimée (faite le 22/12/2026, `src/sceaux/empreintes.*`)
+- Dernier sceau d'une suite, imprimé au bas du **registre des reçus fiscaux** et du **journal de caisse** : code de contrôle (12 premiers chiffres du sceau,
+  `XXXX-XXXX-XXXX`), dernière pièce scellée, sceau complet. Chaque sceau contenant le précédent, le code témoigne de toutes les pièces jusqu'à elle.
+- Routes : `GET /sceaux/empreintes` (`Recus`, `Caisse` ; null si rien n'est scellé), `GET /sceaux/empreintes/recherche?code=` (pièces dont le sceau commence par
+  le code ; tirets et casse indifférents ; vide = suite rescellée depuis l'impression ou code mal saisi).
+- Écran : Paramètres, Contrôle des sceaux, « Empreinte imprimée » (saisie du code). Retrouvé + contrôle de la suite sans anomalie = intact jusqu'à cette pièce.
+- Caisse : seuls les mouvements **vérifiés** sont couverts ; le journal dit combien ne le sont pas. Factures : pas d'empreinte (non demandée).
+- **Journal de caisse imprimé** (`frontend/src/caisse/Journal.ts`, bouton « Imprimer le journal ») : liste affichée (filtres rappelés), du plus ancien au plus récent,
+  recette et dépense TTC, date de vérification, totaux, empreinte.
 
 ## Envoi par e-mail (fait, `src/envois`)
 - Envoi réel confirmé par l'utilisateur le 21/12/2026 (chez Free, le « SMTP authentifié » doit être activé).

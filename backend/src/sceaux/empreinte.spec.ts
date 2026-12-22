@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { cleDuSceau, empreinte, estSceauWeb } from './empreinte';
+import { codeDuSceau } from './empreintes.service';
 
 describe('Empreinte des sceaux', () => {
   it('sans clé : SHA-256 inchangé, les sceaux existants restent valables', () => {
@@ -24,5 +25,16 @@ describe('Empreinte des sceaux', () => {
     expect(estSceauWeb('ancien')).toBe(false);
     expect(cleDuSceau('v1:ab', cle)).toBeNull();
     expect(cleDuSceau('v2:ab', cle)).toBe(cle);
+  });
+});
+
+describe('Code de contrôle imprimé', () => {
+  it('prend les 12 premiers chiffres du sceau, par groupes de 4', () => {
+    expect(codeDuSceau(`v2:3f9a81c277d0${'0'.repeat(52)}`)).toBe(
+      '3F9A-81C2-77D0',
+    );
+    expect(codeDuSceau(`v1:abcdef012345${'0'.repeat(52)}`)).toBe(
+      'ABCD-EF01-2345',
+    );
   });
 });

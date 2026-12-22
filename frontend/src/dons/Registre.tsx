@@ -15,6 +15,7 @@ import { appeler, messageErreur } from '../api';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
+import { blocEmpreinte, lireEmpreintes } from '../empreinte';
 import { echapper, imprimer } from '../impression';
 import { formaterEuros } from '../montants';
 import { useOptions } from '../options';
@@ -302,11 +303,12 @@ function imprimerDons(
   });
 }
 
-/** Tous les reçus de la période dans l'ordre des numéros, annulés compris avec leur motif. */
-function imprimerRecus(
+/** Tous les reçus de la période dans l'ordre des numéros, annulés compris avec leur motif ; empreinte en bas. */
+async function imprimerRecus(
   recus: LigneRegistre[],
   periode: { du: string; au: string },
 ): Promise<void> {
+  const { Recus } = await lireEmpreintes();
   const valides = recus.filter((r) => !r.Annulation);
   const manquants = trous(recus);
   const lignes = recus
@@ -333,6 +335,7 @@ function imprimerRecus(
         ? `<p><strong>Numéros absents de la suite : ${echapper(manquants.join(', '))}</strong></p>`
         : '<p>Suite des numéros sans trou.</p>'
     }`,
+    apres: blocEmpreinte(Recus, 'recus'),
     tableau: `<thead><tr><th style="width:85px">Numéro</th><th style="width:80px">Émis le</th><th>Donateur</th><th>Dons</th><th class="n">Montant</th><th>État</th></tr></thead><tbody>${lignes}</tbody>`,
     styles:
       'th, td { font-size: 11px; vertical-align: top; } .n { text-align: right; white-space: nowrap; } tr.annule td:not(:last-child) { text-decoration: line-through; color: #666; }',

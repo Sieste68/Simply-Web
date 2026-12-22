@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
 import { CleSceaux } from './CleSceaux';
+import { VerifierEmpreinte } from './VerifierEmpreinte';
 
 interface Anomalie {
   Cle: string;
@@ -78,6 +79,7 @@ export function Controles() {
   return (
     <Flex vertical gap={40} style={{ maxWidth: 800 }}>
       <CleSceaux />
+      <VerifierEmpreinte />
       <Controle
         titre="Factures"
         bouton="Contrôler les factures"

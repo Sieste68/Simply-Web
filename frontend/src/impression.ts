@@ -15,6 +15,7 @@ export async function imprimer({
   titre,
   tableau,
   avant = '',
+  apres = '',
   styles = '',
   paysage = false,
 }: {
@@ -23,6 +24,8 @@ export async function imprimer({
   tableau: string;
   /** HTML placé entre le titre et le tableau. */
   avant?: string;
+  /** HTML placé après le tableau (empreinte des sceaux). */
+  apres?: string;
   styles?: string;
   paysage?: boolean;
 }): Promise<void> {
@@ -53,7 +56,7 @@ export async function imprimer({
 <tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
 <header>${images.logo ? `<img src="/api/parametres/images/logo" alt="">` : ''}<strong>${echapper(Nom)}</strong></header>
 <h1>${echapper(titre)}</h1>
-${avant}<table>${tableau}</table>
+${avant}<table>${tableau}</table>${apres}
 <footer>Imprimé le ${new Date().toLocaleDateString('fr-FR')}</footer>
 </td></tr></tbody></table>
 </body></html>`;
