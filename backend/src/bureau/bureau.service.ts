@@ -30,6 +30,8 @@ import {
   rangFonction,
 } from './fonctions';
 import type { Declaration } from './declaration';
+import type { EtatDeclaration } from './suivi-declaration';
+import { cleComposition, suiviDeclaration } from './suivi-declaration';
 import {
   DECLARATION_VIDE,
   domicile,
@@ -52,7 +54,16 @@ export interface Mandat {
   NbPersonnes: number;
   /** Mandats dont les dates se chevauchent avec celui-ci (signalé, jamais bloqué : décision F). */
   Chevauchements: string[];
+  /** Déclaration du changement de dirigeants, et récépissé (AAAA-MM-JJ). */
+  DateDeclaration: string | null;
+  DateRecepisse: string | null;
+  /** Où en est la déclaration ; `Echeance` : dernier jour du délai de 3 mois. */
+  EtatDeclaration: EtatDeclaration;
+  Echeance: string | null;
 }
+
+/** Ce que `publier` donne sans le suivi de la déclaration. */
+type MandatSimple = Omit<Mandat, 'EtatDeclaration' | 'Echeance'>;
 
 export interface Personne {
   PK_UUID: string;
@@ -144,7 +155,8 @@ export class BureauService {
       include: AVEC_NOMBRE,
       orderBy: [{ DateDebut: { sort: 'desc', nulls: 'last' } }],
     });
-    return lignes.map((l) => publier(l, lignes));
+    const suivre = await this.suivi(lignes);
+    return lignes.map((l) => ({ ...publier(l, lignes), ...suivre(l) }));
   }
 
   async lire(id: string): Promise<FicheMandat> {
@@ -155,28 +167,79 @@ export class BureauService {
       throw new NotFoundException('Mandat introuvable');
     }
 
+    const suivre = await this.suivi(tous);
     return {
       ...publier(ligne, tous),
+      ...suivre(ligne),
       Personnes: await this.personnes(this.prisma, id),
+    };
+  }
+
+  /**
+   * Suivi de la déclaration de chaque mandat : composition comparée au mandat précédent (début antérieur le plus proche),
+   * seul le plus récent peut être « à faire » ou « en retard ».
+   */
+  private async suivi(tous: LigneMandat[]) {
+    const [compositions, { DroitLocal }] = await Promise.all([
+      this.prisma.cA_Membres.findMany({
+        where: { CA_UUID: { in: tous.map((t) => t.PK_UUID) } },
+        select: {
+          CA_UUID: true,
+          MembreUUID: true,
+          Nom: true,
+          Prenom: true,
+          Fonction: true,
+        },
+      }),
+      this.parametres.lireAssociation(),
+    ]);
+    const cles = new Map(
+      tous.map((t) => [
+        t.PK_UUID,
+        cleComposition(compositions.filter((c) => c.CA_UUID === t.PK_UUID)),
+      ]),
+    );
+    const dates = tous
+      .filter((t) => t.DateDebut)
+      .sort((a, b) => b.DateDebut!.getTime() - a.DateDebut!.getTime());
+    const maintenant = aujourdhui();
+
+    return (ligne: LigneMandat) => {
+      const precedent = ligne.DateDebut
+        ? dates.find((d) => d.DateDebut! < ligne.DateDebut!)
+        : undefined;
+      const cle = cles.get(ligne.PK_UUID) ?? '';
+      const { Etat, Echeance } = suiviDeclaration({
+        DateDeclaration: jour(ligne.DateDeclaration),
+        DateRecepisse: jour(ligne.DateRecepisse),
+        reference: jour(ligne.DateAG ?? ligne.DateDebut),
+        plusRecent: dates[0]?.PK_UUID === ligne.PK_UUID,
+        inchange:
+          !!precedent && cle !== '' && cle === cles.get(precedent.PK_UUID),
+        droitLocal: DroitLocal,
+        aujourdhui: maintenant,
+      });
+      return { EtatDeclaration: Etat, Echeance };
     };
   }
 
   async creer(dto: MandatDto): Promise<FicheMandat> {
     const PK_UUID = nouvelUuid();
-    await this.prisma.cA.create({ data: { PK_UUID, ...donnees(dto) } });
+    await this.prisma.cA.create({ data: { PK_UUID, ...donnees(dto, null) } });
     return this.lire(PK_UUID);
   }
 
   async modifier(id: string, dto: MandatDto): Promise<FicheMandat> {
-    const { count } = await this.prisma.cA.updateMany({
-      where: { PK_UUID: id },
-      data: donnees(dto),
-    });
+    const actuel = await this.prisma.cA.findUnique({ where: { PK_UUID: id } });
 
-    if (!count) {
+    if (!actuel) {
       throw new NotFoundException('Mandat introuvable');
     }
 
+    await this.prisma.cA.updateMany({
+      where: { PK_UUID: id },
+      data: donnees(dto, actuel),
+    });
     return this.lire(id);
   }
 
@@ -606,11 +669,33 @@ function jourValide(texte: string, nom: string): Date {
   return date;
 }
 
-/** Contrôle des dates (décision F) : fin avant début refusée, fin future permise. */
-function donnees(dto: MandatDto) {
+/**
+ * Contrôle des dates (décision F) : fin avant début refusée, fin future permise.
+ * Déclaration et récépissé : absents de la requête, inchangés ; jamais dans le futur, récépissé pas avant la déclaration.
+ */
+function donnees(
+  dto: MandatDto,
+  actuel: { DateDeclaration: Date | null; DateRecepisse: Date | null } | null,
+) {
   const DateDebut = jourValide(dto.DateDebut, 'Date de début');
   const DateFin = dto.DateFin ? jourValide(dto.DateFin, 'Date de fin') : null;
   const DateAG = dto.DateAG ? jourValide(dto.DateAG, "Date d'AG") : null;
+  const facultative = (
+    valeur: string | null | undefined,
+    avant: Date | null,
+    nom: string,
+  ) => (valeur === undefined ? avant : valeur ? jourValide(valeur, nom) : null);
+  const DateDeclaration = facultative(
+    dto.DateDeclaration,
+    actuel?.DateDeclaration ?? null,
+    'Date de déclaration',
+  );
+  const DateRecepisse = facultative(
+    dto.DateRecepisse,
+    actuel?.DateRecepisse ?? null,
+    'Date du récépissé',
+  );
+  const demain = lireDate(aujourdhui())!.getTime() + 864e5;
 
   if (DateFin && DateFin < DateDebut) {
     throw new BadRequestException(
@@ -618,7 +703,35 @@ function donnees(dto: MandatDto) {
     );
   }
 
-  return { DateDebut, DateFin, DateAG, Description: dto.Description ?? '' };
+  if (
+    (DateDeclaration && DateDeclaration.getTime() >= demain) ||
+    (DateRecepisse && DateRecepisse.getTime() >= demain)
+  ) {
+    throw new BadRequestException(
+      'Les dates de déclaration et de récépissé ne peuvent pas être dans le futur',
+    );
+  }
+
+  if (DateRecepisse && !DateDeclaration) {
+    throw new BadRequestException(
+      'Indiquez aussi la date de la déclaration avant celle du récépissé',
+    );
+  }
+
+  if (DateRecepisse && DateDeclaration && DateRecepisse < DateDeclaration) {
+    throw new BadRequestException(
+      'Le récépissé ne peut pas précéder la déclaration',
+    );
+  }
+
+  return {
+    DateDebut,
+    DateFin,
+    DateAG,
+    Description: dto.Description ?? '',
+    DateDeclaration,
+    DateRecepisse,
+  };
 }
 
 function jour(date: Date | null): string | null {
@@ -633,7 +746,7 @@ function chevauche(a: LigneMandat, b: LigneMandat): boolean {
   return a.DateDebut <= finB && b.DateDebut <= finA;
 }
 
-function publier(ligne: LigneMandat, tous: LigneMandat[]): Mandat {
+function publier(ligne: LigneMandat, tous: LigneMandat[]): MandatSimple {
   const DateDebut = jour(ligne.DateDebut);
   const DateFin = jour(ligne.DateFin);
   const maintenant = aujourdhui();
@@ -651,5 +764,7 @@ function publier(ligne: LigneMandat, tous: LigneMandat[]): Mandat {
     Chevauchements: tous
       .filter((t) => t.PK_UUID !== ligne.PK_UUID && chevauche(ligne, t))
       .map((t) => t.PK_UUID),
+    DateDeclaration: jour(ligne.DateDeclaration),
+    DateRecepisse: jour(ligne.DateRecepisse),
   };
 }

@@ -40,6 +40,10 @@ interface Fiche {
   EnCours: boolean;
   NbPersonnes: number;
   Chevauchements: string[];
+  DateDeclaration: string | null;
+  DateRecepisse: string | null;
+  EtatDeclaration: string;
+  Echeance: string | null;
   Personnes: Personne[];
 }
 
@@ -596,5 +600,134 @@ describe('Bureau (e2e)', () => {
     await http().delete(`/membres/${marie}`).set('Cookie', cookie).expect(204);
     await lire(marie).expect(404);
     await lire(nouvelUuid()).expect(404);
+  });
+
+  it('suit la déclaration du changement de dirigeants', async () => {
+    const marie = await membre('MARTIN', 'Marie', false);
+    const paul = await membre('DURAND', 'Paul', true);
+    const ancien = await mandat({
+      DateDebut: '2020-01-10',
+      DateFin: jour(-11),
+      DateAG: '2020-01-10',
+    });
+    await agir('post', `/${ancien.PK_UUID}/personnes`, {
+      MembreUUID: marie,
+      Fonction: 'Président',
+    }).expect(201);
+    expect(
+      ((await agir('get', `/${ancien.PK_UUID}`).expect(200)).body as Fiche)
+        .EtatDeclaration,
+    ).toBe('en-retard');
+
+    // Mêmes personnes, mêmes fonctions : rien à déclarer (loi 1901)
+    const nouveau = (
+      await agir('post', '/nouveau', {
+        DateDebut: jour(-10),
+        ClorePrecedent: false,
+      }).expect(201)
+    ).body as Fiche;
+    expect(nouveau.EtatDeclaration).toBe('sans-objet');
+    const etat = async (id: string) =>
+      (await agir('get', `/${id}`).expect(200)).body as Fiche;
+    // L'ancien n'est plus le plus récent : plus rien n'est signalé
+    expect((await etat(ancien.PK_UUID)).EtatDeclaration).toBe('non-renseignee');
+
+    await agir('post', `/${nouveau.PK_UUID}/personnes`, {
+      MembreUUID: paul,
+      Fonction: 'Trésorier',
+    }).expect(201);
+    const dates = { DateDebut: jour(-10), DateAG: jour(-10) };
+    let fiche = (await agir('put', `/${nouveau.PK_UUID}`, dates).expect(200))
+      .body as Fiche;
+    expect(fiche.EtatDeclaration).toBe('a-faire');
+    expect(fiche.Echeance).not.toBeNull();
+
+    fiche = (
+      await agir('put', `/${nouveau.PK_UUID}`, {
+        ...dates,
+        DateAG: jour(-120),
+      }).expect(200)
+    ).body as Fiche;
+    expect(fiche.EtatDeclaration).toBe('en-retard');
+
+    // Contrôles
+    await agir('put', `/${nouveau.PK_UUID}`, {
+      ...dates,
+      DateRecepisse: jour(-1),
+    }).expect(400);
+    await agir('put', `/${nouveau.PK_UUID}`, {
+      ...dates,
+      DateDeclaration: jour(1),
+    }).expect(400);
+    await agir('put', `/${nouveau.PK_UUID}`, {
+      ...dates,
+      DateDeclaration: jour(-2),
+      DateRecepisse: jour(-3),
+    }).expect(400);
+
+    fiche = (
+      await agir('put', `/${nouveau.PK_UUID}`, {
+        ...dates,
+        DateDeclaration: jour(-5),
+      }).expect(200)
+    ).body as Fiche;
+    expect(fiche).toMatchObject({
+      DateDeclaration: jour(-5),
+      EtatDeclaration: 'declaree',
+    });
+    // Absentes de la requête : inchangées
+    fiche = (
+      await agir('put', `/${nouveau.PK_UUID}`, {
+        ...dates,
+        DateRecepisse: jour(0),
+      }).expect(200)
+    ).body as Fiche;
+    expect(fiche).toMatchObject({
+      DateDeclaration: jour(-5),
+      DateRecepisse: jour(0),
+      EtatDeclaration: 'recue',
+    });
+    expect((await agir('get').expect(200)).body as Fiche[]).toContainEqual(
+      expect.objectContaining({
+        PK_UUID: nouveau.PK_UUID,
+        EtatDeclaration: 'recue',
+      }),
+    );
+    // null : effacées
+    fiche = (
+      await agir('put', `/${nouveau.PK_UUID}`, {
+        ...dates,
+        DateDeclaration: null,
+        DateRecepisse: null,
+      }).expect(200)
+    ).body as Fiche;
+    expect(fiche).toMatchObject({
+      DateDeclaration: null,
+      DateRecepisse: null,
+      EtatDeclaration: 'a-faire',
+    });
+
+    // Droit local : à déclarer même si les dirigeants sont reconduits
+    await agir(
+      'delete',
+      `/${nouveau.PK_UUID}/personnes/${fiche.Personnes.find((p) => p.MembreUUID === paul)!.PK_UUID}`,
+    ).expect(200);
+    expect((await etat(nouveau.PK_UUID)).EtatDeclaration).toBe('sans-objet');
+    await http()
+      .put('/parametres/association')
+      .set('Cookie', cookie)
+      .send({
+        Nom: 'Club',
+        Adresse1: '',
+        Adresse2: '',
+        CP: '',
+        Ville: '',
+        Email: '',
+        SIRET: '',
+        APE: '',
+        DroitLocal: true,
+      })
+      .expect(200);
+    expect((await etat(nouveau.PK_UUID)).EtatDeclaration).toBe('a-faire');
   });
 });

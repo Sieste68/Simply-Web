@@ -334,6 +334,8 @@ model CA {
   DateFin DateTime? @db.Date // date nulle 4D -> NULL
   DateAG DateTime? @db.Date // date nulle 4D -> NULL
   Description String?
+  DateDeclaration DateTime? @db.Date // propre à Simply Web : déclaration du changement (à conserver si le schéma est régénéré)
+  DateRecepisse DateTime? @db.Date // propre à Simply Web : récépissé reçu (à conserver si le schéma est régénéré)
   allMembresCA CA_Membres[] @relation("CA_Membres_CA_UUID")
 }
 

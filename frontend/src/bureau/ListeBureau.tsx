@@ -15,6 +15,7 @@ import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { EtatDeclaration } from './EtatDeclaration';
 import { FicheMandatFenetre } from './FicheMandat';
 import type { FicheMandat, Mandat } from './types';
 import { periodeMandat } from './types';
@@ -51,6 +52,9 @@ export function ListeBureau() {
   const recharger = () => setVersion((v) => v + 1);
   // Le plus récent : celui que « Nouveau mandat » recopie
   const dernier = mandats.find((m) => m.DateDebut);
+  const aDeclarer = mandats.find(
+    (m) => m.EtatDeclaration === 'a-faire' || m.EtatDeclaration === 'en-retard',
+  );
 
   const supprimer = (m: Mandat) =>
     modal.confirm({
@@ -102,6 +106,24 @@ export function ListeBureau() {
         Un mandat va d'une élection à la suivante. « Nouveau mandat » reprend
         les personnes du plus récent : il reste à modifier ce qui a changé.
       </Typography.Paragraph>
+      {aDeclarer && (
+        <Alert
+          type={aDeclarer.EtatDeclaration === 'en-retard' ? 'error' : 'warning'}
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={
+            aDeclarer.EtatDeclaration === 'en-retard'
+              ? `Le changement de dirigeants du mandat ${periodeMandat(aDeclarer, dateFr)} n'est pas déclaré : le délai de 3 mois est passé${aDeclarer.Echeance ? ` (${dateFr(aDeclarer.Echeance)})` : ''}.`
+              : `Le changement de dirigeants du mandat ${periodeMandat(aDeclarer, dateFr)} est à déclarer${aDeclarer.Echeance ? ` avant le ${dateFr(aDeclarer.Echeance)}` : ''}.`
+          }
+          description="Une fois la déclaration faite, indiquez sa date dans la fiche du mandat, puis celle du récépissé. Le bouton « Liste des dirigeants » de la fiche prépare la liste à joindre."
+          action={
+            <Button size="small" onClick={() => setOuverte(aDeclarer.PK_UUID)}>
+              Ouvrir le mandat
+            </Button>
+          }
+        />
+      )}
       {erreur && (
         <Alert
           type="error"
@@ -138,6 +160,10 @@ export function ListeBureau() {
                 )}
               </Flex>
             ),
+          },
+          {
+            title: 'Déclaration',
+            render: (_, m) => <EtatDeclaration mandat={m} />,
           },
           {
             title: 'AG',

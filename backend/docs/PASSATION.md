@@ -492,7 +492,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Essayé le 22/12/2026 sur des bases jetables : mauvaise phrase, refus final, base vide, base pleine sans et avec `--remplacer`, fichier modifié, `.env` mis à jour. Tests e2e : aller-retour identique
   (empreinte MD5 de chaque table : json, réels, dates, bytea, montants), fichiers, sessions vidées. Saisie masquée essayée dans un pseudo-terminal (phrase non affichée). **Non essayé** : restauration sur une autre machine, gros volume.
 
-## Bureau / comité de direction (étapes 1 à 5 faites le 22/12/2026, `src/bureau`)
+## Bureau / comité de direction (fait le 22/12/2026, étapes 1 à 6, `src/bureau`)
 - Lire `docs/ANALYSE_BUREAU.md` : 4D (tables `CA`, `CA_Membres`, émargement, composant CERFA 13971), cadre légal, étapes. **Décisions A à G prises le 22/12/2026 : toutes selon la recommandation.**
 - Aucune colonne ajoutée : tables `CA` (mandat) et `CA_Membres` (personne) de 4D. Rubrique « Bureau » (option `BureauActif`, déjà présente).
 - Routes : `GET /bureau` (du plus récent au plus ancien), `GET /bureau/fonctions`, `POST /bureau/nouveau` (`DateDebut`, `ClorePrecedent`), `GET`, `PUT`, `DELETE /bureau/:id`, `POST /bureau`,
@@ -529,7 +529,14 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Écran : section « Documents » de la fiche du mandat (bouton ou glisser-déposer, `ZoneJustificatif` avec `tousTypes`). Pas de nature du document (PV, récépissé) : à voir avec le registre spécial.
 - **Fiche membre** (étape 5, 22/12/2026) : `GET /membres/:id/bureau` (`BureauMembreController`, module bureau) : mandats où le membre a une fonction, du plus récent au plus ancien,
   fonction accordée avec sa civilité, `EnCours` ; 404 pour un membre supprimé. Onglet « Bureau » de la fiche membre (`membre/OngletBureau.tsx`), en lecture, si l'option `BureauActif` est active.
-- Étape 6 (registre spécial) : **en attente de décision**. Le registre est **facultatif depuis le 24/07/2015** (ordonnance n° 2015-904 ; article 6 du décret de 1901 abrogé en 2017 ; vérifié le 22/12/2026, voir `ANALYSE_BUREAU.md` § 1).
+- Registre spécial : **facultatif depuis le 24/07/2015** (ordonnance n° 2015-904 ; article 6 du décret de 1901 abrogé en 2017 ; vérifié le 22/12/2026, voir `ANALYSE_BUREAU.md` § 1),
+  remplacé à la demande de l'utilisateur (22/12/2026) par le **suivi des déclarations** (étape 6, `suivi-declaration.ts`) :
+  - Colonnes web `CA.DateDeclaration` et `CA.DateRecepisse` (migration `bureau_suivi_declaration`, **à conserver si le schéma est régénéré** ; copie de la base avant :
+    `_backup/base_avant_suivi_declarations_2026-12-22`). Dans `PUT /bureau/:id` : absentes = inchangées, `null` = effacées ; jamais futures ; récépissé seulement après une déclaration, et pas avant elle.
+  - `EtatDeclaration` de chaque mandat : `recue`, `declaree`, `sans-objet` (loi 1901 : mêmes personnes et mêmes fonctions que le mandat au début antérieur le plus proche ; jamais en droit local),
+    `a-faire` / `en-retard` (**seul le mandat le plus récent**, pour ne pas alerter sur les anciens mandats repris de 4D), sinon `non-renseignee`. `Echeance` = AG (sinon début) + 3 mois, fin de mois ramenée au dernier jour.
+  - Écran : colonne « Déclaration » de la liste, alerte en tête (orange à faire, rouge en retard, bouton « Ouvrir le mandat »), dates « Déclaré le » et « Récépissé du » dans la fiche avec l'état.
+  - Le récépissé lui-même se range dans les documents du mandat. Les modifications des statuts (autre déclaration) ne sont pas suivies.
 - Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
 
 ## Ordre de travail prévu

@@ -26,6 +26,7 @@ import type { CandidatBureau, FicheMandat, Personne } from './types';
 import { periodeMandat } from './types';
 import { FenetreDirigeants } from './Dirigeants';
 import { DocumentsMandat } from './DocumentsMandat';
+import { EtatDeclaration } from './EtatDeclaration';
 import { FenetreDeclaration } from './FenetreDeclaration';
 import type { LigneEmargement, ReglagesEmargement } from './Emargement';
 import { estAssembleeGenerale, imprimerEmargement } from './Emargement';
@@ -36,6 +37,8 @@ interface SaisieMandat {
   DateFin: string | null;
   DateAG: string | null;
   Description: string;
+  DateDeclaration: string | null;
+  DateRecepisse: string | null;
 }
 
 const VIDE: SaisieMandat = {
@@ -43,6 +46,8 @@ const VIDE: SaisieMandat = {
   DateFin: null,
   DateAG: null,
   Description: '',
+  DateDeclaration: null,
+  DateRecepisse: null,
 };
 
 /** Fiche d'un mandat (« Edition du bureau / comité » de 4D) : dates, description et personnes. */
@@ -171,6 +176,11 @@ export function FicheMandatFenetre({
         requiredMark={false}
         initialValues={VIDE}
         onFinish={enregistrer}
+        // Le message du récépissé dépend de la déclaration : revu dès qu'elle change
+        onValuesChange={(changees: Partial<SaisieMandat>) => {
+          if ('DateDeclaration' in changees)
+            void form.validateFields(['DateRecepisse']).catch(() => undefined);
+        }}
         disabled={!!id && !fiche}
       >
         <Row gutter={16}>
@@ -218,6 +228,47 @@ export function FicheMandatFenetre({
             maxLength={2000}
           />
         </Form.Item>
+        <Typography.Text strong>
+          Déclaration du changement de dirigeants{' '}
+          {fiche && <EtatDeclaration mandat={fiche} />}
+        </Typography.Text>
+        <Typography.Paragraph type="secondary" style={{ marginBlock: 4 }}>
+          Dans les 3 mois qui suivent l'AG, en ligne ou en préfecture (au
+          tribunal en Alsace-Moselle). Rien à déclarer si les personnes et les
+          fonctions sont les mêmes qu'au mandat précédent, sauf en
+          Alsace-Moselle.
+        </Typography.Paragraph>
+        <Row gutter={16}>
+          <Col xs={24} sm={8}>
+            <ChampDate name="DateDeclaration" label="Déclaré le" />
+          </Col>
+          <Col xs={24} sm={8}>
+            <ChampDate
+              name="DateRecepisse"
+              label="Récépissé du"
+              dependencies={['DateDeclaration']}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator: (_regle, recu: string | null) => {
+                    const declare = getFieldValue('DateDeclaration') as
+                      string | null;
+                    if (recu && !declare)
+                      return Promise.reject(
+                        new Error('Indiquez d’abord la date de déclaration'),
+                      );
+                    return recu && declare && recu < declare
+                      ? Promise.reject(
+                          new Error(
+                            'Le récépissé ne peut pas précéder la déclaration',
+                          ),
+                        )
+                      : Promise.resolve();
+                  },
+                }),
+              ]}
+            />
+          </Col>
+        </Row>
         <Flex justify="end">
           <Button
             type="primary"
@@ -225,7 +276,7 @@ export function FicheMandatFenetre({
             icon={ICONES.enregistrer}
             loading={envoi}
           >
-            {fiche ? 'Enregistrer les dates' : 'Créer le mandat'}
+            {fiche ? 'Enregistrer' : 'Créer le mandat'}
           </Button>
         </Flex>
       </Form>

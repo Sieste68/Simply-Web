@@ -44,6 +44,18 @@ export class MandatDto {
   @IsString()
   @MaxLength(2000)
   Description?: string;
+
+  /** Déclaration du changement ; absente : inchangée, null : effacée. */
+  @IsOptional()
+  @ValidateIf((_, valeur) => valeur !== null)
+  @DateJour()
+  DateDeclaration?: string | null;
+
+  /** Récépissé reçu ; absent : inchangé, null : effacé. */
+  @IsOptional()
+  @ValidateIf((_, valeur) => valeur !== null)
+  @DateJour()
+  DateRecepisse?: string | null;
 }
 
 /** Nouveau mandat recopié du plus récent. */

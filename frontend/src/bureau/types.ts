@@ -9,7 +9,21 @@ export interface Mandat {
   NbPersonnes: number;
   /** Mandats dont les dates se chevauchent avec celui-ci. */
   Chevauchements: string[];
+  /** Déclaration du changement de dirigeants et récépissé (AAAA-MM-JJ). */
+  DateDeclaration: string | null;
+  DateRecepisse: string | null;
+  EtatDeclaration: EtatDeclaration;
+  /** Dernier jour du délai de 3 mois (AG, sinon début, plus 3 mois). */
+  Echeance: string | null;
 }
+
+export type EtatDeclaration =
+  | 'recue'
+  | 'declaree'
+  | 'sans-objet'
+  | 'a-faire'
+  | 'en-retard'
+  | 'non-renseignee';
 
 export interface Personne {
   PK_UUID: string;
