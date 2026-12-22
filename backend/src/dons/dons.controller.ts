@@ -1,3 +1,5 @@
+import { GraphiqueDonsService } from './graphique-dons.service';
+import type { TotauxDons } from './graphique-dons.service';
 import {
   Body,
   Controller,
@@ -34,6 +36,7 @@ export class DonsController {
     private readonly dons: DonsService,
     private readonly recus: RecusService,
     private readonly sceaux: SceauxRecusService,
+    private readonly graphique: GraphiqueDonsService,
   ) {}
 
   @Get()
@@ -51,6 +54,12 @@ export class DonsController {
   @Get('recus-periode')
   groupes(@Query() dto: PeriodeRecusDto): Promise<GroupeRecu[]> {
     return this.recus.groupes(dto.du, dto.au);
+  }
+
+  /** Totaux par saison de gestion et par nature, pour le graphique. */
+  @Get('totaux-saisons')
+  totaux(): Promise<TotauxDons> {
+    return this.graphique.totaux();
   }
 
   /** Contrôle des sceaux des reçus fiscaux, en lecture seule. */

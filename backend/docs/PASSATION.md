@@ -331,7 +331,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Mouvements vérifiés et règlements compris ; variantes de casse et d'accents réunies ; code d'arrivée déjà utilisé : 409 sans `Fusion`. Trace XData « Renommage imputation »,
   avec l'ancien code de chaque ligne. Les mouvements vérifiés dans 4D et renommés ici ne seraient plus contrôlables dans 4D (son sceau contient l'imputation).
 - **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
-  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres de 4D : pas faits. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
+  5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphique des dons : fait (voir Dons) ; graphique des membres de 4D : pas fait. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
 
 ## Module Dons (étapes 1 à 3 faites, `src/dons`)
 - Lire `docs/ANALYSE_DONS.md` : cadre légal, décisions A à G (21/12/2026), étapes.
@@ -402,6 +402,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     avancement « n sur N » et compte à rebours de la pause ; arrêt à la première erreur ou à la demande. Essayé avec 31 messages (faux serveur) : 89 s pour 30, 30 s de pause.
     **Compteur** dans la liste des dons : « N reçus fiscaux pas encore envoyés par e-mail » (12 derniers mois, adresse présente, jamais partis), avec un bouton d'envoi ;
     la fenêtre s'ouvre sur la même période. Pas de file d'attente côté serveur : fenêtre fermée ou page quittée = envoi interrompu (les partis restent notés).
+- **Graphique** (22/12/2026, `graphique-dons.service.ts`, `GET /dons/totaux-saisons` ; 4D : par année civile) : bouton « Graphique » de la liste des dons, fenêtre commune
+  `frontend/src/graphiques`. Par saison de gestion (date du don) : particuliers et entreprises, total dans le tableau ; par nature. Avec ou sans reçu ; dons annulés
+  exclus (mouvement de caisse compensé) ; `Nombre` renvoyé mais non affiché (les tableaux sont en euros).
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).

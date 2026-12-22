@@ -253,6 +253,67 @@ describe('Dons (e2e)', () => {
     expect((await creer()).ID_Don).toBe('00002');
   });
 
+  it('totalise les dons par saison et par nature, sans les dons annulés', async () => {
+    expect(
+      (await appel('get', '/dons/totaux-saisons').expect(200)).body,
+    ).toEqual({ DebutSaison: 1, Saisons: [], Natures: [] });
+    await creer({ DateDuDon: '2025-12-15', Montant: 10.1 });
+    await creer({ DateDuDon: '2026-03-10', Montant: 20.2 });
+    await creer({
+      DateDuDon: '2026-03-12',
+      Montant: 30,
+      Nature: 'frais',
+      TypePaiement: '',
+      NumeroCheque: '',
+    });
+    await creer({
+      Entreprise: true,
+      Nom: 'Acme',
+      Prenom: '',
+      FormeJuridique: 'SARL',
+      SIREN: '732829320',
+      DateDuDon: '2026-04-01',
+      Montant: 100,
+    });
+    // Annulé : mouvement vérifié puis compensé
+    const annule = await creer({ DateDuDon: '2026-05-01', Montant: 999 });
+    const m = (await caisse()).find((l) => l.ReglementUUID === annule.PK_UUID)!;
+    await appel('post', '/caisse/verification', {
+      Mouvements: [m.PK_UUID],
+      Total: 999,
+    }).expect(204);
+    await appel('post', `/dons/${annule.PK_UUID}/annulation`, {
+      Motif: 'Chèque refusé',
+    }).expect(200);
+
+    expect(
+      (await appel('get', '/dons/totaux-saisons').expect(200)).body,
+    ).toEqual({
+      DebutSaison: 1,
+      Saisons: [
+        { Annee: 2025, Particuliers: 10.1, Entreprises: 0, Nombre: 1 },
+        { Annee: 2026, Particuliers: 50.2, Entreprises: 100, Nombre: 3 },
+      ],
+      Natures: [
+        { Annee: 2025, Nature: 'numeraire', Montant: 10.1 },
+        { Annee: 2026, Nature: 'frais', Montant: 30 },
+        { Annee: 2026, Nature: 'numeraire', Montant: 120.2 },
+      ],
+    });
+
+    // Saison de septembre à août : décembre 2025 et mars 2026 se rejoignent
+    const { body: options } = await appel('get', '/parametres/options');
+    await appel('put', '/parametres/options', {
+      ...options,
+      DebutSaison: 9,
+    }).expect(200);
+    expect(
+      (await appel('get', '/dons/totaux-saisons').expect(200)).body.Saisons,
+    ).toEqual([
+      { Annee: 2025, Particuliers: 60.3, Entreprises: 100, Nombre: 4 },
+    ]);
+  });
+
   it('fige un don vérifié en caisse, puis l’annule par un mouvement inverse', async () => {
     const don = await creer();
     const [m] = await caisse();

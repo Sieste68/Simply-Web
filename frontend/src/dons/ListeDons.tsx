@@ -28,13 +28,21 @@ import { FenetreRecu } from './FenetreRecu';
 import { libelleForme, libelleNature, nomDonateur } from './libelles';
 import { Recapitulatif } from './Recapitulatif';
 import { EnvoiRecus } from './EnvoiRecus';
+import { Graphique } from './Graphique';
 import { RecusPeriode } from './RecusPeriode';
 import { douzeDerniersMois } from './rythmeEnvois';
 import { Registre } from './Registre';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
-  | { genre: 'recusPeriode' | 'recapitulatif' | 'registre' | 'envoiRecus' }
+  | {
+      genre:
+        | 'recusPeriode'
+        | 'recapitulatif'
+        | 'registre'
+        | 'envoiRecus'
+        | 'graphique';
+    }
   | { genre: 'retrait' | 'annulation' | 'recu' | 'annulationRecu'; don: Don };
 
 /** Ce que l'écran des réglages des reçus signale. */
@@ -106,6 +114,12 @@ export function ListeDons() {
           Dons
         </Typography.Title>
         <Flex gap={8} wrap>
+          <Button
+            icon={ICONES.graphique}
+            onClick={() => setFenetre({ genre: 'graphique' })}
+          >
+            Graphique
+          </Button>
           <Button
             icon={ICONES.exporter}
             disabled={chargement || !affiches.length}
@@ -438,6 +452,7 @@ export function ListeDons() {
       {fenetre?.genre === 'recapitulatif' && (
         <Recapitulatif surFermeture={fermer} />
       )}
+      {fenetre?.genre === 'graphique' && <Graphique surFermeture={fermer} />}
       {fenetre?.genre === 'envoiRecus' && (
         <EnvoiRecus
           surFermeture={() => {
