@@ -422,6 +422,66 @@ describe('Envois et sceaux (e2e)', () => {
       expect(smtp.messages).toHaveLength(1);
     });
 
+    it('liste les reçus en vigueur à envoyer, avec adresse et dernier envoi', async () => {
+      await reglerRecus();
+      const periode = `du=${AN}-01-01&au=${AN}-12-31`;
+      expect(
+        (await appel('get', `/dons/recus/envois?${periode}`).expect(200)).body,
+      ).toEqual({ MessagerieReglee: false, Recus: [] });
+      await reglerMessagerie();
+      const d1 = await don();
+      const d2 = await don({
+        DateDuDon: '2026-05-01',
+        Email: 'paul.martin@exemple.fr',
+      });
+      const sans = await don({ Nom: 'Durand', Email: '' });
+      const annule = await don({ Nom: 'Leroy' });
+      await appel('post', '/dons/recus-periode', {
+        Dons: [d1.PK_UUID, d2.PK_UUID],
+      }).expect(200);
+      for (const d of [sans, annule]) {
+        await appel('post', `/dons/${d.PK_UUID}/recu`).expect(200);
+      }
+      await appel('post', `/dons/${annule.PK_UUID}/recu/annulation`, {
+        Motif: 'Erreur',
+      }).expect(200);
+      const lire = async () =>
+        (await appel('get', `/dons/recus/envois?${periode}`).expect(200))
+          .body as {
+          MessagerieReglee: boolean;
+          Recus: { Numero: string; Don: string; Email: string }[];
+        };
+      const avant = await lire();
+      expect(avant.MessagerieReglee).toBe(true);
+      // Reçu annulé absent ; adresse du don le plus récent
+      expect(avant.Recus).toEqual([
+        expect.objectContaining({
+          Numero: `${AN}-00001`,
+          Donateur: 'MARTIN Paul',
+          Montant: 160,
+          Don: d2.PK_UUID,
+          Email: 'paul.martin@exemple.fr',
+          DernierEnvoi: null,
+        }),
+        expect.objectContaining({
+          Numero: `${AN}-00002`,
+          Don: sans.PK_UUID,
+          Email: '',
+        }),
+      ]);
+      await appel('post', `/dons/${d2.PK_UUID}/recu/envoi`, {
+        ...MESSAGE,
+        Destinataire: 'paul.martin@exemple.fr',
+      }).expect(200);
+      expect((await lire()).Recus[0]).toMatchObject({
+        DernierEnvoi: expect.stringMatching(/^\d{4}-\d\d-\d\d$/),
+      });
+      await appel(
+        'get',
+        `/dons/recus/envois?du=${AN}-12-31&au=${AN}-01-01`,
+      ).expect(400);
+    });
+
     it('un reçu annuel garde un seul historique, quel que soit le don choisi', async () => {
       await reglerRecus();
       await reglerMessagerie();

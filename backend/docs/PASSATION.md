@@ -395,7 +395,13 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   - **Envoi par e-mail** (22/12/2026) : `GET`, `POST /dons/:id/recu/envoi` (le don ; son reçu en vigueur part). Adresse : `Email` du don. Trace `Messages` avec
     `MembreUUID` nul si le donateur n'est pas membre, `RefUUID` = reçu (historique commun aux dons d'un reçu annuel). Reçu annulé : refusé, aussi s'il l'est
     pendant l'envoi (verrou). Lettre type `MailRecu` (absente de 4D), sinon remerciement court. Bouton « Envoyer » sous le numéro du reçu dans la liste.
-    Pas d'envoi groupé des reçus annuels (à proposer si besoin).
+    **Envoi groupé** (22/12/2026) : `GET /dons/recus/envois` (`du`, `au` : délivrance, un an au plus) donne les reçus en vigueur, l'adresse du don le plus
+    récent (`cerfaDon.Email`) et le dernier envoi réussi. Fenêtre « Envoyer les reçus » de la liste des dons (`dons/EnvoiRecus.tsx`) : cochés d'office ceux qui ont
+    une adresse et ne sont jamais partis ; l'envoi passe par la route d'un seul reçu (même texte, trace, refus si annulé), un à la fois.
+    **Rythme** (demandé le 22/12/2026, `dons/rythmeEnvois.ts`) : 3 s entre deux messages, pause de 30 s après chaque série de 30 ; durée annoncée avant l'envoi ;
+    avancement « n sur N » et compte à rebours de la pause ; arrêt à la première erreur ou à la demande. Essayé avec 31 messages (faux serveur) : 89 s pour 30, 30 s de pause.
+    **Compteur** dans la liste des dons : « N reçus fiscaux pas encore envoyés par e-mail » (12 derniers mois, adresse présente, jamais partis), avec un bouton d'envoi ;
+    la fenêtre s'ouvre sur la même période. Pas de file d'attente côté serveur : fenêtre fermée ou page quittée = envoi interrompu (les partis restent notés).
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).

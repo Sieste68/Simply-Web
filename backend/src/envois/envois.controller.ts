@@ -1,6 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { PeriodeRecusDto } from '../dons/dto/dons.dto';
 import { EnvoyerDocumentDto } from './dto/envois.dto';
-import type { Envoi, PreparationEnvoi } from './envois.service';
+import type { Envoi, PreparationEnvoi, RecuAEnvoyer } from './envois.service';
 import { EnvoisService } from './envois.service';
 
 @Controller()
@@ -34,6 +43,14 @@ export class EnvoisController {
     @Body() dto: EnvoyerDocumentDto,
   ): Promise<Envoi[]> {
     return this.service.envoyer('devis', id, dto);
+  }
+
+  /** Reçus en vigueur d'une période, pour l'envoi groupé (deux segments : `GET dons/:id` ne la capte pas). */
+  @Get('dons/recus/envois')
+  recusAEnvoyer(
+    @Query() { du, au }: PeriodeRecusDto,
+  ): Promise<{ MessagerieReglee: boolean; Recus: RecuAEnvoyer[] }> {
+    return this.service.recusAEnvoyer(du, au);
   }
 
   /** Reçu fiscal en vigueur du don (reçu annuel compris). */

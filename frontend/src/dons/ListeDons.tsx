@@ -27,12 +27,14 @@ import { FenetreDon } from './FenetreDon';
 import { FenetreRecu } from './FenetreRecu';
 import { libelleForme, libelleNature, nomDonateur } from './libelles';
 import { Recapitulatif } from './Recapitulatif';
+import { EnvoiRecus } from './EnvoiRecus';
 import { RecusPeriode } from './RecusPeriode';
+import { douzeDerniersMois } from './rythmeEnvois';
 import { Registre } from './Registre';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
-  | { genre: 'recusPeriode' | 'recapitulatif' | 'registre' }
+  | { genre: 'recusPeriode' | 'recapitulatif' | 'registre' | 'envoiRecus' }
   | { genre: 'retrait' | 'annulation' | 'recu' | 'annulationRecu'; don: Don };
 
 /** Ce que l'écran des réglages des reçus signale. */
@@ -50,10 +52,24 @@ export function ListeDons() {
   const [etatRecu, setEtatRecu] = useState<'sans' | 'avec'>();
   const [fenetre, setFenetre] = useState<Fenetre>();
   const [recus, setRecus] = useState<EtatRecus>();
+  /** Reçus des 12 derniers mois qui ont une adresse e-mail et ne sont jamais partis. */
+  const [nonEnvoyes, setNonEnvoyes] = useState(0);
   const { lignes, chargement, erreur, recharger } = useListe<Don>(
     '/dons',
     recherche ? { recherche } : {},
   );
+
+  // Relu avec la liste : après une délivrance, une annulation ou un envoi
+  useEffect(() => {
+    appeler<{ Recus: { Email: string; DernierEnvoi: string | null }[] }>(
+      'GET',
+      `/dons/recus/envois?${new URLSearchParams(douzeDerniersMois()).toString()}`,
+    )
+      .then(({ Recus }) =>
+        setNonEnvoyes(Recus.filter((r) => r.Email && !r.DernierEnvoi).length),
+      )
+      .catch(() => setNonEnvoyes(0));
+  }, [lignes]);
 
   useEffect(() => {
     appeler<EtatRecus>('GET', '/parametres/recus-fiscaux')
@@ -114,6 +130,12 @@ export function ListeDons() {
             onClick={() => setFenetre({ genre: 'recusPeriode' })}
           >
             Reçus annuels
+          </Button>
+          <Button
+            icon={ICONES.envoyer}
+            onClick={() => setFenetre({ genre: 'envoiRecus' })}
+          >
+            Envoyer les reçus
           </Button>
           <Button
             type="primary"
@@ -179,6 +201,29 @@ export function ListeDons() {
           type="error"
           showIcon
           title={erreur}
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {nonEnvoyes > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          role="status"
+          title={
+            nonEnvoyes > 1
+              ? `${nonEnvoyes} reçus fiscaux pas encore envoyés par e-mail`
+              : '1 reçu fiscal pas encore envoyé par e-mail'
+          }
+          description="Reçus des 12 derniers mois dont le donateur a une adresse e-mail."
+          action={
+            <Button
+              size="small"
+              icon={ICONES.envoyer}
+              onClick={() => setFenetre({ genre: 'envoiRecus' })}
+            >
+              Envoyer les reçus
+            </Button>
+          }
           style={{ marginBottom: 16 }}
         />
       )}
@@ -392,6 +437,14 @@ export function ListeDons() {
       )}
       {fenetre?.genre === 'recapitulatif' && (
         <Recapitulatif surFermeture={fermer} />
+      )}
+      {fenetre?.genre === 'envoiRecus' && (
+        <EnvoiRecus
+          surFermeture={() => {
+            fermer();
+            recharger();
+          }}
+        />
       )}
       {fenetre?.genre === 'recusPeriode' && (
         <RecusPeriode

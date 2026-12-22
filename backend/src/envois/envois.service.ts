@@ -42,6 +42,23 @@ export interface PreparationEnvoi {
   Envois: Envoi[];
 }
 
+/** Reçu en vigueur à envoyer en nombre (reçus annuels). */
+export interface RecuAEnvoyer {
+  /** Le reçu. */
+  PK_UUID: string;
+  Numero: string;
+  DateEmission: string;
+  Donateur: string;
+  Entreprise: boolean;
+  Montant: number;
+  /** Don le plus récent du reçu : identifiant des routes d'envoi, et adresse e-mail. */
+  Don: string;
+  /** Vide : pas d'adresse dans le don, rien ne peut partir. */
+  Email: string;
+  /** Dernier envoi réussi (AAAA-MM-JJ), null si jamais envoyé. */
+  DernierEnvoi: string | null;
+}
+
 interface DocumentAEnvoyer {
   /** Null : donateur qui n'est pas membre. */
   MembreUUID: string | null;
@@ -92,6 +109,67 @@ export class EnvoisService {
         ].join('\n\n'),
       PieceJointe: `${document.Titre}.pdf`,
       Envois,
+    };
+  }
+
+  /**
+   * Reçus en vigueur délivrés pendant la période, pour l'envoi groupé (demandé le 22/12/2026).
+   * L'envoi lui-même passe par `envoyer`, un reçu à la fois : mêmes contrôles, même trace.
+   */
+  async recusAEnvoyer(
+    du: string,
+    au: string,
+  ): Promise<{ MessagerieReglee: boolean; Recus: RecuAEnvoyer[] }> {
+    const [registre, MessagerieReglee] = await Promise.all([
+      this.recus.registre(du, au),
+      this.messagerie.estReglee(),
+    ]);
+    const valables = registre.filter((r) => !r.Annulation);
+    const recus = await this.prisma.recusFiscaux.findMany({
+      where: { Numero: { in: valables.map((r) => r.Numero) } },
+      select: { PK_UUID: true, Numero: true },
+    });
+    const ids = recus.map((r) => r.PK_UUID);
+    const [dons, messages] = await Promise.all([
+      this.prisma.donateurs.findMany({
+        where: { RecuUUID: { in: ids } },
+        // Adresse rangée dans `cerfaDon` (format web)
+        select: { PK_UUID: true, RecuUUID: true, cerfaDon: true },
+        // Coordonnées du don le plus récent, comme sur le reçu
+        orderBy: [{ DateDuDon: 'desc' }, { PK_UUID: 'desc' }],
+      }),
+      this.prisma.messages.findMany({
+        where: { RefUUID: { in: ids }, EnvoiRealise: true },
+        select: { RefUUID: true, DateEnvoi: true },
+        orderBy: [{ DateEnvoi: 'desc' }, { HeureEnvoi: 'desc' }],
+      }),
+    ]);
+    return {
+      MessagerieReglee,
+      Recus: valables.flatMap((r) => {
+        const PK_UUID = recus.find((x) => x.Numero === r.Numero)?.PK_UUID;
+        const don = dons.find((d) => d.RecuUUID === PK_UUID);
+
+        // Reçu sans don rattaché : signalé par le contrôle des sceaux
+        if (!PK_UUID || !don) {
+          return [];
+        }
+
+        const envoi = messages.find((m) => m.RefUUID === PK_UUID);
+        return [
+          {
+            PK_UUID,
+            Numero: r.Numero,
+            DateEmission: r.DateEmission,
+            Donateur: r.Donateur,
+            Entreprise: r.Entreprise,
+            Montant: r.Montant,
+            Don: don.PK_UUID,
+            Email: lireEmail(don.cerfaDon),
+            DernierEnvoi: envoi?.DateEnvoi ? ecrireDate(envoi.DateEnvoi) : null,
+          },
+        ];
+      }),
     };
   }
 
@@ -302,4 +380,10 @@ function exigerEnvoyable<
   if (!document.MembreUUID || !document.NomClient) {
     throw clientSupprime();
   }
+}
+
+/** Adresse e-mail d'un don, dans `cerfaDon` ; vide si absente. */
+function lireEmail(cerfaDon: unknown): string {
+  const email = (cerfaDon as { Email?: unknown } | null)?.Email;
+  return typeof email === 'string' ? email : '';
 }
