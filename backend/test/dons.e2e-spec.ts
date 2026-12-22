@@ -935,6 +935,48 @@ describe('Dons (e2e)', () => {
         ).expect(400);
       });
 
+      it('tient le registre des reçus, annulés compris, dans l’ordre', async () => {
+        await pret();
+        const a = await creer();
+        const m1 = await creer({ Nom: 'Martin', DateDuDon: '2026-02-01' });
+        const m2 = await creer({ Nom: 'Martin', DateDuDon: '2026-03-01' });
+        await emettre(a.PK_UUID, 200);
+        await delivrer([m1, m2], 200);
+        await appel('post', `/dons/${a.PK_UUID}/recu/annulation`, {
+          Motif: 'Nom mal écrit',
+        }).expect(200);
+        const { body } = await appel(
+          'get',
+          `/dons/registre-recus?du=${AN}-01-01&au=${AN}-12-31`,
+        ).expect(200);
+        expect(body).toEqual([
+          {
+            Numero: `${AN}-00001`,
+            DateEmission: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+            Entreprise: false,
+            Donateur: 'DUPONT Marie-Anne',
+            Dons: [a.ID_Don],
+            Montant: 50,
+            Annulation: {
+              Date: expect.any(String),
+              Par: 'JD',
+              Motif: 'Nom mal écrit',
+            },
+          },
+          expect.objectContaining({
+            Numero: `${AN}-00002`,
+            Donateur: 'MARTIN Marie-Anne',
+            Dons: [m1.ID_Don, m2.ID_Don],
+            Montant: 100,
+            Annulation: null,
+          }),
+        ]);
+        await appel(
+          'get',
+          `/dons/registre-recus?du=${AN + 1}-01-01&au=${AN + 1}-12-31`,
+        ).expect(200, []);
+      });
+
       it('refuse une liste vide ou un identifiant inconnu', async () => {
         await delivrer([], 400);
         await appel('post', '/dons/recus-periode', { Dons: ['x'] }).expect(400);

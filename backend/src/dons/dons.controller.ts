@@ -15,7 +15,7 @@ import { enTeteTelechargement } from '../fichiers/fichiers.regles';
 import type { Don } from './dons.service';
 import { DonsService } from './dons.service';
 import { RecusService } from './recus.service';
-import type { GroupeRecu, Recapitulatif } from './recus.service';
+import type { GroupeRecu, LigneRegistre, Recapitulatif } from './recus.service';
 import {
   AnnulerDonDto,
   ApercuGroupeDto,
@@ -48,6 +48,12 @@ export class DonsController {
   @Get('recus-periode')
   groupes(@Query() dto: PeriodeRecusDto): Promise<GroupeRecu[]> {
     return this.recus.groupes(dto.du, dto.au);
+  }
+
+  /** Reçus émis pendant la période, annulés compris, dans l'ordre des numéros. */
+  @Get('registre-recus')
+  registre(@Query() dto: PeriodeRecusDto): Promise<LigneRegistre[]> {
+    return this.recus.registre(dto.du, dto.au);
   }
 
   /** Chiffres de la déclaration annuelle des dons (article 222 bis du CGI). */

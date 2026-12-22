@@ -443,3 +443,15 @@ export interface Recapitulatif {
   SansRecu: { Dons: number; Montant: number };
   HorsPeriode: string[];
 }
+
+/** Ligne du registre des reçus fiscaux, annulés compris. */
+export interface LigneRegistre {
+  Numero: string;
+  DateEmission: string;
+  Entreprise: boolean;
+  Donateur: string;
+  /** Numéros des dons couverts. */
+  Dons: string[];
+  Montant: number;
+  Annulation: { Date: string; Par: string; Motif: string } | null;
+}

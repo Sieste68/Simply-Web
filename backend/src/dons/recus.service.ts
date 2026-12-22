@@ -218,6 +218,42 @@ export class RecusService {
     };
   }
 
+  /**
+   * Registre des reçus émis pendant la période, dans l'ordre des numéros, annulés compris : la suite doit être sans trou
+   * (pièces à garder six ans, article L. 102 E du livre des procédures fiscales).
+   */
+  async registre(du: string, au: string): Promise<LigneRegistre[]> {
+    exigerPeriode(du, au);
+    const recus = await this.prisma.recusFiscaux.findMany({
+      where: { DateEmission: { gte: new Date(du), lte: new Date(au) } },
+      orderBy: { Rang: 'asc' },
+    });
+    return recus.map((r) => {
+      const contenu = r.Contenu as unknown as ContenuRecu;
+      const annulation = r.Annulation as { Par: string; Motif: string } | null;
+      return {
+        Numero: r.Numero,
+        DateEmission: ecrireDate(r.DateEmission),
+        Entreprise: r.Entreprise,
+        Donateur: [
+          contenu.Donateur.Nom,
+          contenu.Modele === '11580*05' ? contenu.Donateur.Prenom : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+        Dons: (contenu.Dons ?? []).map((d) => d.ID_Don),
+        Montant: r.Montant.toNumber(),
+        Annulation: r.DateAnnulation
+          ? {
+              Date: ecrireDate(r.DateAnnulation),
+              Par: annulation?.Par ?? '',
+              Motif: annulation?.Motif ?? '',
+            }
+          : null,
+      };
+    });
+  }
+
   /** Un seul reçu pour plusieurs dons d'un même donateur ; renvoie son numéro. */
   async emettreGroupe(ids: string[], par: string): Promise<{ Numero: string }> {
     return { Numero: await this.delivrer(ids, par) };
@@ -782,4 +818,16 @@ export interface Recapitulatif {
   SansRecu: { Dons: number; Montant: number };
   /** Reçus qui couvrent aussi des dons d'avant ou d'après la période. */
   HorsPeriode: string[];
+}
+
+/** Ligne du registre des reçus fiscaux. */
+export interface LigneRegistre {
+  Numero: string;
+  DateEmission: string;
+  Entreprise: boolean;
+  Donateur: string;
+  /** Numéros des dons couverts. */
+  Dons: string[];
+  Montant: number;
+  Annulation: { Date: string; Par: string; Motif: string } | null;
 }

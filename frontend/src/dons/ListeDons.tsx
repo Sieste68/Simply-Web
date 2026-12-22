@@ -27,10 +27,11 @@ import { FenetreRecu } from './FenetreRecu';
 import { libelleForme, libelleNature, nomDonateur } from './libelles';
 import { Recapitulatif } from './Recapitulatif';
 import { RecusPeriode } from './RecusPeriode';
+import { Registre } from './Registre';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
-  | { genre: 'recusPeriode' | 'recapitulatif' }
+  | { genre: 'recusPeriode' | 'recapitulatif' | 'registre' }
   | { genre: 'retrait' | 'annulation' | 'recu' | 'annulationRecu'; don: Don };
 
 /** Ce que l'écran des réglages des reçus signale. */
@@ -45,6 +46,7 @@ export function ListeDons() {
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [annee, setAnnee] = useState<number>();
+  const [etatRecu, setEtatRecu] = useState<'sans' | 'avec'>();
   const [fenetre, setFenetre] = useState<Fenetre>();
   const [recus, setRecus] = useState<EtatRecus>();
   const { lignes, chargement, erreur, recharger } = useListe<Don>(
@@ -70,9 +72,11 @@ export function ListeDons() {
         .sort((a, b) => b - a),
     [lignes],
   );
-  const affiches = annee
-    ? lignes.filter((d) => d.DateDuDon?.startsWith(String(annee)))
-    : lignes;
+  const affiches = lignes.filter(
+    (d) =>
+      (!annee || d.DateDuDon?.startsWith(String(annee))) &&
+      (!etatRecu || (etatRecu === 'avec' ? !!d.Recu : !d.Recu && !d.Annule)),
+  );
   const comptes = affiches.filter((d) => !d.Annule);
   const total = (dons: Don[]) =>
     dons.reduce((s, d) => s + Math.round(d.Montant * 100), 0) / 100;
@@ -91,6 +95,12 @@ export function ListeDons() {
             onClick={() => exporter(affiches)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.imprimer}
+            onClick={() => setFenetre({ genre: 'registre' })}
+          >
+            Registre
           </Button>
           <Button
             icon={ICONES.imprimer}
@@ -122,6 +132,18 @@ export function ListeDons() {
           options={annees.map((a) => ({ value: a, label: String(a) }))}
           value={annee}
           onChange={setAnnee}
+        />
+        <Select
+          allowClear
+          aria-label="Reçu fiscal"
+          placeholder="Avec ou sans reçu"
+          style={{ width: 180 }}
+          options={[
+            { value: 'sans', label: 'Sans reçu' },
+            { value: 'avec', label: 'Reçu délivré' },
+          ]}
+          value={etatRecu}
+          onChange={setEtatRecu}
         />
         <Input.Search
           allowClear
@@ -191,7 +213,7 @@ export function ListeDons() {
         }}
         locale={{
           emptyText:
-            recherche || annee
+            recherche || annee || etatRecu
               ? 'Aucun résultat pour ces critères'
               : 'Aucun don enregistré',
         }}
@@ -356,6 +378,9 @@ export function ListeDons() {
           },
         ]}
       />
+      {fenetre?.genre === 'registre' && (
+        <Registre annee={annee} surFermeture={fermer} />
+      )}
       {fenetre?.genre === 'recapitulatif' && (
         <Recapitulatif surFermeture={fermer} />
       )}

@@ -78,7 +78,7 @@ sceaux chaînés, justificatifs, envoi par e-mail, export CSV, impression, graph
 
 ## Étapes
 1. ~~Réglages du reçu, puis dons : liste, saisie, lien membre, caisse~~ (fait le 21/12/2026). 2. Reçu des particuliers : émission, PDF, sceau, envoi, annulation.
-3. ~~Reçu des entreprises et reçu annuel~~ (faits le 21 et le 22/12/2026). 4. Bilan pour la déclaration (fait le 22/12/2026), registre, export, graphique.
+3. ~~Reçu des entreprises et reçu annuel~~ (faits le 21 et le 22/12/2026). 4. Bilan pour la déclaration et registre (faits le 22/12/2026), export, graphique.
 
 ## Décisions prises (21/12/2026) : tous les conseils acceptés
 - **A. Présentation** : reçu dessiné par le logiciel, toutes mentions reproduites, une page si possible, sans logo de l'État (conseillé), ou copie du formulaire officiel (deux pages, à refaire à chaque version).

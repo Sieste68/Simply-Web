@@ -384,7 +384,11 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     sans reçu (non comptés) et les reçus couvrant aussi des dons hors période (comptés une fois). Reçus annulés exclus. Écran « Récapitulatif » de la liste des dons :
     l'année dernière par défaut, saisons proposées si l'exercice n'est pas l'année civile, impression, délai et lien vers
     [la page de l'administration](https://www.impots.gouv.fr/professionnel/declaration-des-dons-et-recus).
-  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), registre, contrôle des sceaux des reçus (étape 4).
+  - **Registre** (22/12/2026 ; pièces à garder six ans, article L. 102 E du LPF) : bouton « Registre » de la liste des dons, pour une période (saisons proposées).
+    Registre des dons : imprimé par l'interface depuis `GET /dons` (du plus ancien au plus récent, caisse, reçu, annulés barrés, totaux). Registre des reçus :
+    `GET /dons/registre-recus` (`du`, `au` ; reçus émis dans la période, ordre des rangs, annulés avec date, initiales et motif), impression et export CSV ;
+    numéros absents de la suite signalés (par année). Liste des dons : filtre « Sans reçu » / « Reçu délivré ».
+  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), contrôle des sceaux des reçus.
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).
