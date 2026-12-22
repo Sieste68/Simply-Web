@@ -28,7 +28,13 @@ export function FenetreSaisie<T extends object>({
   /** En pixels ; celle d'Ant Design par défaut. */
   largeur?: number;
   /** Bouton de validation, si ce n'est pas un simple enregistrement. */
-  action?: { texte: string; icone: ReactNode; danger?: boolean };
+  action?: {
+    texte: string;
+    icone: ReactNode;
+    danger?: boolean;
+    /** Bouton grisé : l'action n'est pas encore possible. */
+    bloque?: boolean;
+  };
   children: ReactNode;
 }) {
   const [form] = Form.useForm<T>();
@@ -54,7 +60,11 @@ export function FenetreSaisie<T extends object>({
       title={titre}
       width={largeur}
       okText={action.texte}
-      okButtonProps={{ danger: action.danger, icon: action.icone }}
+      okButtonProps={{
+        danger: action.danger,
+        icon: action.icone,
+        disabled: action.bloque,
+      }}
       confirmLoading={envoi}
       onOk={() => form.submit()}
       onCancel={surFermeture}

@@ -106,6 +106,12 @@ export class RecusFiscauxService {
       );
     }
 
+    if (type?.IFI === 'non' && dto.Article978) {
+      throw new BadRequestException(
+        "Ce type d'organisme n'ouvre pas droit à la réduction d'IFI (article 978) : liste limitée par la loi",
+      );
+    }
+
     if (type && !type.Entreprises && dto.Article238) {
       throw new BadRequestException(
         "Ce type d'organisme ne figure pas sur le reçu des entreprises",
@@ -147,6 +153,10 @@ export function manques(
     ...(type?.Obligatoires ?? []).map((zone) => !fiche[zone] && LIBELLES[zone]),
     !(fiche.Article200 || fiche.Article978 || fiche.Article238) &&
       "l'article du code général des impôts",
+    // Réglage enregistré avant le contrôle du 22/12/2026
+    type?.IFI === 'non' &&
+      fiche.Article978 &&
+      "décocher l'article 978 (IFI), auquel ce type d'organisme n'ouvre pas droit",
     !fiche.SignataireNom && 'le nom du signataire',
     !fiche.SignataireQualite && 'la qualité du signataire',
     !fiche.DroitConfirme && 'la confirmation du droit aux reçus',

@@ -62,6 +62,49 @@ export class RecusService {
     return construireRecuFiscal(contenu, await this.lireImages());
   }
 
+  /**
+   * Ce qui empêcherait de délivrer le reçu, tout réuni, pour le montrer avant l'émission.
+   * `Apercu` : le spécimen peut être dessiné (seuls les réglages ou la caisse manquent).
+   */
+  async controle(
+    id: string,
+  ): Promise<{ Problemes: string[]; Apercu: boolean }> {
+    const reglages = await this.reglages.lire();
+    const don = await this.dons.lire(id);
+    const Problemes: string[] = [];
+
+    if (don.Recu) {
+      Problemes.push(`Ce don a déjà le reçu n° ${don.Recu.Numero}`);
+    }
+
+    if (reglages.Manques.length > 0) {
+      Problemes.push(
+        `À compléter dans Paramètres, Reçus fiscaux : ${reglages.Manques.join(', ')}`,
+      );
+    }
+
+    const caisse = nonVerifies([don]);
+
+    if (caisse) {
+      Problemes.push(caisse);
+    }
+
+    let Apercu = true;
+
+    try {
+      await this.contenu([don], reglages, '', aujourdhui());
+    } catch (erreur) {
+      if (!(erreur instanceof ConflictException)) {
+        throw erreur;
+      }
+
+      Problemes.push(erreur.message);
+      Apercu = false;
+    }
+
+    return { Problemes, Apercu };
+  }
+
   /** Délivre le reçu du don ; refusé si les réglages ou le don ne le permettent pas. */
   async emettre(id: string, par: string): Promise<Don> {
     await this.delivrer([id], par);
@@ -73,14 +116,7 @@ export class RecusService {
    * Chaque groupe dit ce qui empêcherait son reçu ; rien n'est enregistré.
    */
   async groupes(du: string, au: string): Promise<GroupeRecu[]> {
-    if (au < du) {
-      throw new BadRequestException('La fin de la période est avant son début');
-    }
-
-    if (au >= `${Number(du.slice(0, 4)) + 1}${du.slice(4)}`) {
-      throw new BadRequestException('La période dépasse un an');
-    }
-
+    exigerPeriode(du, au);
     const reglages = await this.reglages.lire();
     const dons = (await this.dons.periode(du, au)).filter(
       (d) => !d.Annule && !d.Recu,
@@ -97,7 +133,7 @@ export class RecusService {
     for (const liste of parDonateur.values()) {
       const tries = trier(liste);
       const dernier = tries[tries.length - 1];
-      let Probleme = '';
+      let Probleme = nonVerifies(tries);
 
       try {
         await this.contenu(tries, reglages, '', aujourdhui());
@@ -106,7 +142,7 @@ export class RecusService {
           throw erreur;
         }
 
-        Probleme = erreur.message;
+        Probleme ||= erreur.message;
       }
 
       groupes.push({
@@ -128,6 +164,58 @@ export class RecusService {
     }
 
     return groupes.sort((a, b) => a.Donateur.localeCompare(b.Donateur, 'fr'));
+  }
+
+  /**
+   * Chiffres de la déclaration annuelle (article 222 bis du CGI) : dons perçus pendant la période qui ont un reçu
+   * en vigueur, et nombre de ces reçus ; aucun nom. Signale ce qui fausserait la déclaration.
+   */
+  async recapitulatif(du: string, au: string): Promise<Recapitulatif> {
+    exigerPeriode(du, au);
+    const dons = (await this.dons.periode(du, au, true)).filter(
+      (d) => !d.Annule,
+    );
+    const avecRecu = dons.filter((d) => d.Recu);
+    const sansRecu = dons.filter((d) => !d.Recu);
+    const recus = await this.prisma.recusFiscaux.findMany({
+      where: {
+        PK_UUID: { in: [...new Set(avecRecu.map((d) => d.Recu!.PK_UUID))] },
+      },
+      select: { PK_UUID: true, Numero: true, Entreprise: true, Contenu: true },
+    });
+    const total = (liste: Don[]) =>
+      liste.reduce((t, d) => t + enCentimes(d.Montant), 0);
+    const partie = (entreprise: boolean) => {
+      const numeros = new Set(
+        recus.filter((r) => r.Entreprise === entreprise).map((r) => r.PK_UUID),
+      );
+      return {
+        Montant:
+          total(avecRecu.filter((d) => numeros.has(d.Recu!.PK_UUID))) / 100,
+        Recus: numeros.size,
+      };
+    };
+    const centimes = total(avecRecu);
+    return {
+      Du: du,
+      Au: au,
+      Montant: centimes / 100,
+      // Arrondi à l'euro le plus proche, comme le demande la déclaration
+      MontantDeclare: Math.round(centimes / 100),
+      Recus: recus.length,
+      Particuliers: partie(false),
+      Entreprises: partie(true),
+      SansRecu: { Dons: sansRecu.length, Montant: total(sansRecu) / 100 },
+      // Reçu d'une période plus large (entreprise) : compté une fois, seuls ses dons de la période s'additionnent
+      HorsPeriode: recus
+        .filter((r) =>
+          (r.Contenu as { Dons?: { Date: string }[] }).Dons?.some(
+            (d) => d.Date < du || d.Date > au,
+          ),
+        )
+        .map((r) => r.Numero)
+        .sort(),
+    };
   }
 
   /** Un seul reçu pour plusieurs dons d'un même donateur ; renvoie son numéro. */
@@ -173,6 +261,12 @@ export class RecusService {
             throw new ConflictException(
               "Ces dons ne sont pas tous du même donateur : un reçu n'en couvre qu'un",
             );
+          }
+
+          const caisse = nonVerifies(dons);
+
+          if (caisse) {
+            throw new ConflictException(caisse);
           }
 
           // Une seule émission à la fois : numéros et rangs sans trou ni doublon
@@ -449,6 +543,33 @@ export class RecusService {
   }
 }
 
+/**
+ * Don en argent passé en caisse : le reçu attend que le mouvement soit vérifié (argent réellement encaissé,
+ * chèque crédité), demandé le 22/12/2026. Sans mouvement (option `DonSansCaisse`, ou autre nature) : rien à attendre.
+ */
+function nonVerifies(dons: Don[]): string {
+  const attente = dons.filter((d) => d.Mouvement && !d.Mouvement.Verifie);
+
+  if (attente.length === 0) {
+    return '';
+  }
+
+  return attente.length === 1
+    ? `Le don n° ${attente[0].ID_Don} n'est pas encore vérifié en caisse : vérifier d'abord que l'argent est encaissé (Caisse, Vérifier)`
+    : `Dons pas encore vérifiés en caisse (n° ${attente.map((d) => d.ID_Don).join(', ')}) : vérifier d'abord que l'argent est encaissé (Caisse, Vérifier)`;
+}
+
+/** Période d'un an au plus, dans l'ordre. */
+function exigerPeriode(du: string, au: string): void {
+  if (au < du) {
+    throw new BadRequestException('La fin de la période est avant son début');
+  }
+
+  if (au >= `${Number(du.slice(0, 4)) + 1}${du.slice(4)}`) {
+    throw new BadRequestException('La période dépasse un an');
+  }
+}
+
 /** Numéro d'ordre AAAA-NNNNN : suite propre à l'année d'émission, reçus annulés compris. */
 async function numeroSuivant(
   tx: Prisma.TransactionClient,
@@ -643,4 +764,22 @@ export interface GroupeRecu {
   Montant: number;
   /** Ce qui empêche le reçu ; vide s'il peut être délivré. */
   Probleme: string;
+}
+
+/** Déclaration annuelle des dons (article 222 bis du CGI) ; montants en euros. */
+export interface Recapitulatif {
+  Du: string;
+  Au: string;
+  /** Dons perçus pendant la période et couverts par un reçu en vigueur. */
+  Montant: number;
+  /** À l'euro le plus proche : le chiffre à déclarer. */
+  MontantDeclare: number;
+  /** Reçus en vigueur délivrés pour ces dons. */
+  Recus: number;
+  Particuliers: { Montant: number; Recus: number };
+  Entreprises: { Montant: number; Recus: number };
+  /** Dons de la période sans reçu en vigueur : hors déclaration. */
+  SansRecu: { Dons: number; Montant: number };
+  /** Reçus qui couvrent aussi des dons d'avant ou d'après la période. */
+  HorsPeriode: string[];
 }

@@ -397,6 +397,7 @@ describe('Dons (e2e)', () => {
       [{ TypeOrganisme: 'presse' }, 'reçu des entreprises'],
       [{ TypeOrganisme: 'federationPME' }, 'reçu des particuliers'],
       [{ TypeOrganisme: 'utilitePublique', DateDecret: '2999-01-01' }, 'futur'],
+      [{ TypeOrganisme: 'loi1901', Article978: true }, 'IFI'],
     ])('refuse %j', async (corps, message) => {
       const { body } = await appel(
         'put',
@@ -449,11 +450,83 @@ describe('Dons (e2e)', () => {
         ...corps,
       }).expect(200);
     };
-    const emettre = (id: string) => appel('post', `/dons/${id}/recu`);
+    /** Vérifie en caisse tout ce qui ne l'est pas : un reçu l'exige pour un don en argent. */
+    const verifierCaisse = async () => {
+      const lignes = await prisma.caisse.findMany({
+        where: { Verifie: false, DateCloture: null },
+      });
+
+      if (lignes.length > 0) {
+        await appel('post', '/caisse/verification', {
+          Mouvements: lignes.map((l) => l.PK_UUID),
+          Total:
+            lignes.reduce(
+              (t, l) =>
+                t +
+                (l.Recette ? 1 : -1) *
+                  Math.round(l.MontantTTC.toNumber() * 100),
+              0,
+            ) / 100,
+        }).expect(204);
+      }
+    };
+    /** Vérifie la caisse, puis délivre ; renvoie la réponse, au statut attendu. */
+    const emettre = async (id: string, statut: number) => {
+      await verifierCaisse();
+      return appel('post', `/dons/${id}/recu`).expect(statut);
+    };
+
+    it('attend la vérification en caisse d’un don en argent, et le dit avant', async () => {
+      await pret();
+      const don = await creer();
+      const sansCaisse = await creer({
+        Nature: 'frais',
+        TypePaiement: '',
+        NumeroCheque: '',
+      });
+      const { body: controle } = await appel(
+        'get',
+        `/dons/${don.PK_UUID}/recu/controle`,
+      ).expect(200);
+      expect(controle).toEqual({
+        Problemes: [expect.stringContaining('pas encore vérifié en caisse')],
+        Apercu: true,
+      });
+      const refus = await appel('post', `/dons/${don.PK_UUID}/recu`).expect(
+        409,
+      );
+      expect(refus.body.message).toContain('pas encore vérifié en caisse');
+      // Frais de bénévole : rien en caisse, rien à attendre
+      expect(
+        (await appel('get', `/dons/${sansCaisse.PK_UUID}/recu/controle`)).body,
+      ).toEqual({ Problemes: [], Apercu: true });
+      await verifierCaisse();
+      expect(
+        (await appel('get', `/dons/${don.PK_UUID}/recu/controle`)).body,
+      ).toEqual({ Problemes: [], Apercu: true });
+      await appel('post', `/dons/${don.PK_UUID}/recu`).expect(200);
+      expect(
+        (await appel('get', `/dons/${don.PK_UUID}/recu/controle`)).body
+          .Problemes,
+      ).toEqual([expect.stringContaining('déjà le reçu')]);
+      // Adresse manquante : pas de spécimen possible, cause donnée
+      const incomplet = await creer({
+        Adresse1: '',
+        Nature: 'frais',
+        TypePaiement: '',
+        NumeroCheque: '',
+      });
+      expect(
+        (await appel('get', `/dons/${incomplet.PK_UUID}/recu/controle`)).body,
+      ).toEqual({
+        Problemes: [expect.stringContaining('Adresse du donateur')],
+        Apercu: false,
+      });
+    });
 
     it('refuse tant que les réglages sont incomplets, mais montre un spécimen', async () => {
       const don = await creer();
-      const { body } = await emettre(don.PK_UUID).expect(409);
+      const { body } = await emettre(don.PK_UUID, 409);
       expect(body.message).toContain('Paramètres, Reçus fiscaux');
       const apercu = await appel('get', `/dons/${don.PK_UUID}/recu/apercu`)
         .buffer(true)
@@ -471,10 +544,10 @@ describe('Dons (e2e)', () => {
         Nature: 'frais',
         TypePaiement: '',
       });
-      const recuA = (await emettre(a.PK_UUID).expect(200)).body;
+      const recuA = (await emettre(a.PK_UUID, 200)).body;
       expect(recuA.Recu).toMatchObject({ Numero: `${AN}-00001` });
-      await emettre(a.PK_UUID).expect(409);
-      const recuB = (await emettre(b.PK_UUID).expect(200)).body;
+      await emettre(a.PK_UUID, 409);
+      const recuB = (await emettre(b.PK_UUID, 200)).body;
       expect(recuB.Recu.Numero).toBe(`${AN}-00002`);
 
       const [r1, r2] = await prisma.recusFiscaux.findMany({
@@ -525,7 +598,7 @@ describe('Dons (e2e)', () => {
     it('annule un reçu erroné : PDF gardé, don corrigé, nouveau numéro', async () => {
       await pret();
       const don = await creer();
-      await emettre(don.PK_UUID).expect(200);
+      await emettre(don.PK_UUID, 200);
       await appel('post', `/dons/${don.PK_UUID}/recu/annulation`, {}).expect(
         400,
       );
@@ -552,7 +625,7 @@ describe('Dons (e2e)', () => {
         `/dons/${don.PK_UUID}`,
         saisie({ Nom: 'Durand' }),
       ).expect(200);
-      const nouveau = (await emettre(don.PK_UUID).expect(200)).body;
+      const nouveau = (await emettre(don.PK_UUID, 200)).body;
       expect(nouveau.Recu.Numero).toBe(`${AN}-00002`);
       const r = await prisma.recusFiscaux.findFirst({ where: { Rang: 1 } });
       expect(r).toMatchObject({
@@ -568,7 +641,7 @@ describe('Dons (e2e)', () => {
         Mouvements: [m.PK_UUID],
         Total: 50,
       }).expect(204);
-      await emettre(don.PK_UUID).expect(200);
+      await emettre(don.PK_UUID, 200);
       const { body } = await appel('post', `/caisse/${m.PK_UUID}/annulation`, {
         Motif: 'Chèque refusé',
       }).expect(409);
@@ -597,10 +670,10 @@ describe('Dons (e2e)', () => {
         Detail: 'Vingt tapis de yoga',
         Montant: 300,
       });
-      expect((await emettre(argent.PK_UUID).expect(200)).body.Recu.Numero).toBe(
+      expect((await emettre(argent.PK_UUID, 200)).body.Recu.Numero).toBe(
         `${AN}-00001`,
       );
-      await emettre(nature.PK_UUID).expect(200);
+      await emettre(nature.PK_UUID, 200);
       const [r1, r2] = await prisma.recusFiscaux.findMany({
         orderBy: { Rang: 'asc' },
       });
@@ -647,7 +720,7 @@ describe('Dons (e2e)', () => {
     ])('refuse le don %j', async (don, reglages, message) => {
       await pret(reglages);
       const d = await creer(don);
-      const { body } = await emettre(d.PK_UUID).expect(409);
+      const { body } = await emettre(d.PK_UUID, 409);
       expect(body.message).toContain(message);
     });
 
@@ -658,16 +731,20 @@ describe('Dons (e2e)', () => {
         Montant: number;
         Probleme: string;
       };
-      const groupes = async (du: string, au: string) =>
-        (
+      const groupes = async (du: string, au: string) => {
+        await verifierCaisse();
+        return (
           await appel('get', `/dons/recus-periode?du=${du}&au=${au}`).expect(
             200,
           )
         ).body as Groupe[];
-      const delivrer = (dons: { PK_UUID: string }[]) =>
-        appel('post', '/dons/recus-periode', {
+      };
+      const delivrer = async (dons: { PK_UUID: string }[], statut: number) => {
+        await verifierCaisse();
+        return appel('post', '/dons/recus-periode', {
           Dons: dons.map((d) => d.PK_UUID),
-        });
+        }).expect(statut);
+      };
 
       it('réunit les dons de l’année par donateur, en un seul reçu', async () => {
         await pret();
@@ -690,7 +767,7 @@ describe('Dons (e2e)', () => {
         const martin = await creer({ Nom: 'Martin', DateDuDon: '2026-02-01' });
         await creer({ DateDuDon: '2025-12-31' });
         const durand = await creer({ Nom: 'Durand' });
-        await emettre(durand.PK_UUID).expect(200);
+        await emettre(durand.PK_UUID, 200);
 
         const liste = await groupes('2026-01-01', '2026-12-31');
         expect(
@@ -708,7 +785,7 @@ describe('Dons (e2e)', () => {
           .expect(200);
         expect(apercu.body.subarray(0, 5).toString()).toBe('%PDF-');
 
-        const { body } = await delivrer([a3, a1, a2]).expect(200);
+        const { body } = await delivrer([a3, a1, a2], 200);
         expect(body).toEqual({ Numero: `${AN}-00002` });
         const recu = await prisma.recusFiscaux.findFirst({
           where: { Numero: body.Numero },
@@ -735,8 +812,8 @@ describe('Dons (e2e)', () => {
           expect(lu.Recu.Numero).toBe(`${AN}-00002`);
         }
         // Jamais deux reçus valides pour un don
-        await delivrer([a1]).expect(409);
-        await emettre(a2.PK_UUID).expect(409);
+        await delivrer([a1], 409);
+        await emettre(a2.PK_UUID, 409);
         expect(
           (await groupes('2026-01-01', '2026-12-31')).map((g) => g.Donateur),
         ).toEqual(['MARTIN Marie-Anne']);
@@ -746,7 +823,7 @@ describe('Dons (e2e)', () => {
           Nom: 'Lefèvre',
           DateDuDon: '2026-04-01',
         });
-        const melange = await delivrer([martin, lefevre]).expect(409);
+        const melange = await delivrer([martin, lefevre], 409);
         expect(melange.body.message).toContain('même donateur');
 
         // Annulé depuis un de ses dons : tous redeviennent libres
@@ -769,7 +846,7 @@ describe('Dons (e2e)', () => {
         const d2 = await creer({ DateDuDon: '2026-01-10' });
         const [g] = await groupes('2025-07-01', '2026-06-30');
         expect(g.Probleme).toContain('même année civile');
-        await delivrer([d1, d2]).expect(409);
+        await delivrer([d1, d2], 409);
 
         const e1 = await creer({
           ...acme,
@@ -786,7 +863,7 @@ describe('Dons (e2e)', () => {
           NumeroCheque: '',
           Montant: 120,
         });
-        const { body } = await delivrer([e1, e2]).expect(200);
+        const { body } = await delivrer([e1, e2], 200);
         const recu = await prisma.recusFiscaux.findFirst({
           where: { Numero: body.Numero },
         });
@@ -811,8 +888,55 @@ describe('Dons (e2e)', () => {
         await appel('get', `/dons/recus-periode?du=${du}&au=${au}`).expect(400);
       });
 
+      it('récapitule la déclaration annuelle : dons perçus avec reçu en vigueur, sans nom', async () => {
+        await pret({ Article238: true });
+        const seul = await creer({ DateDuDon: '2026-02-01' });
+        await emettre(seul.PK_UUID, 200);
+        const m1 = await creer({
+          Nom: 'Martin',
+          DateDuDon: '2026-03-01',
+          Montant: 30.4,
+        });
+        const m2 = await creer({ Nom: 'Martin', DateDuDon: '2026-04-01' });
+        await delivrer([m1, m2], 200);
+        const e1 = await creer({ ...acme, DateDuDon: '2025-12-01' });
+        const e2 = await creer({
+          ...acme,
+          DateDuDon: '2026-01-10',
+          Montant: 120,
+        });
+        const { body: entreprise } = await delivrer([e1, e2], 200);
+        await creer({ Nom: 'Sans', DateDuDon: '2026-05-01', Montant: 20 });
+        const annule = await creer({ Nom: 'Annulé', DateDuDon: '2026-06-01' });
+        await emettre(annule.PK_UUID, 200);
+        await appel('post', `/dons/${annule.PK_UUID}/recu/annulation`, {
+          Motif: 'Erreur',
+        }).expect(200);
+
+        const { body } = await appel(
+          'get',
+          '/dons/recapitulatif?du=2026-01-01&au=2026-12-31',
+        ).expect(200);
+        expect(body).toEqual({
+          Du: '2026-01-01',
+          Au: '2026-12-31',
+          Montant: 250.4,
+          MontantDeclare: 250,
+          Recus: 3,
+          Particuliers: { Montant: 130.4, Recus: 2 },
+          Entreprises: { Montant: 120, Recus: 1 },
+          SansRecu: { Dons: 2, Montant: 70 },
+          HorsPeriode: [entreprise.Numero],
+        });
+        expect(JSON.stringify(body)).not.toMatch(/MARTIN|DUPONT|Acme/i);
+        await appel(
+          'get',
+          '/dons/recapitulatif?du=2026-12-31&au=2026-01-01',
+        ).expect(400);
+      });
+
       it('refuse une liste vide ou un identifiant inconnu', async () => {
-        await delivrer([]).expect(400);
+        await delivrer([], 400);
         await appel('post', '/dons/recus-periode', { Dons: ['x'] }).expect(400);
       });
     });

@@ -22,6 +22,9 @@ interface TypeOrganisme {
   Entreprises: string | null;
   Obligatoires: string[];
   Facultatives: string[];
+  /** Réduction d'IFI (article 978) : permise, interdite, ou selon l'organisme. */
+  IFI: 'oui' | 'non' | 'selon';
+  ConditionIFI: string;
 }
 
 interface Saisie {
@@ -227,6 +230,7 @@ function Zones({ types, fiche }: { types: TypeOrganisme[]; fiche?: Fiche }) {
                 Article200: false,
                 Article978: false,
               }),
+              ...(choisi?.IFI === 'non' && { Article978: false }),
               ...(!choisi?.Entreprises && { Article238: false }),
             });
           }}
@@ -260,8 +264,18 @@ function Zones({ types, fiche }: { types: TypeOrganisme[]; fiche?: Fiche }) {
         />
       ))}
       <Form.Item
-        label="Réductions d'impôt certifiées"
-        extra="L'article 978 (impôt sur la fortune immobilière) ne concerne que peu d'organismes : une association ordinaire n'y a pas droit."
+        label="Réductions d'impôt auxquelles ouvrent droit les dons reçus par l'association"
+        extra={
+          <>
+            Article 200 pour les dons des particuliers, article 238 bis pour
+            ceux des entreprises. Chaque don n'en utilise qu'une, selon son
+            donateur.
+            <br />
+            {type?.IFI === 'selon'
+              ? `Article 978 (IFI) : ${type.ConditionIFI}`
+              : "L'article 978 (impôt sur la fortune immobilière) est réservé par la loi à une liste d'organismes : il n'est proposé que pour eux."}
+          </>
+        }
       >
         <Form.Item name="Article200" valuePropName="checked" noStyle>
           <Checkbox disabled={!type?.Particuliers}>
@@ -270,7 +284,7 @@ function Zones({ types, fiche }: { types: TypeOrganisme[]; fiche?: Fiche }) {
         </Form.Item>
         <br />
         <Form.Item name="Article978" valuePropName="checked" noStyle>
-          <Checkbox disabled={!type?.Particuliers}>
+          <Checkbox disabled={!type?.Particuliers || type.IFI === 'non'}>
             Article 978 (particuliers, fortune immobilière)
           </Checkbox>
         </Form.Item>

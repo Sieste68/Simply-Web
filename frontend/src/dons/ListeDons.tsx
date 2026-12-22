@@ -23,12 +23,14 @@ import { formaterEuros } from '../montants';
 import type { Don } from '../types';
 import { useListe } from '../useListe';
 import { FenetreDon } from './FenetreDon';
+import { FenetreRecu } from './FenetreRecu';
 import { libelleForme, libelleNature, nomDonateur } from './libelles';
+import { Recapitulatif } from './Recapitulatif';
 import { RecusPeriode } from './RecusPeriode';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
-  | { genre: 'recusPeriode' }
+  | { genre: 'recusPeriode' | 'recapitulatif' }
   | { genre: 'retrait' | 'annulation' | 'recu' | 'annulationRecu'; don: Don };
 
 /** Ce que l'écran des réglages des reçus signale. */
@@ -89,6 +91,12 @@ export function ListeDons() {
             onClick={() => exporter(affiches)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.imprimer}
+            onClick={() => setFenetre({ genre: 'recapitulatif' })}
+          >
+            Récapitulatif
           </Button>
           <Button
             icon={ICONES.emettre}
@@ -348,6 +356,9 @@ export function ListeDons() {
           },
         ]}
       />
+      {fenetre?.genre === 'recapitulatif' && (
+        <Recapitulatif surFermeture={fermer} />
+      )}
       {fenetre?.genre === 'recusPeriode' && (
         <RecusPeriode
           annee={annee}
@@ -363,43 +374,11 @@ export function ListeDons() {
         />
       )}
       {fenetre?.genre === 'recu' && (
-        <FenetreSaisie<object>
-          titre="Délivrer le reçu fiscal ?"
-          action={{ texte: 'Délivrer le reçu', icone: ICONES.emettre }}
-          valeurs={{}}
+        <FenetreRecu
+          don={fenetre.don}
           surFermeture={fermer}
-          enregistrer={async () => {
-            const don = await appeler<Don>(
-              'POST',
-              `/dons/${fenetre.don.PK_UUID}/recu`,
-            );
-            message.success(`Reçu fiscal n° ${don.Recu?.Numero} délivré`);
-            recharger();
-          }}
-        >
-          <p>
-            Don n° {fenetre.don.ID_Don} de {nomDonateur(fenetre.don)} :{' '}
-            <strong>{formaterEuros(fenetre.don.Montant)}</strong>,{' '}
-            {libelleNature(fenetre.don.Nature).toLowerCase()}, du{' '}
-            {dateFr(fenetre.don.DateDuDon)}.
-          </p>
-          <p>
-            <Button
-              icon={ICONES.afficher}
-              href={`/api/dons/${fenetre.don.PK_UUID}/recu/apercu`}
-              target="_blank"
-            >
-              Voir le spécimen
-            </Button>
-          </p>
-          <Alert
-            type="warning"
-            showIcon
-            title="Le reçu est numéroté, daté d'aujourd'hui et scellé : il ne se modifie plus."
-            description="Une erreur se corrige en annulant le reçu (son numéro et son PDF restent), puis en délivrant un nouveau reçu. Délivrer un reçu à tort expose l'association à l'amende de l'article 1740 A du code général des impôts."
-            style={{ marginBottom: 16 }}
-          />
-        </FenetreSaisie>
+          surDelivrance={recharger}
+        />
       )}
       {fenetre?.genre === 'annulationRecu' && fenetre.don.Recu && (
         <FenetreSaisie<{ Motif: string }>

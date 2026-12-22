@@ -346,6 +346,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   paiement et imputation figés ; nom et adresse corrigeables ; annulation par mouvement inverse (relié au don, qui devient « annulé »). Verrous : don, puis caisse.
 - **Réglages des reçus** (`recus-fiscaux.service.ts`, fiche XData « Reçus fiscaux ») : `GET`, `PUT /parametres/recus-fiscaux`, `GET .../organismes`. RNA, pays,
   objet, type d'organisme (`organismes.ts` : textes des modèles 11580*05 et 16216*03), dates propres au type, articles 200, 978, 238 bis, signataire,
+  **IFI (article 978)** réservée par la loi à une liste d'organismes (lue dans le BOFiP BOI-PAT-IFI-40-20-10 le 22/12/2026 ; Légifrance refuse la lecture
+  automatique, texte de l'article non relu) : `IFI` de chaque type = `oui`, `non` (case grisée, refus 400, et `Manques` si un ancien réglage l'avait cochée)
+  ou `selon` (« Association ou fondation reconnue d'utilité publique », patrimoine, création d'entreprises, Union européenne : condition affichée),
   confirmation du droit (datée, initiales ; à refaire si le type ou les articles changent). `Manques` : ce qui bloquera les reçus. Signature : image
   `signature` de `/parametres/images` (absente de 4D). Écran Paramètres, Reçus fiscaux.
 - Interface : rubrique Dons (si `DonActif`), liste (année, recherche, totaux hors dons annulés, export CSV), fenêtre de saisie (membre facultatif, coordonnées
@@ -371,8 +374,17 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     `Contenu` des particuliers : `Formes`, `Natures`, `Paiements` (listes) depuis le 22/12/2026 ; les reçus émis avant gardent `Forme`, `Nature`, `Paiement`.
     Écran : bouton « Reçus annuels » de la liste des dons (période, cases, spécimen, émission de plusieurs reçus, refus listés).
   - Précision lue sur les modèles : « reconnue d'utilité publique par **arrêté** en date du » (pas « arrêté préfectoral »), corrigé.
+  - **Vérification en caisse exigée** (22/12/2026) : un don qui a un mouvement de caisse (argent) n'a de reçu qu'une fois ce mouvement vérifié (argent encaissé).
+    Sans mouvement (nature, frais, ou option `DonSansCaisse`) : rien à attendre. Aussi pour le reçu annuel (`Probleme` du groupe).
+  - **Avant de délivrer** : `GET /dons/:id/recu/controle` (`Problemes` réunis : reçu existant, réglages, caisse, don ; `Apercu` : spécimen possible). La fenêtre
+    « Délivrer » (`dons/FenetreRecu.tsx`) montre le spécimen dans la page et les problèmes ; bouton grisé tant qu'il en reste.
   - Tant qu'un reçu vaut : don non modifiable, non retirable, non annulable (ni depuis la caisse). Annulation du reçu : PDF et numéro gardés (« annulé »), motif et initiales.
-  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), récapitulatif, registre, contrôle des sceaux des reçus (étape 4).
+  - **Récapitulatif de la déclaration** (article 222 bis, fait le 22/12/2026) : `GET /dons/recapitulatif` (`du`, `au`). Dons **perçus** pendant la période, non annulés,
+    couverts par un reçu en vigueur : montant (arrondi à l'euro pour la déclaration) et nombre de reçus, particuliers et entreprises à part ; aucun nom. Signale les dons
+    sans reçu (non comptés) et les reçus couvrant aussi des dons hors période (comptés une fois). Reçus annulés exclus. Écran « Récapitulatif » de la liste des dons :
+    l'année dernière par défaut, saisons proposées si l'exercice n'est pas l'année civile, impression, délai et lien vers
+    [la page de l'administration](https://www.impots.gouv.fr/professionnel/declaration-des-dons-et-recus).
+  - Pas encore : envoi par e-mail (la trace `Messages` suppose un membre), registre, contrôle des sceaux des reçus (étape 4).
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).

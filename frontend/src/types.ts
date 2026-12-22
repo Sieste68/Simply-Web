@@ -429,3 +429,17 @@ export interface GroupeRecu {
   /** Ce qui empêche le reçu ; vide s'il peut être délivré. */
   Probleme: string;
 }
+
+/** Chiffres de la déclaration annuelle des dons (article 222 bis du CGI) ; montants en euros. */
+export interface Recapitulatif {
+  Du: string;
+  Au: string;
+  Montant: number;
+  /** À l'euro le plus proche. */
+  MontantDeclare: number;
+  Recus: number;
+  Particuliers: { Montant: number; Recus: number };
+  Entreprises: { Montant: number; Recus: number };
+  SansRecu: { Dons: number; Montant: number };
+  HorsPeriode: string[];
+}

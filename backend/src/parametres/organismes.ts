@@ -20,6 +20,9 @@ export interface TypeOrganisme {
   Obligatoires: Precision[];
   /** « Le cas échéant » sur les modèles. */
   Facultatives: Precision[];
+  /** Réduction d'IFI (article 978) : permise, interdite, ou selon l'organisme (`ConditionIFI`). */
+  IFI: 'oui' | 'non' | 'selon';
+  ConditionIFI: string;
 }
 
 const type = (
@@ -34,6 +37,8 @@ const type = (
   Entreprises,
   Obligatoires: [],
   Facultatives: [],
+  IFI: 'non',
+  ConditionIFI: '',
   ...autres,
 });
 
@@ -51,7 +56,7 @@ export const INTERET_GENERAL = {
  * Types d'organisme des modèles 11580*05 (2023) et 16216*03 (2026), lus sur impots.gouv.fr le 21/12/2026.
  * Absents, car ce ne sont pas des associations : sociétés d'État, Agence nationale de la recherche, projets de thèse.
  */
-export const TYPES_ORGANISME: TypeOrganisme[] = [
+const TYPES: TypeOrganisme[] = [
   type('loi1901', 'Association loi 1901', undefined, general),
   type(
     'utilitePublique',
@@ -177,3 +182,52 @@ export const TYPES_ORGANISME: TypeOrganisme[] = [
     { Facultatives: ['DateAgrement'] },
   ),
 ];
+
+/**
+ * Organismes qui peuvent recevoir des dons ouvrant droit à la réduction d'IFI : liste limitative de l'article 978 du CGI,
+ * lue dans le BOFiP (BOI-PAT-IFI-40-20-10, 08/06/2018) le 22/12/2026. « selon » : le type réunit des organismes qui y ont droit
+ * et d'autres qui n'y ont pas droit.
+ */
+const REGLES_IFI: Record<
+  string,
+  Pick<TypeOrganisme, 'IFI' | 'ConditionIFI'>
+> = {
+  ...Object.fromEntries(
+    [
+      'enseignement',
+      'enseignementConsulaire',
+      'recherche',
+      'fondationUniversitaire',
+      'insertion',
+      'intermediaire',
+      'chantierInsertion',
+      'entrepriseAdaptee',
+      'groupementEmployeurs',
+    ].map((code) => [code, { IFI: 'oui', ConditionIFI: '' }]),
+  ),
+  utilitePublique: {
+    IFI: 'selon',
+    ConditionIFI:
+      "Seules les fondations reconnues d'utilité publique y ont droit, pas les associations reconnues d'utilité publique.",
+  },
+  patrimoine: {
+    IFI: 'selon',
+    ConditionIFI:
+      "Seules la Fondation du patrimoine et les fondations reconnues d'utilité publique y ont droit, pas les associations.",
+  },
+  creationEntreprises: {
+    IFI: 'selon',
+    ConditionIFI:
+      "Seulement si l'association figure sur la liste fixée par l'arrêté du 24 avril 2018.",
+  },
+  unionEuropeenne: {
+    IFI: 'selon',
+    ConditionIFI:
+      "Seulement si l'organisme est agréé (article 1649 nonies du code général des impôts) ou comparable à un organisme français qui y a droit.",
+  },
+};
+
+export const TYPES_ORGANISME: TypeOrganisme[] = TYPES.map((t) => ({
+  ...t,
+  ...REGLES_IFI[t.Code],
+}));

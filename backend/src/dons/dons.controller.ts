@@ -15,7 +15,7 @@ import { enTeteTelechargement } from '../fichiers/fichiers.regles';
 import type { Don } from './dons.service';
 import { DonsService } from './dons.service';
 import { RecusService } from './recus.service';
-import type { GroupeRecu } from './recus.service';
+import type { GroupeRecu, Recapitulatif } from './recus.service';
 import {
   AnnulerDonDto,
   ApercuGroupeDto,
@@ -48,6 +48,12 @@ export class DonsController {
   @Get('recus-periode')
   groupes(@Query() dto: PeriodeRecusDto): Promise<GroupeRecu[]> {
     return this.recus.groupes(dto.du, dto.au);
+  }
+
+  /** Chiffres de la déclaration annuelle des dons (article 222 bis du CGI). */
+  @Get('recapitulatif')
+  recapitulatif(@Query() dto: PeriodeRecusDto): Promise<Recapitulatif> {
+    return this.recus.recapitulatif(dto.du, dto.au);
   }
 
   @Get('recus-periode/apercu')
@@ -108,6 +114,14 @@ export class DonsController {
     @CurrentUser('Initiales') par: string,
   ): Promise<Don> {
     return this.dons.annuler(id, dto.Motif, par);
+  }
+
+  /** Ce qui empêcherait le reçu fiscal, à montrer avant de le délivrer. */
+  @Get(':id/recu/controle')
+  controle(
+    @Param('id') id: string,
+  ): Promise<{ Problemes: string[]; Apercu: boolean }> {
+    return this.recus.controle(id);
   }
 
   /** Aperçu du reçu fiscal, marqué « SPÉCIMEN », sans numéro. */

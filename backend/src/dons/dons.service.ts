@@ -83,11 +83,11 @@ export class DonsService {
     private readonly verification: VerificationService,
   ) {}
 
-  /** Dons datés de `du` à `au` inclus (AAAA-MM-JJ), sans reçu en vigueur. */
-  periode(du: string, au: string): Promise<Don[]> {
+  /** Dons datés de `du` à `au` inclus (AAAA-MM-JJ) ; sans reçu en vigueur, sauf si `tous`. */
+  periode(du: string, au: string, tous = false): Promise<Don[]> {
     return this.lister({}, [
       { DateDuDon: { gte: new Date(du), lte: new Date(au) } },
-      { RecuUUID: null },
+      ...(tous ? [] : [{ RecuUUID: null }]),
     ]);
   }
 
