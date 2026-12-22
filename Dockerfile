@@ -1,0 +1,51 @@
+# syntax=docker/dockerfile:1
+# Image de Simply Asso Web : serveur NestJS, qui fournit aussi l'interface React.
+# Construction : docker/construire.sh (une plateforme, pour essayer) ou docker/publier.sh (Intel et ARM).
+
+# --- Interface (Vite) ---
+FROM node:26-slim AS interface
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# --- Serveur (NestJS + client Prisma) ---
+FROM node:26-slim AS serveur
+WORKDIR /src/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY backend/ ./
+# DATABASE_URL fictive : prisma.config.ts l'exige, mais la génération ne se connecte pas
+RUN DATABASE_URL=postgresql://construction@localhost/construction npx prisma generate \
+ && npm run build \
+ && npm prune --omit=dev --no-audit --no-fund
+
+# --- Image livrée ---
+FROM node:26-slim
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="Simply Asso Web" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="https://github.com/Sieste68/Simply-Web"
+ENV NODE_ENV=production \
+    TZ=Europe/Paris \
+    PORT=3000 \
+    DOSSIER_INTERFACE=/app/interface \
+    DOSSIER_FICHIERS=/donnees/fichiers \
+    DOSSIER_SAUVEGARDES=/sauvegardes \
+    FICHIER_ENV=/config/app/simplyasso.env \
+    SIMPLYASSO_VERSION=${VERSION}
+WORKDIR /app
+COPY --from=serveur /src/backend/node_modules ./node_modules
+COPY --from=serveur /src/backend/dist ./dist
+COPY --from=serveur /src/backend/prisma ./prisma
+COPY --from=serveur /src/backend/package.json ./
+COPY docker/prisma.config.mjs ./
+COPY --from=interface /src/frontend/dist ./interface
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/simplyasso
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/api/premier-utilisateur').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+# Démarre en root pour régler les droits des dossiers montés, puis passe à l'utilisateur « node »
+ENTRYPOINT ["simplyasso"]
+CMD ["serveur"]

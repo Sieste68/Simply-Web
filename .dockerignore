@@ -1,0 +1,18 @@
+# Seul le code nécessaire à la construction entre dans l'image : ni secrets, ni données
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+.git
+_backup
+.claude
+.vscode
+**/.DS_Store
+backend/src/generated
+backend/fichiers
+backend/sauvegardes
+backend/coverage
+backend/test
+backend/docs
+installation

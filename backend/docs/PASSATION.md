@@ -82,8 +82,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   valables. Levé par un changement de mot de passe. Table `XTentatives` (web), `Initiales` en `fr_ci_ai`.
 - Durée maximale d'une session : 7 jours, même active (valeur par défaut du paquet).
 - Tables `XSessions`, `XTentatives` et `XCodes` : propres au web, **à conserver si le schéma est régénéré** depuis le catalogue 4D.
-- `COOKIE_SECURE=false` dans `.env` : seulement pour un serveur en HTTP sur le réseau local
-  (mot de passe en clair sur le réseau). À traiter avec la distribution Docker.
+- `COOKIE_SECURE=false` dans `.env` : seulement pour un serveur en HTTP sur le réseau local (mot de passe en clair sur le réseau). Docker : non utilisé, HTTPS par le relais du NAS.
 - **Mot de passe oublié** : `POST /mot-de-passe-oublie` (202, réponse identique si les initiales sont inconnues),
   puis `POST /mot-de-passe-oublie/valider` (204). Code à 6 chiffres, 10 minutes, usage unique, 3 essais ;
   un seul code par période de 10 minutes. Ferme toutes les sessions et lève le blocage.
@@ -126,7 +125,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 ## Interface (commencée, `frontend`)
 - Démarrage : base Docker, puis `npm run start:dev` dans `backend` et `npm run dev` dans `frontend` ; http://localhost:5173.
 - Le navigateur appelle `/api/…` ; Vite retire `/api` et transmet au serveur (port 3000, ou `SERVEUR_API`). Même origine,
-  donc cookie et CSRF inchangés. **À reproduire en production** avec la distribution Docker.
+  donc cookie et CSRF inchangés. En production (Docker), le serveur fournit l'interface et ses routes sont sous `/api` (voir Distribution Docker).
 - Écrans faits : premier utilisateur, connexion, mot de passe oublié, liste des membres (filtres, recherche),
   fiche membre complète (`src/membre` : identité, famille, facturation, photo, contacts, adresses, suivi, documents, RIB, suppression),
   liste et création des utilisateurs. **Utilisateurs et membres sont deux tables sans lien**, comme dans 4D.
@@ -260,7 +259,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     « BROUILLON », sans XML ni numéro).
   - Tout ou rien, dans une transaction : contrôles (`controles.ts`), numéro `AAAA-NNNNN` (verrou, plus grand + 1, repart à 1 chaque
     année), PDF écrit sur le disque et dans `Documents` (`RefTable` 16, `Nom` = numéro, **sans le nom du client**), totaux, sceau.
-    Refusée si la dernière facture est datée après le jour du serveur. **Fuseau horaire à régler dans Docker** (`TZ=Europe/Paris`).
+    Refusée si la dernière facture est datée après le jour du serveur. Fuseau horaire : `TZ=Europe/Paris` dans l'image Docker.
   - `document-facture.ts` : contenu unique dont viennent le PDF (`facture-pdf.ts`, `pdfkit`) et le XML (`facturx-xml.ts`).
   - Sceau (`sceau.ts`, `Checksum` = `v1:` + SHA-256) : données, lignes (motif de TVA seulement s'il existe), PDF et sceau de la facture précédente.
     **Ne pas changer sa composition** sans passer à `v2`.
@@ -484,7 +483,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Conservation** (`conservation.ts`) : la plus récente de chacun des 7 derniers jours, des 4 dernières semaines et des 12 derniers mois **qui ont une sauvegarde** (pas le calendrier :
   sans modification pendant un an, rien ne disparaît). Seuls les fichiers `auto-…` sont effacés ; une copie déposée sous un autre nom est gardée.
 - `.env` : `DOSSIER_SAUVEGARDES` (par défaut `backend/sauvegardes`, ignoré par Git ; un dossier partagé ou un NAS peut y être monté), `SAUVEGARDE_AUTO=non` coupe l'automatique.
-  Dossier créé en 700, fichiers en 600. **Docker : monter ce dossier** (à prévoir avec la distribution).
+  Dossier créé en 700, fichiers en 600. Docker : dossier `./sauvegardes` monté (voir Distribution Docker).
 - Écran : Paramètres, Sauvegardes (choix de la phrase confirmé, case « J'ai noté la phrase », vérification de la phrase, téléchargement, sauvegarde immédiate, liste du dossier).
 - Limites : chaque sauvegarde est complète (pas d'incrémental) ; les fichiers sont lus après la base (un fichier ajouté entre les deux peut manquer) ;
   sauvegarde **sur le même disque** que le serveur si le dossier n'est pas un partage monté : la garder aussi ailleurs (téléchargement).
@@ -552,13 +551,37 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   - Le récépissé lui-même se range dans les documents du mandat. Les modifications des statuts (autre déclaration) ne sont pas suivies.
 - Menu (corrigé le 22/12/2026, `ecrans/Cadre.tsx`) : sous 1 600 px, rubriques resserrées et « Se déconnecter » réduit à son icône (infobulle gardée) ; les 9 rubriques tiennent dès 1 200 px.
 
+## Distribution Docker (préparée le 22/12/2026, `Dockerfile`, `docker/`, `installation/`)
+- Décisions de l'utilisateur (22/12/2026) : **image sur le registre privé de GitHub** (`ghcr.io/sieste68/simply-asso-web`, jeton de lecture fourni avec la licence),
+  **HTTPS par le relais du NAS** (Let's Encrypt du NAS ; pas de certificat dans l'image), cibles Synology, QNAP, PC Windows ou Mac, serveur Linux,
+  **deux conteneurs** (PostgreSQL + application).
+- Image (`Dockerfile`, Node 26 slim, Intel et ARM 64 bits) : interface construite par Vite et servie par le serveur ; `DOSSIER_INTERFACE` fixé = routes sous `/api`
+  et interface sous `/` (`main.ts` ; sans cette variable, rien ne change en développement). `TZ=Europe/Paris`. `prisma` est passé en dépendance de production
+  (migrations au démarrage) ; configuration Prisma propre au conteneur (`docker/prisma.config.mjs`, sans dotenv). Taille : 955 Mo (à réduire : dépendances).
+- Point d'entrée `docker/entrypoint.sh` (démarre en root, travaille sous `node`, uid 1000) : `preparation` (une fois à chaque démarrage, s'arrête) crée au premier lancement
+  `config/base/mot-de-passe` (hasard, lu par l'uid 999 de postgres) et `config/app/simplyasso.env` (`CLE_CHIFFREMENT` au hasard, options) ; **aucun secret à fabriquer
+  par l'association**. `serveur` : `prisma migrate deploy` puis le serveur. `restaurer` : migrations puis `restaurer.js` ; `FICHIER_ENV` = fichier de réglages monté.
+- `installation/compose.yaml` (remis aux associations) : services `preparation`, `base` (postgres 18, jamais exposée, mot de passe par `POSTGRES_PASSWORD_FILE`),
+  `application` publiée sur **127.0.0.1:8080** seulement (le relais du NAS la publie en HTTPS ; aucun accès HTTP depuis le réseau). Volumes `base` et `donnees`
+  (fichiers ; la restauration renomme `/donnees/fichiers`), dossiers `./config` et `./sauvegardes` (ou `DOSSIER_SAUVEGARDES` : partage du NAS). `.env.exemple` : version, port, adresse, sauvegardes.
+- Guide pour les associations : `installation/INSTALLATION.md` (registre, démarrage, clé à mettre en lieu sûr, relais HTTPS Synology et QNAP, sauvegardes, mise à jour,
+  restauration, désinstallation). Menus des NAS décrits de mémoire : **à vérifier sur un vrai NAS**.
+- Scripts : `docker/construire.sh` (image locale `:essai`), `docker/publier.sh 1.2.3` (amd64 + arm64, étiquettes 1.2.3, 1.2, 1 ; refuse si des modifications ne sont pas commitées ;
+  `docker login ghcr.io` avec un jeton `write:packages` avant). **Rien n'a encore été publié.**
+- Essayé le 22/12/2026 (arm64, Docker Desktop) : installation neuve (réglages créés, droits 600/700, migrations, interface et `/api`, fuseau, injoignable depuis le réseau),
+  premier utilisateur et connexion par http://localhost (cookie Secure accepté), photo, RIB chiffré, sauvegarde dans le dossier monté ; arrêt et redémarrage (clé et données
+  gardées) ; **restauration** dans une seconde installation (phrase saisie dans un pseudo-terminal, clé remplacée dans `config/app/simplyasso.env`, RIB relu). Non essayé :
+  image amd64, NAS Synology ou QNAP réel, relais HTTPS, partage réseau pour les sauvegardes, Safari sur localhost.
+- Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
+- Reste à faire : licence, assistant de première ouverture, en-têtes de sécurité (CSP…) de l'interface, découpage de l'interface (1,6 Mo).
+
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
 4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (étape 1 faite : `docs/ANALYSE_DONS.md`) → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
-6. Distribution Docker, licence (~~sauvegarde~~ faite) ; 7. Reprise des données 4D.
+6. Distribution Docker (préparée, voir ce titre ; publication à faire), licence (~~sauvegarde~~ faite) ; 7. Reprise des données 4D.
 
 ## Questions en suspens
 - **MotsClefs** (XUtilisateurs) : recalculer (en 4D : initiales, Mec/Nana, noms, fonctions, localisations, Soundex) ou abandonner ?

@@ -185,7 +185,8 @@ async function cleChiffrement(cle: string): Promise<void> {
     return;
   }
 
-  const chemin = resolve('.env');
+  // Conteneur Docker : fichier de réglages monté (FICHIER_ENV), sinon .env du dossier courant
+  const chemin = resolve(process.env.FICHIER_ENV || '.env');
   let texte = '';
 
   try {

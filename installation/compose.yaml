@@ -1,0 +1,61 @@
+# Simply Asso Web : fichier de lancement Docker (NAS Synology ou QNAP, PC, serveur Linux).
+# Placez-le dans un dossier dédié (ex. /volume1/docker/simplyasso), puis : docker compose up -d
+# Ce dossier contiendra « config » (réglages et clé de chiffrement : à copier en lieu sûr)
+# et « sauvegardes » (sauvegardes chiffrées automatiques).
+
+name: simplyasso
+
+x-image: &image ghcr.io/sieste68/simply-asso-web:${VERSION:-1}
+
+services:
+  # S'exécute à chaque démarrage puis s'arrête : crée les réglages la première fois
+  preparation:
+    image: *image
+    command: preparation
+    restart: "no"
+    volumes:
+      - ./config:/config
+      - donnees:/donnees
+      - ${DOSSIER_SAUVEGARDES:-./sauvegardes}:/sauvegardes
+
+  base:
+    image: postgres:18
+    restart: unless-stopped
+    depends_on:
+      preparation:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: simplyasso
+      POSTGRES_DB: simplyasso
+      POSTGRES_PASSWORD_FILE: /config/base/mot-de-passe
+      TZ: Europe/Paris
+    volumes:
+      - base:/var/lib/postgresql
+      - ./config/base:/config/base:ro
+    # Jamais exposée hors de Docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simplyasso -d simplyasso"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  application:
+    image: *image
+    restart: unless-stopped
+    depends_on:
+      preparation:
+        condition: service_completed_successfully
+      base:
+        condition: service_healthy
+    volumes:
+      - ./config:/config
+      - donnees:/donnees
+      - ${DOSSIER_SAUVEGARDES:-./sauvegardes}:/sauvegardes
+    # Accessible depuis cette machine seulement : le relais HTTPS du NAS la publie sur le réseau.
+    # Sur un PC : http://localhost:8080
+    ports:
+      - "${ADRESSE_ECOUTE:-127.0.0.1}:${PORT:-8080}:3000"
+
+volumes:
+  base:
+  donnees:
