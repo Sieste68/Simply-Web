@@ -34,6 +34,7 @@ export const ICONES = {
   graphique: <Icones.BarChartOutlined aria-hidden />,
   historique: <Icones.HistoryOutlined aria-hidden />,
   images: <Icones.PictureOutlined aria-hidden />,
+  importer: <Icones.UploadOutlined aria-hidden />,
   imprimer: <Icones.PrinterOutlined aria-hidden />,
   inverser: <Icones.UndoOutlined aria-hidden />,
   joindre: <Icones.PaperClipOutlined aria-hidden />,

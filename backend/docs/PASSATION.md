@@ -193,7 +193,20 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   de la liste des membres. Par saison de gestion : nouveaux (date d'inscription), départs (date de sortie), effectif en fin de saison (courbe, sans total).
   Chaque saison de la première inscription à aujourd'hui. Prospects et membres supprimés exclus (dates effacées) ; sans date d'inscription : comptés à part.
   Écart avec 4D : effectif calculé pour chaque saison (4D cumulait et ne retirait pas les membres partis avant la première année affichée).
-- À faire : filtre « factures non payées ». **Import des membres : reporté** (demandé le 22/12/2026, à reprendre plus tard).
+- **Import** (22/12/2026, `src/membres/import`, `START_ImportMembres` de 4D ; décisions de l'utilisateur : CSV par titres, doublons complétés, aperçu puis lignes valides, contacts en colonnes nommées) :
+  - `POST /membres/import/analyse` (multipart « fichier », 5 Mo, 5 000 lignes) : aperçu, rien d'enregistré. `POST /membres/import/enregistrement` (même fichier, `Creer`, `Completer` annoncés) :
+    analyse refaite dans une transaction, tables `Membres`, `Adresses`, `Contacts` verrouillées ; 409 si les totaux ont changé. Trace XData « Import membres » (`XType` « Membre », `XAlpha` = nom du fichier ; initiales, totaux, identifiants).
+  - Fichier (`lecture-csv.ts`) : UTF-8 (BOM accepté), sinon Windows-1252 ; séparateur `;`, tabulation ou `,` d'après les titres ; guillemets RFC 4180. Colonnes reconnues **par leur titre**
+    (casse, accents et ponctuation ignorés, synonymes : `COLONNES` de `analyse-import.ts`) ; titre inconnu : colonne ignorée et signalée ; « Nom » ou « Entreprise » obligatoire.
+  - Chaque ligne contrôlée et mise en forme comme une saisie (nom en majuscules, téléphone, e-mail, SIREN, dates JJ/MM/AAAA ou AAAA-MM-JJ, naissance et inscription jamais futures) ;
+    une erreur refuse la ligne, pas le fichier. Vide : Monsieur, actif, pas prospect, pays France. Contacts : colonnes « Tél perso », « Tél mobile », « Tél travail », « Mail perso », « Mail travail », « Autre ».
+  - **Fiche existante** : même nom et prénom (entreprise : dénomination), casse et accents ignorés ; si la ligne a un code postal, la fiche doit l'avoir dans ses adresses ou n'en avoir aucune.
+    Plusieurs fiches : ligne refusée. Même membre deux fois dans le fichier : la seconde refusée. **Seules les données vides sont remplies** (dates, type, SIREN, licence, notes, entreprise) ; une valeur
+    différente est signalée, jamais remplacée (oui/non et civilité compris). Adresse ajoutée si elle est nouvelle et que le membre est son propre « Facturation à » ; sans rue, le code postal ne sert qu'à retrouver la fiche.
+    Contact ajouté s'il manque (comparé sans espaces ni casse). Première adresse : courrier et facturation ; premier contact d'un type sans principal : principal.
+  - Écran : bouton « Importer » de la liste des membres (`membre/ImportMembres.tsx`) : modèle CSV, aide, aperçu ligne par ligne (filtres), confirmation, export des lignes refusées
+    (mêmes colonnes + erreurs, à corriger puis réimporter). Écarts avec 4D (ordre fixe de 21 colonnes) : défauts de 4D corrigés (prénom comparé à « Adresse 2 », e-mails mis en majuscules, rien vérifié).
+- À faire : filtre « factures non payées ».
 
 ## Module Activités et participations (fait, `src/activites`)
 - Routes : `GET /activites` (`filtre` = `toutes`, `avenir` ; `recherche` dans code et description), `GET`, `PUT`, `DELETE /activites/:id`, `POST`.

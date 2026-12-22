@@ -16,6 +16,7 @@ import type { MembreListe } from '../types';
 import { dateFr } from '../dates';
 import { FenetreMembre } from '../membre/FenetreMembre';
 import { Graphique } from '../membre/Graphique';
+import { ImportMembres } from '../membre/ImportMembres';
 
 /** Filtres de l'écran principal de 4D ; « factures non payées » viendra avec les factures. */
 const FILTRES = [
@@ -41,6 +42,7 @@ export function ListeMembres() {
   /** Identifiant du membre ouvert, ou « nouveau ». */
   const [ouvert, setOuvert] = useState<string>();
   const [graphique, setGraphique] = useState(false);
+  const [importer, setImporter] = useState(false);
 
   // Recherche lancée après une courte pause dans la frappe
   useEffect(() => {
@@ -84,6 +86,9 @@ export function ListeMembres() {
         <Flex gap={8} wrap>
           <Button icon={ICONES.graphique} onClick={() => setGraphique(true)}>
             Graphique
+          </Button>
+          <Button icon={ICONES.importer} onClick={() => setImporter(true)}>
+            Importer
           </Button>
           <Button
             type="primary"
@@ -186,6 +191,12 @@ export function ListeMembres() {
         ]}
       />
       {graphique && <Graphique surFermeture={() => setGraphique(false)} />}
+      {importer && (
+        <ImportMembres
+          surFermeture={() => setImporter(false)}
+          surImport={() => setVersion((v) => v + 1)}
+        />
+      )}
       {ouvert && (
         <FenetreMembre
           key={ouvert}
