@@ -492,7 +492,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Essayé le 22/12/2026 sur des bases jetables : mauvaise phrase, refus final, base vide, base pleine sans et avec `--remplacer`, fichier modifié, `.env` mis à jour. Tests e2e : aller-retour identique
   (empreinte MD5 de chaque table : json, réels, dates, bytea, montants), fichiers, sessions vidées. Saisie masquée essayée dans un pseudo-terminal (phrase non affichée). **Non essayé** : restauration sur une autre machine, gros volume.
 
-## Bureau / comité de direction (étapes 1 à 4 faites le 22/12/2026, `src/bureau`)
+## Bureau / comité de direction (étapes 1 à 5 faites le 22/12/2026, `src/bureau`)
 - Lire `docs/ANALYSE_BUREAU.md` : 4D (tables `CA`, `CA_Membres`, émargement, composant CERFA 13971), cadre légal, étapes. **Décisions A à G prises le 22/12/2026 : toutes selon la recommandation.**
 - Aucune colonne ajoutée : tables `CA` (mandat) et `CA_Membres` (personne) de 4D. Rubrique « Bureau » (option `BureauActif`, déjà présente).
 - Routes : `GET /bureau` (du plus récent au plus ancien), `GET /bureau/fonctions`, `POST /bureau/nouveau` (`DateDebut`, `ClorePrecedent`), `GET`, `PUT`, `DELETE /bureau/:id`, `POST /bureau`,
@@ -527,7 +527,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   `GET`, `DELETE .../documents/:idDocument`. Table `Documents`, `RefTable` 21 comme dans 4D. PDF et images (reconnus au contenu) affichés dans le navigateur, autres fichiers téléchargés.
   Même nom et même extension : « nom (2) », jamais de remplacement (4D remplaçait). Suppression confirmée par l'interface, fichier effacé ; un mandat qui a des documents ne se supprime pas.
   Écran : section « Documents » de la fiche du mandat (bouton ou glisser-déposer, `ZoneJustificatif` avec `tousTypes`). Pas de nature du document (PV, récépissé) : à voir avec le registre spécial.
-- À faire : étapes 5 (fiche membre), 6 (registre spécial, texte à confirmer).
+- **Fiche membre** (étape 5, 22/12/2026) : `GET /membres/:id/bureau` (`BureauMembreController`, module bureau) : mandats où le membre a une fonction, du plus récent au plus ancien,
+  fonction accordée avec sa civilité, `EnCours` ; 404 pour un membre supprimé. Onglet « Bureau » de la fiche membre (`membre/OngletBureau.tsx`), en lecture, si l'option `BureauActif` est active.
+- À faire : étape 6 (registre spécial, texte à confirmer).
 - Menu : à 1 280 px de large, « Paramètres » passe sous « … » depuis l'ajout de « Bureau ».
 
 ## Ordre de travail prévu

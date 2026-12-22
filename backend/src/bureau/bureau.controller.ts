@@ -28,6 +28,7 @@ import {
 import type {
   Candidat,
   FicheMandat,
+  FonctionMembre,
   ListeDirigeants,
   Mandat,
 } from './bureau.service';
@@ -167,5 +168,16 @@ export class BureauController {
     @Param('idDocument') idDocument: string,
   ): Promise<void> {
     return this.documents.supprimer(id, idDocument);
+  }
+}
+
+/** Fonctions occupées par un membre, pour l'onglet Bureau de sa fiche. */
+@Controller('membres')
+export class BureauMembreController {
+  constructor(private readonly service: BureauService) {}
+
+  @Get(':id/bureau')
+  fonctions(@Param('id') id: string): Promise<FonctionMembre[]> {
+    return this.service.fonctionsMembre(id);
   }
 }

@@ -79,7 +79,7 @@ export interface CandidatBureau {
 
 /** « 01/09/2024 - 31/08/2026 », « depuis le 01/09/2024 ». */
 export function periodeMandat(
-  { DateDebut, DateFin }: Mandat,
+  { DateDebut, DateFin }: Pick<Mandat, 'DateDebut' | 'DateFin'>,
   dateFr: (date: string | null) => string,
 ): string {
   if (!DateDebut) return DateFin ? `jusqu'au ${dateFr(DateFin)}` : 'Sans date';

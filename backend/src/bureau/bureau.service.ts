@@ -71,6 +71,17 @@ export interface Personne {
   Declaration: Declaration | null;
 }
 
+/** Fonction occupée par un membre dans un mandat (fiche membre, en lecture). */
+export interface FonctionMembre {
+  MandatUUID: string;
+  DateDebut: string | null;
+  DateFin: string | null;
+  DateAG: string | null;
+  EnCours: boolean;
+  /** Accordée avec la civilité de la fiche. */
+  Fonction: string;
+}
+
 /** Une ligne de la liste des personnes chargées de l'administration. */
 export interface Dirigeant {
   PK_UUID: string;
@@ -451,6 +462,42 @@ export class BureauService {
         };
       }),
     };
+  }
+
+  /** Fonctions occupées par un membre, du mandat le plus récent au plus ancien. */
+  async fonctionsMembre(idMembre: string): Promise<FonctionMembre[]> {
+    const membre = await this.prisma.membres.findFirst({
+      where: { PK_UUID: idMembre, DateSuppression: null },
+      select: { Civilite: true },
+    });
+
+    if (!membre) {
+      throw new NotFoundException('Membre introuvable');
+    }
+
+    const lignes = await this.prisma.cA_Membres.findMany({
+      where: { MembreUUID: idMembre, CA_UUID: { not: null } },
+      include: { oneCA: { include: AVEC_NOMBRE } },
+    });
+    const Civilite = membre.Civilite ? 'Monsieur' : 'Madame';
+    return lignes
+      .flatMap((l) => (l.oneCA ? [{ ligne: l, mandat: l.oneCA }] : []))
+      .map(({ ligne, mandat }) => {
+        const m = publier(mandat, []);
+        return {
+          MandatUUID: m.PK_UUID,
+          DateDebut: m.DateDebut,
+          DateFin: m.DateFin,
+          DateAG: m.DateAG,
+          EnCours: m.EnCours,
+          Fonction: libelleFonction(ligne.Fonction ?? '', Civilite),
+        };
+      })
+      .sort(
+        (a, b) =>
+          (b.DateDebut ?? '').localeCompare(a.DateDebut ?? '') ||
+          a.Fonction.localeCompare(b.Fonction, 'fr'),
+      );
   }
 
   /** Fonctions proposées (dans l'ordre), puis les fonctions libres déjà utilisées. */

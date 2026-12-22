@@ -7,6 +7,7 @@ import type { FicheMembre } from '../types';
 import { Coordonnees } from './Coordonnees';
 import { Identite } from './Identite';
 import { OngletActivites } from './OngletActivites';
+import { OngletBureau } from './OngletBureau';
 import { OngletDevis } from './OngletDevis';
 import { OngletFactures } from './OngletFactures';
 import { OngletRib } from './OngletRib';
@@ -29,7 +30,8 @@ export function FenetreMembre({
   const [membre, setMembre] = useState<FicheMembre>();
   const [erreur, setErreur] = useState<string>();
   const modifie = useRef(false);
-  const devisActif = useOptions()?.DevisActif;
+  const options = useOptions();
+  const devisActif = options?.DevisActif;
   const noterModification = useCallback((valeur: boolean) => {
     modifie.current = valeur;
   }, []);
@@ -186,6 +188,16 @@ export function FenetreMembre({
                 icon: ICONES.factures,
                 children: <OngletFactures membre={membre} />,
               },
+              ...(options?.BureauActif
+                ? [
+                    {
+                      key: 'bureau',
+                      label: 'Bureau',
+                      icon: ICONES.bureau,
+                      children: <OngletBureau idMembre={membre.PK_UUID} />,
+                    },
+                  ]
+                : []),
               {
                 key: 'suivi',
                 label: 'Suivi contact',

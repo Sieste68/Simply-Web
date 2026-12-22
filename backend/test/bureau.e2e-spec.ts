@@ -545,4 +545,56 @@ describe('Bureau (e2e)', () => {
         .length,
     ).toBe(2);
   });
+
+  it('donne les fonctions occupées par un membre', async () => {
+    const marie = await membre('MARTIN', 'Marie', false);
+    const paul = await membre('DURAND', 'Paul', true);
+    const lire = (id: string) =>
+      http().get(`/membres/${id}/bureau`).set('Cookie', cookie);
+
+    expect((await lire(marie).expect(200)).body).toEqual([]);
+
+    const ancien = await mandat({
+      DateDebut: '2020-01-01',
+      DateFin: '2021-12-31',
+      DateAG: '2020-01-01',
+    });
+    const actuel = await mandat({ DateDebut: jour(-30) });
+    for (const [id, Fonction] of [
+      [ancien.PK_UUID, 'Trésorier'],
+      [actuel.PK_UUID, 'Président'],
+    ]) {
+      await agir('post', `/${id}/personnes`, {
+        MembreUUID: marie,
+        Fonction,
+      }).expect(201);
+    }
+    await agir('post', `/${actuel.PK_UUID}/personnes`, {
+      MembreUUID: paul,
+      Fonction: 'Secrétaire',
+    }).expect(201);
+
+    expect((await lire(marie).expect(200)).body).toEqual([
+      {
+        MandatUUID: actuel.PK_UUID,
+        DateDebut: jour(-30),
+        DateFin: null,
+        DateAG: null,
+        EnCours: true,
+        Fonction: 'Présidente',
+      },
+      {
+        MandatUUID: ancien.PK_UUID,
+        DateDebut: '2020-01-01',
+        DateFin: '2021-12-31',
+        DateAG: '2020-01-01',
+        EnCours: false,
+        Fonction: 'Trésorière',
+      },
+    ]);
+
+    await http().delete(`/membres/${marie}`).set('Cookie', cookie).expect(204);
+    await lire(marie).expect(404);
+    await lire(nouvelUuid()).expect(404);
+  });
 });
