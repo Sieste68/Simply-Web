@@ -652,6 +652,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   avis en bas à droite à la connexion d'un administrateur, une fois par session du navigateur (`sessionStorage`), bouton « Voir comment faire » vers l'onglet.
 - Mise à jour sur Synology : « Construire » ne télécharge pas toujours la nouvelle image (constaté par l'utilisateur sur son NAS le 23/12/2026, et signalé par d'autres
   utilisateurs de Container Manager) ; procédure du guide et de l'écran : Arrêter, **Supprimer** le projet, le recréer (même nom, même dossier, compose existant).
+  **Vérifié par l'utilisateur sur son NAS (23/12/2026)** : supprimer le projet suffit (image non supprimée à la main) et les données sont gardées
+  (installation 0.1, données dans les volumes Docker : volumes non supprimés avec le projet).
 - Version 0.2.0 déjà publiée et installée par l'utilisateur : ce travail part en **0.2.1** (une version publiée ne doit pas changer de contenu).
 
 ## Décisions du 23/12/2026 (après l'audit de sécurité)
