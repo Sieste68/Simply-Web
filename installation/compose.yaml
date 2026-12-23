@@ -1,10 +1,15 @@
 # Simply Asso Web : fichier de lancement Docker (NAS Synology ou QNAP, PC, serveur Linux).
 # Se suffit à lui-même : aucun autre fichier, aucun identifiant, aucun réglage à saisir.
 # À coller tel quel dans le NAS, ou à placer dans un dossier dédié puis : docker compose up -d
-# Le dossier recevra « config » (réglages et clé de chiffrement : à copier en lieu sûr)
-# et « sauvegardes » (sauvegardes chiffrées automatiques).
+# Toutes les données sont dans le dossier de l'installation (sur un NAS Synology : un dossier
+# partagé chiffré). Il doit contenir trois sous-dossiers, créés avant le premier démarrage :
+#   config      : réglages et clé de chiffrement (à copier en lieu sûr)
+#   donnees     : base de données et documents (photos, PDF)
+#   sauvegardes : sauvegardes chiffrées automatiques
+# S'ils manquent (dossier chiffré non monté, par exemple), rien ne démarre : c'est voulu.
 
-name: simplyasso
+# Pas de « name: » : le nom du projet vient de Container Manager (ou du dossier), pour ne jamais
+# reprendre les conteneurs d'une autre installation.
 
 x-image: &image ghcr.io/sieste68/simply-asso-web:${VERSION:-0}
 
@@ -16,7 +21,7 @@ services:
     restart: "no"
     volumes:
       - ./config:/config
-      - donnees:/donnees
+      - ./donnees:/donnees
       - ${DOSSIER_SAUVEGARDES:-./sauvegardes}:/sauvegardes
 
   base:
@@ -29,9 +34,11 @@ services:
       POSTGRES_USER: simplyasso
       POSTGRES_DB: simplyasso
       POSTGRES_PASSWORD_FILE: /config/base/mot-de-passe
+      # Base rangée dans le dossier de l'installation (donnees/base), un dossier par version de PostgreSQL
+      PGDATA: /donnees/base/18
       TZ: Europe/Paris
     volumes:
-      - base:/var/lib/postgresql
+      - ./donnees:/donnees
       - ./config/base:/config/base:ro
     # Jamais exposée hors de Docker
     healthcheck:
@@ -50,13 +57,9 @@ services:
         condition: service_healthy
     volumes:
       - ./config:/config
-      - donnees:/donnees
+      - ./donnees:/donnees
       - ${DOSSIER_SAUVEGARDES:-./sauvegardes}:/sauvegardes
     # Accessible depuis cette machine seulement : le relais HTTPS du NAS la publie sur le réseau.
     # Sur un PC : http://localhost:8080
     ports:
       - "${ADRESSE_ECOUTE:-127.0.0.1}:${PORT:-8080}:3000"
-
-volumes:
-  base:
-  donnees:

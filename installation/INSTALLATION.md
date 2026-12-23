@@ -6,7 +6,7 @@ L'association garde ses données chez elle : rien n'est hébergé par l'éditeur
 Il faut seulement le fichier **`compose.yaml`** fourni. Aucun identifiant, aucun mot de passe à inventer :
 les secrets sont créés automatiquement au premier démarrage.
 
-Comptez 15 minutes pour un NAS Synology, la première fois.
+Comptez 20 minutes pour un NAS Synology, la première fois.
 
 ---
 
@@ -17,24 +17,57 @@ Comptez 15 minutes pour un NAS Synology, la première fois.
 Ouvrez le **Centre de paquets**, cherchez **Container Manager** et cliquez sur **Installer**.
 Cela crée aussi le dossier partagé `docker`.
 
-### 2. Créer le dossier de Simply Asso Web
+### 2. Créer le dossier partagé chiffré de Simply Asso Web
 
-Ouvrez **File Station**, entrez dans le dossier partagé `docker`, puis **Créer**, **Créer un dossier** :
-nommez-le `simplyasso`.
+Toutes les données de l'association (base, photos, PDF, réglages, sauvegardes) seront rangées dans ce dossier.
+Il doit être un **dossier partagé** du NAS, et non un simple dossier : Synology ne sait chiffrer que les dossiers
+partagés. Chiffré, son contenu est illisible sur des disques retirés du NAS.
 
-Entrez dans ce dossier `simplyasso` et créez-y de la même façon **deux sous-dossiers** :
+1. **Panneau de configuration**, **Dossier partagé**, **Créer**, **Créer un dossier partagé**.
+2. **Nom** : `simplyasso`. **Décochez « Activer la Corbeille »** (sinon des copies de la base s'y accumulent).
+   Cochez **« Masquer ce dossier partagé dans Mes emplacements réseau »**.
+3. Écran du chiffrement : cochez **« Chiffrer ce dossier partagé »**, choisissez une **clé de chiffrement** (une phrase
+   longue) et confirmez-la. Le NAS télécharge un fichier `.key` : **rangez-le, avec la phrase, hors du NAS** (comme la
+   clé de l'étape 5). Sans eux, le dossier ne s'ouvre plus jamais.
+4. Écran des autorisations : **lecture/écriture pour les administrateurs seulement**, « Aucun accès » pour tous les
+   autres comptes du NAS. Le dossier contient la clé des données : personne d'autre ne doit pouvoir le lire.
+5. **Appliquer**.
+
+Ouvrez ensuite **File Station**, entrez dans le dossier partagé `simplyasso`, puis **Créer**, **Créer un dossier**,
+et créez-y **trois sous-dossiers** :
 
 - `config`
+- `donnees`
 - `sauvegardes`
 
 Ils sont indispensables : sans eux, le démarrage échoue avec le message « Bind mount failed … does not exist ».
 Ne créez rien à l'intérieur : Simply Asso Web le fait lui-même au premier démarrage.
 
-### 3. Lancer Simply Asso Web
+### 3. Ouvrir le dossier chiffré au démarrage du NAS : choisir
+
+Après chaque redémarrage du NAS, un dossier chiffré est fermé tant qu'on ne l'ouvre pas. Deux choix :
+
+| | Ouverture automatique | Ouverture à la main |
+|---|---|---|
+| Après une coupure de courant | Simply Asso Web repart seul | Quelqu'un doit ouvrir le dossier et relancer le projet |
+| Disques volés seuls | Données illisibles | Données illisibles |
+| **NAS volé en entier** | **Données lisibles** (la clé est dans le NAS) | Données illisibles |
+
+- **Ouverture automatique** : **Panneau de configuration**, **Dossier partagé**, **Action**, **Gestionnaire de clés** ;
+  initialisez-le si c'est demandé, ajoutez la clé du dossier `simplyasso` (type « clé machine ») et cochez
+  **« Monter au démarrage »**.
+- **Ouverture à la main**, après chaque redémarrage : **Panneau de configuration**, **Dossier partagé**, sélectionnez
+  `simplyasso`, **Chiffrement**, **Monter**, saisissez la clé. Puis **Container Manager**, **Projet**, `simplyasso`,
+  **Action**, **Démarrer**.
+
+Tant que le dossier est fermé, Simply Asso Web ne démarre pas (les sous-dossiers sont invisibles) : c'est voulu, rien
+n'est abîmé. Après un redémarrage, vérifiez que Simply Asso Web répond ; sinon, démarrez le projet comme ci-dessus.
+
+### 4. Lancer Simply Asso Web
 
 1. Ouvrez **Container Manager**, menu **Projet**, bouton **Créer**.
 2. **Nom du projet** : `simplyasso`.
-3. **Chemin** : choisissez le dossier `docker/simplyasso` créé à l'étape 2.
+3. **Chemin** : choisissez le dossier partagé `simplyasso` créé à l'étape 2.
 4. **Source** : choisissez de **créer** le fichier docker-compose.yml. Une zone de texte s'ouvre :
    collez-y tout le contenu du fichier `compose.yaml` fourni.
 5. **Suivant**. À l'écran du portail Web Station : ne cochez rien, **Suivant**.
@@ -43,16 +76,16 @@ Ne créez rien à l'intérieur : Simply Asso Web le fait lui-même au premier d�
 Le premier démarrage télécharge le logiciel (quelques minutes). Dans le projet, le conteneur `preparation`
 s'arrête au bout de quelques secondes : **c'est normal**. Les conteneurs `base` et `application` restent en marche.
 
-### 4. Mettre la clé de chiffrement en lieu sûr (indispensable)
+### 5. Mettre la clé de chiffrement en lieu sûr (indispensable)
 
-Dans **File Station**, dossier `docker/simplyasso/config/app`, sélectionnez le fichier **`simplyasso.env`**
+Dans **File Station**, dossier `simplyasso/config/app`, sélectionnez le fichier **`simplyasso.env`**
 et cliquez sur **Télécharger**.
 
 Ce fichier contient la clé qui chiffre les RIB, le mot de passe de la messagerie et les sceaux.
 **Rangez-le hors du NAS** : clé USB rangée, ou coffre-fort de mots de passe. Si elle est perdue, ces données
 sont illisibles, même dans les sauvegardes. Ne l'envoyez jamais par e-mail.
 
-### 5. Ouvrir Simply Asso Web depuis les ordinateurs de l'association
+### 6. Ouvrir Simply Asso Web depuis les ordinateurs de l'association
 
 Simply Asso Web n'accepte que des connexions chiffrées (HTTPS), pour que les mots de passe ne circulent
 jamais en clair. C'est le NAS qui s'en charge, avec un **relais** à créer une seule fois :
@@ -90,12 +123,30 @@ Ajoutez la page aux favoris, puis **créez le premier utilisateur**.
 > certificat lui est attribué (Sécurité, Certificat, Paramètres). L'accès depuis Internet suppose d'ouvrir
 > un port sur la box : faites-vous aider par une personne compétente.
 
-### 6. Choisir la phrase secrète des sauvegardes
+### 7. Choisir la phrase secrète des sauvegardes
 
 Dans Simply Asso Web : **Paramètres**, **Sauvegardes**. Choisissez une **phrase secrète** et notez-la avec
-la clé de l'étape 4 : sans elle, les sauvegardes sont illisibles. Les sauvegardes automatiques arrivent
-ensuite dans `docker/simplyasso/sauvegardes` (une par jour au plus, si les données ont changé).
-Gardez-en aussi une copie ailleurs que sur le NAS (bouton « Télécharger », ou Hyper Backup).
+la clé de l'étape 5 : sans elle, les sauvegardes sont illisibles. Les sauvegardes automatiques arrivent
+ensuite dans `simplyasso/sauvegardes` (une par jour au plus, si les données ont changé).
+Gardez-en aussi une copie ailleurs que sur le NAS (bouton « Télécharger », ou Hyper Backup du seul dossier
+`sauvegardes` : une copie du dossier `donnees` pendant que la base tourne ne serait pas fiable).
+
+### Déplacer une installation faite avant la version 0.2 (Synology)
+
+Avant la version 0.2, la base et les documents étaient gardés par Docker, hors du dossier de l'installation, donc
+**non chiffrés**. Pour les déplacer dans le dossier partagé chiffré :
+
+1. Dans l'ancienne installation : **Paramètres**, **Sauvegardes**, **Télécharger** une sauvegarde (la phrase secrète doit
+   être choisie). Vérifiez que vous avez la phrase et une copie de `docker/simplyasso/config/app/simplyasso.env`.
+2. **Container Manager**, **Projet**, l'ancien projet `simplyasso`, **Action**, **Arrêter**. Ne le supprimez pas encore.
+3. Faites les étapes 2 à 4 ci-dessus, avec le nom de projet `simplyasso-chiffre`.
+4. Ouvrez Simply Asso Web (même adresse qu'avant : le relais ne change pas) et créez un premier utilisateur provisoire.
+5. **Paramètres**, **Sauvegardes**, **Restaurer** : envoyez la sauvegarde téléchargée, saisissez sa phrase, tapez
+   `REMPLACER`. La clé de l'ancienne installation est reprise d'office. Reconnectez-vous avec vos comptes habituels.
+6. Vérifiez quelques fiches, un RIB, un PDF. Faites l'étape 5 pour le nouveau dossier `config/app/simplyasso.env`.
+7. Seulement ensuite : supprimez l'ancien projet, puis le dossier `docker/simplyasso`. Les anciennes données
+   restent cachées dans le NAS (volumes Docker `simplyasso_base` et `simplyasso_donnees`, non chiffrés) : faites-les
+   effacer par une personne compétente (par SSH : `sudo docker volume rm simplyasso_base simplyasso_donnees`).
 
 ### Mettre à jour (Synology)
 
@@ -107,13 +158,15 @@ sont gardées et la base est mise à jour automatiquement.
 
 ## Sur un NAS QNAP
 
+Le chiffrement d'un dossier partagé sur QNAP n'est pas encore décrit dans ce guide : demandez de l'aide.
+
 1. Installez **Container Station** depuis l'App Center.
 2. Container Station, **Applications**, **Créer** : nom `simplyasso`, collez le contenu de `compose.yaml`, **Créer**.
    Si le démarrage échoue avec « does not exist », créez dans le dossier de l'application les sous-dossiers
-   `config` et `sauvegardes`, puis relancez.
-3. Mettez la clé en lieu sûr comme à l'étape 4 (dossier de l'application, `config/app/simplyasso.env`).
+   `config`, `donnees` et `sauvegardes`, puis relancez.
+3. Mettez la clé en lieu sûr comme à l'étape 5 (dossier de l'application, `config/app/simplyasso.env`).
 4. Relais HTTPS : **Panneau de configuration**, **Applications**, **Serveur Web**, **Proxy inverse** ;
-   mêmes valeurs qu'à l'étape 5 (source HTTPS port 8443, destination `http://localhost:8080`).
+   mêmes valeurs qu'à l'étape 6 (source HTTPS port 8443, destination `http://localhost:8080`).
 5. Mise à jour : Container Station, **Applications**, `simplyasso`, **Recréer**.
 
 Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'aide.
@@ -124,6 +177,8 @@ Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'a
 
 1. Installez **Docker Desktop** (<https://www.docker.com/products/docker-desktop/>) et lancez-le.
 2. Créez un dossier `SimplyAsso` (par exemple dans Documents) et placez-y `compose.yaml`.
+   Toutes les données y seront rangées : activez le chiffrement du disque de l'ordinateur (BitLocker sous Windows,
+   FileVault sur Mac).
 3. Ouvrez un terminal dans ce dossier (Windows : clic droit dans le dossier, **Ouvrir dans le terminal** ;
    Mac : application Terminal, tapez `cd ` puis glissez le dossier dans la fenêtre, Entrée) et tapez :
 
@@ -132,7 +187,7 @@ Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'a
    ```
 
 4. Ouvrez <http://localhost:8080> et créez le premier utilisateur.
-5. Mettez en lieu sûr le fichier `config/app/simplyasso.env` du dossier (voir l'étape 4 ci-dessus).
+5. Mettez en lieu sûr le fichier `config/app/simplyasso.env` du dossier (voir l'étape 5 ci-dessus).
 
 Mise à jour : dans le terminal, `docker compose pull` puis `docker compose up -d`.
 
@@ -148,11 +203,19 @@ Comme pour Windows ou Mac, avec Docker Engine et `docker compose`. Pour l'accès
 Pour changer le port (8080) ou mettre les sauvegardes dans un autre dossier partagé, copiez `.env.exemple` en
 `.env` à côté de `compose.yaml` et modifiez-le. Sans ce fichier, les valeurs par défaut s'appliquent.
 
-La base de données et les documents (photos, PDF) sont gardés par Docker dans deux volumes (`base`, `donnees`).
+Tout est rangé dans le dossier de l'installation : `config` (réglages, clé), `donnees` (base dans `donnees/base`,
+photos et PDF dans `donnees/fichiers`), `sauvegardes`. Ne modifiez rien dans `donnees` à la main.
+
+Si le dossier `config` est perdu alors que `donnees` contient des données, Simply Asso Web refuse de démarrer
+(message « ARRÊT » dans le journal du conteneur `preparation`) au lieu de créer une nouvelle clé : remettez la copie
+mise en lieu sûr.
 
 ## Restaurer une sauvegarde
 
-Dans un terminal ouvert dans le dossier (sur un NAS : par SSH) :
+Un administrateur le fait depuis Simply Asso Web : **Paramètres**, **Sauvegardes**, **Restaurer**. Une sauvegarde
+de sécurité des données actuelles est faite juste avant, et tout le monde doit se reconnecter ensuite.
+
+En secours, la même chose se fait par une commande, dans un terminal ouvert dans le dossier (sur un NAS : par SSH) :
 
 ```sh
 docker compose stop application
@@ -167,6 +230,6 @@ Si la clé de chiffrement de la sauvegarde est différente, elle propose de la r
 ## Arrêter ou désinstaller
 
 - Arrêter le projet (ou `docker compose down`) : **les données sont gardées**.
-- `docker compose down -v`, ou supprimer le projet en cochant la suppression des volumes :
-  **efface définitivement la base et les documents**. À ne faire qu'avec une sauvegarde récente et la clé
-  de chiffrement en lieu sûr.
+- Supprimer le projet ne supprime pas les données : elles restent dans le dossier de l'installation.
+- Supprimer le dossier `donnees` **efface définitivement la base et les documents**. À ne faire qu'avec une
+  sauvegarde récente, sa phrase secrète et la clé de chiffrement en lieu sûr.

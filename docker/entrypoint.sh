@@ -15,7 +15,28 @@ aleatoire() {
   node -e "process.stdout.write(require('node:crypto').randomBytes($1).toString('$2'))"
 }
 
+# Vrai si le dossier existe et contient au moins un élément
+non_vide() {
+  [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null)" ]
+}
+
+# Des données existent sans leurs réglages (dossier config perdu ou remplacé) : en créer de nouveaux
+# rendrait la base inaccessible ou les données chiffrées illisibles. Arrêt, sans rien toucher.
+refuser_sans_reglages() {
+  echo "ARRÊT : il manque $1, alors que des données existent déjà dans « donnees »." >&2
+  echo "Remettez le dossier « config » d'origine (copie mise en lieu sûr) dans le dossier de l'installation, puis relancez." >&2
+  echo "Rien n'a été modifié." >&2
+  exit 1
+}
+
 preparation() {
+  if non_vide /donnees/base && [ ! -s "$MOT_DE_PASSE_BASE" ]; then
+    refuser_sans_reglages "le mot de passe de la base (config/base/mot-de-passe)"
+  fi
+  if { non_vide /donnees/base || non_vide /donnees/fichiers; } && ! grep -q '^CLE_CHIFFREMENT=.' "$FICHIER_APP" 2>/dev/null; then
+    refuser_sans_reglages "la clé de chiffrement (config/app/simplyasso.env)"
+  fi
+
   mkdir -p "$CONFIG/app" "$CONFIG/base"
 
   if [ ! -s "$MOT_DE_PASSE_BASE" ]; then
@@ -40,8 +61,12 @@ preparation() {
   chmod 700 "$CONFIG/app"
   chmod 600 "$FICHIER_APP"
 
-  mkdir -p /donnees/fichiers /sauvegardes
+  mkdir -p /donnees/fichiers /donnees/base /sauvegardes
   chown node:node /donnees /donnees/fichiers
+  chmod 700 /donnees/fichiers
+  # Base : lue par PostgreSQL seul (sous-dossier par version créé par l'image postgres)
+  chown "$UID_POSTGRES:$UID_POSTGRES" /donnees/base
+  chmod 700 /donnees/base
   # Un partage réseau monté peut refuser le changement de propriétaire : il doit alors être accessible en écriture
   chown node:node /sauvegardes 2>/dev/null || echo "Dossier des sauvegardes : propriétaire inchangé (partage réseau ?)."
   echo "Préparation terminée."

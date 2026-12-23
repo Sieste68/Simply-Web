@@ -605,8 +605,13 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   `config/base/mot-de-passe` (hasard, lu par l'uid 999 de postgres) et `config/app/simplyasso.env` (`CLE_CHIFFREMENT` au hasard, options) ; **aucun secret à fabriquer
   par l'association**. `serveur` : `prisma migrate deploy` puis le serveur. `restaurer` : migrations puis `restaurer.js` ; `FICHIER_ENV` = fichier de réglages monté.
 - `installation/compose.yaml` (remis aux associations) : services `preparation`, `base` (postgres 18, jamais exposée, mot de passe par `POSTGRES_PASSWORD_FILE`),
-  `application` publiée sur **127.0.0.1:8080** seulement (le relais du NAS la publie en HTTPS ; aucun accès HTTP depuis le réseau). Volumes `base` et `donnees`
-  (fichiers ; la restauration renomme `/donnees/fichiers`), dossiers `./config` et `./sauvegardes` (ou `DOSSIER_SAUVEGARDES` : partage du NAS). `.env.exemple` : version, port, adresse, sauvegardes.
+  `application` publiée sur **127.0.0.1:8080** seulement (le relais du NAS la publie en HTTPS ; aucun accès HTTP depuis le réseau).
+  **Depuis le 23/12/2026 (étape 4), aucun volume Docker** : tout est dans le dossier de l'installation, trois sous-dossiers à créer avant le premier démarrage :
+  `./config`, `./donnees` (base dans `donnees/base/18` par `PGDATA`, 700, uid 999 ; fichiers dans `donnees/fichiers`, 700, uid 1000 ; la restauration renomme
+  `/donnees/fichiers`) et `./sauvegardes` (ou `DOSSIER_SAUVEGARDES`). Sous-dossiers absents (dossier chiffré non monté) : Synology refuse de démarrer, voulu.
+  Plus de `name:` dans `compose.yaml` (nom du projet = Container Manager ou dossier) : un second projet ne reprend pas les conteneurs du premier.
+  **Garde-fous** de `preparation` : données présentes dans `donnees` mais clé ou mot de passe de la base absents = arrêt (« ARRÊT : il manque… »), rien de créé
+  (sinon nouvelle clé : données chiffrées illisibles en silence). `.env.exemple` : version, port, adresse, sauvegardes.
 - Guide pour les associations : `installation/INSTALLATION.md`, réécrit le 23/12/2026 pas à pas par appareil (Synology détaillé : Container Manager, dossier,
   projet collé, clé téléchargée par File Station, relais, phrase des sauvegardes, mise à jour ; QNAP, Windows/Mac, Linux ; restauration, désinstallation).
   Menus Synology vérifiés sur l'aide en ligne de Synology (Projet, Créer, source éditeur ; Portail de connexion, Avancé, Proxy inversé), libellés français
@@ -643,7 +648,14 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   réservés aux administrateurs : utilisateurs, restauration, paramètres de l'association, messagerie, sauvegardes, sceaux et reçus fiscaux ;
   (3) **restauration par un bouton** (**fait**, voir Sauvegardes ; administrateur ; change la décision du 22/12/2026) : pause du logiciel, sauvegarde de sécurité avant,
   tâche en arrière-plan avec avancement, tout le monde déconnecté, clé remplacée sans redémarrage ; (4) base et documents rangés dans le dossier
-  de l'installation, qui doit être un **dossier partagé** Synology (seuls ceux-là se chiffrent) ; guide mis à jour.
+  de l'installation, qui doit être un **dossier partagé** Synology (seuls ceux-là se chiffrent) ; guide mis à jour (**fait**, voir Distribution Docker ; image 0.2.0 à publier).
+- Guide (étape 4) : dossier partagé `simplyasso` chiffré à la création (corbeille décochée, accès administrateurs seuls, fichier `.key` hors du NAS) ; choix expliqué entre
+  ouverture automatique (gestionnaire de clés, clé machine, « Monter au démarrage » : NAS volé en entier = données lisibles) et à la main (puis démarrer le projet) ;
+  section « Déplacer une installation faite avant la version 0.2 » : télécharger une sauvegarde, arrêter l'ancien projet, nouveau projet `simplyasso-chiffre`,
+  restauration par le bouton, puis effacement des anciens volumes par SSH. Hyper Backup : dossier `sauvegardes` seulement (copie de la base en marche non fiable).
+  Essayé dans Docker Desktop : migration ancienne installation → nouvelle par le bouton, redémarrage, garde-fous. **À vérifier sur le NAS** : menus du chiffrement et du
+  gestionnaire de clés (aide Synology DSM 7, libellés français non vus), PostgreSQL sur un dossier chiffré (eCryptfs : droits 700, `chown`), ordre de démarrage
+  après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus.
 
 ## Ordre de travail prévu
