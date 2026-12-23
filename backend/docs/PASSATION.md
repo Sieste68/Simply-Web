@@ -620,11 +620,12 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   restauration, au lieu de l'erreur brute ou de « erreur du serveur ». Essayé avec un dossier monté en lecture seule (Docker Desktop ne reproduit pas les ACL) ;
   **hypothèse du chmod à confirmer sur le NAS**. Le terminal de Container Manager a échoué chez l'utilisateur (« socket fermé ») : diagnostic par les journaux.
   **Base injoignable sur Synology (23/12/2026, version 0.3.1)** : P1001 « Can't reach database server at base:5432 » en boucle, base pourtant prête.
-  Cause : **pare-feu de DSM** activé, qui bloque le trafic entre conteneurs ; corrigé par l'utilisateur avec une règle « Autoriser » pour 172.16.0.0/255.240.0.0
-  (réseaux Docker), en haut de la liste (documenté dans le guide, « En cas de problème »). Ensuite, au premier démarrage, l'application plantait quelques fois :
+  Cause : **pare-feu de DSM** activé, qui bloque le trafic entre conteneurs (site ouvert pare-feu désactivé). Le réseau du projet était en **192.168.48.0/20**
+  (pas 172.x : plage Docker de repli), et la règle « Autoriser » était d'abord **sous une règle « Refuser »** : corrigé en la plaçant en haut. Guide, « En cas de
+  problème » : lire le sous-réseau dans Container Manager, règle en haut, jamais 192.168.0.0 entier (réseau local). Ensuite, au premier démarrage, l'application plantait quelques fois :
   `pg_isready` (socket Unix) voit le serveur provisoire de l'initialisation de PostgreSQL, donc `service_healthy` arrive trop tôt sur un NAS lent.
   Correction dans l'image (pas de compose à recoller) : `attendre_base` dans `entrypoint.sh` (serveur et restaurer) teste une connexion TCP à base:5432
-  avec node (pas de `pg_isready` dans l'image ; le serveur provisoire n'écoute pas le réseau), toutes les 2 s, « ARRÊT » après 100 essais (environ 5 min).
+  avec node (pas de `pg_isready` dans l'image ; le serveur provisoire n'écoute pas le réseau), toutes les 2 s, « ARRÊT » après 300 s chronométrées (`ATTENTE_BASE_SECONDES`, pour les essais ; 0.3.1 comptait 100 essais, jusqu'à 8 min sans réponse).
   Essayé : installation neuve, application relancée base arrêtée (« En attente de la base… » puis « Base prête. », 0 redémarrage), sortie après 3 essais sans réseau.
   Leçon aussi (23/12/2026) : avec l'ancien compose, supprimer le projet et les dossiers n'efface pas les volumes Docker ; le garde-fou a alors (à raison) refusé de créer une nouvelle clé.
   **Garde-fous** de `preparation` : données présentes dans `donnees` mais clé ou mot de passe de la base absents = arrêt (« ARRÊT : il manque… »), rien de créé

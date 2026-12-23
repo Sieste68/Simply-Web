@@ -236,12 +236,22 @@ mise en lieu sûr.
 - « ARRÊT : il manque la clé de chiffrement… » : le dossier `config` a disparu alors que des données existent.
   Remettez la copie mise en lieu sûr (étape 5). Rien n'a été modifié.
 
-Le site ne s'ouvre pas et le journal de `…-application-1` répète « Can't reach database server at base:5432 », ou
-s'arrête sur « ARRÊT : la base ne répond pas après 5 minutes » : le **pare-feu du NAS** bloque souvent les échanges
-entre les conteneurs. Synology : **Panneau de configuration**, **Sécurité**, **Pare-feu**, **Modifier les règles**,
-**Créer** : ports **Tous**, adresse IP source **Sous-réseau** `172.16.0.0` masque `255.240.0.0` (réseaux internes de
-Docker, inaccessibles depuis l'extérieur du NAS), action **Autoriser**. Placez cette règle **en haut de la liste**,
-puis **Appliquer**. Au premier démarrage, « En attente de la base… » est normal : la base se crée.
+Le site ne s'ouvre pas et le journal de `…-application-1` répète « En attente de la base… » ou « Can't reach
+database server at base:5432 », ou s'arrête sur « ARRÊT : la base ne répond pas… » : le **pare-feu du NAS** bloque
+souvent les échanges entre les conteneurs. Sur Synology :
+
+1. **Container Manager**, **Réseau**, `…_default` (le réseau du projet) : notez son **sous-réseau**, par exemple
+   `192.168.48.0/20` ou `172.20.0.0/16`.
+2. **Panneau de configuration**, **Sécurité**, **Pare-feu**, **Modifier les règles**, **Créer** : ports **Tous**,
+   adresse IP source **Sous-réseau** = l'adresse notée, avec le masque correspondant (`/20` : `255.255.240.0` ;
+   `/16` : `255.255.0.0`), action **Autoriser**.
+3. **Placez cette règle tout en haut de la liste**, au-dessus de toute règle « Refuser » : le pare-feu applique la
+   première règle qui correspond, une règle placée plus bas ne sert à rien. Puis **Appliquer**, et redémarrez le projet.
+
+N'élargissez pas la règle à tout `192.168.0.0` : elle laisserait aussi passer les appareils de votre réseau local.
+Ces adresses Docker n'existent qu'à l'intérieur du NAS. Si vous supprimez puis recréez le projet, vérifiez que son
+réseau a gardé la même adresse ; sinon, corrigez la règle. Au premier démarrage, quelques « En attente de la base… »
+sont normaux : la base se crée.
 
 ## Restaurer une sauvegarde
 

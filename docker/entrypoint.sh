@@ -110,11 +110,12 @@ environnement() {
   export DATABASE_URL
 }
 
-# Attend que la base accepte les connexions réseau (5 minutes au plus).
+# Attend que la base accepte les connexions réseau (5 minutes au plus ; ATTENTE_BASE_SECONDES pour les essais).
 # Au premier démarrage, PostgreSQL crée la base avec un serveur provisoire, sans réseau, puis
 # redémarre : son test de santé peut annoncer « prête » trop tôt sur un NAS lent.
 attendre_base() {
   essais=0
+  limite=$(( $(date +%s) + ${ATTENTE_BASE_SECONDES:-300} ))
   until node -e '
     const s = require("net").connect(5432, "base");
     s.setTimeout(3000);
@@ -123,8 +124,9 @@ attendre_base() {
     s.on("error", () => process.exit(1));
   ' 2>/dev/null; do
     essais=$((essais + 1))
-    if [ "$essais" -ge 100 ]; then
-      echo "ARRÊT : la base ne répond pas après 5 minutes (journal du conteneur « base », pare-feu du NAS)." >&2
+    # Limite en temps réel : un essai sans réponse dure 3 s de plus que la pause
+    if [ "$(date +%s)" -ge "$limite" ]; then
+      echo "ARRÊT : la base ne répond pas après ${ATTENTE_BASE_SECONDES:-300} secondes (journal du conteneur « base », pare-feu du NAS)." >&2
       exit 1
     fi
     [ "$essais" -eq 1 ] && echo "En attente de la base…"
