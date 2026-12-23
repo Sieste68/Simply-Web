@@ -1,11 +1,12 @@
 # Simply Asso Web : fichier de lancement Docker (NAS Synology ou QNAP, PC, serveur Linux).
-# Placez-le dans un dossier dédié (ex. /volume1/docker/simplyasso), puis : docker compose up -d
-# Ce dossier contiendra « config » (réglages et clé de chiffrement : à copier en lieu sûr)
+# Se suffit à lui-même : aucun autre fichier, aucun identifiant, aucun réglage à saisir.
+# À coller tel quel dans le NAS, ou à placer dans un dossier dédié puis : docker compose up -d
+# Le dossier recevra « config » (réglages et clé de chiffrement : à copier en lieu sûr)
 # et « sauvegardes » (sauvegardes chiffrées automatiques).
 
 name: simplyasso
 
-x-image: &image ghcr.io/sieste68/simply-asso-web:${VERSION:-1}
+x-image: &image ghcr.io/sieste68/simply-asso-web:${VERSION:-0}
 
 services:
   # S'exécute à chaque démarrage puis s'arrête : crée les réglages la première fois

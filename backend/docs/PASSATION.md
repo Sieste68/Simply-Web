@@ -552,9 +552,17 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Menu (corrigé le 22/12/2026, `ecrans/Cadre.tsx`) : sous 1 600 px, rubriques resserrées et « Se déconnecter » réduit à son icône (infobulle gardée) ; les 9 rubriques tiennent dès 1 200 px.
 
 ## Distribution Docker (préparée le 22/12/2026, `Dockerfile`, `docker/`, `installation/`)
-- Décisions de l'utilisateur (22/12/2026) : **image sur le registre privé de GitHub** (`ghcr.io/sieste68/simply-asso-web`, jeton de lecture fourni avec la licence),
-  **HTTPS par le relais du NAS** (Let's Encrypt du NAS ; pas de certificat dans l'image), cibles Synology, QNAP, PC Windows ou Mac, serveur Linux,
+- Décisions de l'utilisateur (22/12/2026) : image sur le registre de GitHub (`ghcr.io/sieste68/simply-asso-web`),
+  **HTTPS par le relais du NAS** (pas de certificat dans l'image), cibles Synology, QNAP, PC Windows ou Mac, serveur Linux,
   **deux conteneurs** (PostgreSQL + application).
+- **Simplification (23/12/2026)** : l'utilisateur juge l'installation trop compliquée pour des associations sans compétence. Options présentées :
+  A hébergement par l'éditeur, B installateur Windows/Mac, C Docker simplifié. **Choix : essayer C d'abord** (A reste la piste recommandée si C ne suffit pas).
+  Décisions : **paquet d'image public** (plus aucun jeton pour les associations ; le dépôt du code reste privé, mais le JavaScript compilé de l'image devient
+  téléchargeable : vérifié, l'image ne contient ni `.env`, ni clé, ni sauvegarde, ni `.git`) et **HTTPS guidé** (pas de mode HTTP sur le réseau).
+  `compose.yaml` se suffit à lui-même (à coller dans Container Manager, sans `.env`) ; version par défaut `0` (série 0.x) ; `publier.sh` refuse si
+  `compose.yaml` n'installe pas par défaut la série majeure publiée, et rappelle de rendre le paquet public à la première publication (GitHub, Packages,
+  Package settings). Relais du guide : source HTTPS `*` port 8443 avec le certificat du NAS (avertissement du navigateur une fois), destination
+  http://localhost:8080 ; nom DDNS + Let's Encrypt en option.
 - Image (`Dockerfile`, Node 26 slim, Intel et ARM 64 bits) : interface construite par Vite et servie par le serveur ; `DOSSIER_INTERFACE` fixé = routes sous `/api`
   et interface sous `/` (`main.ts` ; sans cette variable, rien ne change en développement). `TZ=Europe/Paris`. `prisma` est passé en dépendance de production
   (migrations au démarrage) ; configuration Prisma propre au conteneur (`docker/prisma.config.mjs`, sans dotenv). Taille : 955 Mo (à réduire : dépendances).
@@ -564,14 +572,19 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - `installation/compose.yaml` (remis aux associations) : services `preparation`, `base` (postgres 18, jamais exposée, mot de passe par `POSTGRES_PASSWORD_FILE`),
   `application` publiée sur **127.0.0.1:8080** seulement (le relais du NAS la publie en HTTPS ; aucun accès HTTP depuis le réseau). Volumes `base` et `donnees`
   (fichiers ; la restauration renomme `/donnees/fichiers`), dossiers `./config` et `./sauvegardes` (ou `DOSSIER_SAUVEGARDES` : partage du NAS). `.env.exemple` : version, port, adresse, sauvegardes.
-- Guide pour les associations : `installation/INSTALLATION.md` (registre, démarrage, clé à mettre en lieu sûr, relais HTTPS Synology et QNAP, sauvegardes, mise à jour,
-  restauration, désinstallation). Menus des NAS décrits de mémoire : **à vérifier sur un vrai NAS**.
+- Guide pour les associations : `installation/INSTALLATION.md`, réécrit le 23/12/2026 pas à pas par appareil (Synology détaillé : Container Manager, dossier,
+  projet collé, clé téléchargée par File Station, relais, phrase des sauvegardes, mise à jour ; QNAP, Windows/Mac, Linux ; restauration, désinstallation).
+  Menus Synology vérifiés sur l'aide en ligne de Synology (Projet, Créer, source éditeur ; Portail de connexion, Avancé, Proxy inversé), libellés français
+  exacts et QNAP **à vérifier sur un vrai NAS**. **À vérifier aussi** : que File Station laisse télécharger `config/app/simplyasso.env` (propriétaire uid 1000,
+  droits 600) ; sinon prévoir une autre façon de récupérer la clé ; que le nom d'hôte `*` est accepté par le relais Synology.
 - Scripts : `docker/construire.sh` (image locale `:essai`), `docker/publier.sh 1.2.3` (amd64 + arm64, étiquettes 1.2.3, 1.2, 1 ; refuse si des modifications ne sont pas commitées ;
-  `docker login ghcr.io` avec un jeton `write:packages` avant). **Rien n'a encore été publié.**
+  `docker login ghcr.io` avec un jeton `write:packages` avant ; c'est l'éditeur qui le fait, pas les associations). **Rien n'a encore été publié.**
 - Essayé le 22/12/2026 (arm64, Docker Desktop) : installation neuve (réglages créés, droits 600/700, migrations, interface et `/api`, fuseau, injoignable depuis le réseau),
   premier utilisateur et connexion par http://localhost (cookie Secure accepté), photo, RIB chiffré, sauvegarde dans le dossier monté ; arrêt et redémarrage (clé et données
   gardées) ; **restauration** dans une seconde installation (phrase saisie dans un pseudo-terminal, clé remplacée dans `config/app/simplyasso.env`, RIB relu). Non essayé :
-  image amd64, NAS Synology ou QNAP réel, relais HTTPS, partage réseau pour les sauvegardes, Safari sur localhost.
+  image amd64, NAS Synology ou QNAP réel, partage réseau pour les sauvegardes, Safari sur localhost.
+  Essayé le 23/12/2026 : `compose.yaml` seul dans un dossier vide (sans `.env`, étiquette `0`) ; relais HTTPS nginx à certificat auto-signé devant l'application,
+  dans le pire cas (nom d'hôte d'origine non transmis) : premier utilisateur, connexion (cookie Secure), écriture acceptée par la protection CSRF.
 - Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
 - Reste à faire : licence, assistant de première ouverture, en-têtes de sécurité (CSP…) de l'interface, découpage de l'interface (1,6 Mo).
 
