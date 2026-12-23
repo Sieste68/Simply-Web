@@ -19,6 +19,7 @@ import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
 import { useOptions } from '../options';
 import { Parametres } from '../parametres/Parametres';
+import { PostIt } from '../postit/PostIt';
 import { useAvisVersion } from '../parametres/Version';
 import { Connecte } from '../connecte';
 import type { Utilisateur } from '../types';
@@ -133,6 +134,9 @@ export function Cadre({
             </Dropdown>
           )}
           <Flex align="center" gap={8} style={{ minWidth: 0 }}>
+            {options?.PostItActifs && (
+              <PostIt auDemarrage={options.PostItAuDemarrage} />
+            )}
             {/* Sur un écran moyen, la place va au menu : le nom reste dans l'infobulle */}
             {ecran.xxl && (
               <Typography.Text type="secondary" ellipsis>

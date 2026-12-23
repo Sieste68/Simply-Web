@@ -126,8 +126,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   SIRET, adresse et e-mail présents, n° de TVA obligatoire sans exonération et non imprimé si `261`.
 - **Saison de gestion** : option `DebutSaison` (mois du premier jour, 1 par défaut = année civile ; demandée le 21/12/2026, absente de 4D), une seule règle pour toutes les années.
   `saison.ts` (serveur), `saisons.ts` (interface) : graphiques et périodes proposées en caisse. À reprendre pour les dons **sauf** le reçu fiscal (année civile). Numéros de factures et de devis : toujours par année civile.
-- Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire) ; **masqués dans l'écran** depuis le 23/12/2026
-  (valeurs renvoyées telles quelles), à réafficher avec le module.
+- Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it : `PostItActifs`, `PostItAuDemarrage`, `PostItDelaiJours` (voir Module Post-it ; réaffichés le 23/12/2026).
 - Longueurs d'IBAN et majuscule à chaque mot (reste inchangé) : mêmes règles que le composant 4D QualiSoft, corrigé le
   20/12/2026 (`IBAN_Valider`, `ZCapitaliseChaine` ; **non testé dans 4D**).
 - **Abandonnés** : téléphone, site web, fax, pays, adresse du dossier de constitution, rappel automatique des impayés,
@@ -356,6 +355,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Justificatifs** (`justificatifs.service.ts`, absents de 4D) : `GET`, `POST /caisse/:id/justificatifs`, `GET`, `DELETE .../:idDocument`. Table `Documents`, `RefTable` 19.
   PDF, JPEG, PNG ou WebP reconnus au contenu, 20 Mo au plus, affichés dans le navigateur ; même nom : « nom (2) », jamais de remplacement. Aussi à la création d'un mouvement.
   Bouton ou glisser-déposer (`caisse/ZoneJustificatif.tsx`, demandé le 21/12/2026).
+  **Corrigé le 23/12/2026** (signalé par l'utilisateur) : plusieurs fichiers lâchés **sur le bouton** « Choisir des fichiers » étaient envoyés deux fois (le bouton est une zone d'envoi
+  dans la zone de dépôt : les deux traitaient le lâcher). Fichiers déjà reçus mémorisés (`WeakSet`) ; vaut aussi pour les documents d'un mandat. Essayé dans l'image Docker.
   Mouvement vérifié : ajout permis, suppression refusée. Suppression avant vérification : fichier effacé, nom gardé dans les corrections. Un mouvement ou un règlement
   dont le mouvement a un justificatif ne se retire pas (`exigerSansJustificatif`). **Hors du sceau** : le contrôle ne signale pas un justificatif changé ou absent du disque.
 - **Imputations** (`imputations.service.ts`) : `GET /caisse/imputations` (codes utilisés, renommages faits), `POST /caisse/imputations/renommage` (`Ancien`, `Nouveau`, `Fusion`).
@@ -640,6 +641,25 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   **Pas de HSTS** : avec le certificat du NAS, il interdirait de « continuer vers le site ». Un nouveau service extérieur appelé par l'interface doit être ajouté
   à `SERVICES_ADRESSES` (sinon le navigateur le bloque). Essayé dans l'image Docker : rubriques, onglets des paramètres, services, carte, cadres d'impression, aucun blocage.
 
+## Module Post-it (fait le 23/12/2026, `src/post-it`, `frontend/src/postit/PostIt.tsx`)
+- 4D (« News », lu en lecture seule) : notes partagées par tous, fiches XData `XType` « MsgNews » (`XNom` « News de … », `XAlpha` auteur, `XDate`, `XTexteSup`
+  « JJ/MM/AAAA à HH:MM:SS », `XTexte` texte stylé, `XBool` caduque, `XBoolSup` archivée). Palette « Les dernières infos » rafraîchie toutes les 10 s, gestion
+  (Qui, Quand, Quoi, Caduc, « Tout voir », supprimer). Options `option_news_actifs`, `option_news` (palette au démarrage), `news_delais` (30 j) : chaque nuit, `XBoolSup`
+  posé sur les notes plus vieilles, **mais la palette ne filtre que `XBool`** : le délai n'avait aucun effet visible.
+- Décisions de l'utilisateur (23/12/2026) : délai = note **masquée** (visible dans « Tout voir », rien d'effacé) ; caduque : **tout le monde** ; suppression : **auteur ou
+  administrateur** ; correction du texte : **auteur** (date de correction affichée) ; **panneau latéral**.
+- Mêmes fiches XData (aucune migration). Web : `XHeure` (secondes), `XObjet` `{AuteurUUID, ModifieeLe}` ; note de 4D sans `AuteurUUID` : personne ne la corrige,
+  seuls les administrateurs la suppriment. Masquée = `XBoolSup` ou `XDate` avant aujourd'hui − délai (calculé à la lecture, pas de tâche de nuit).
+- Routes (`@Can.Anyone`) : `GET /post-it` (`tous=oui` : caduques et masquées comprises ; `Modifiable`, `Supprimable` pour l'utilisateur connecté), `POST` (`Texte`, 1 à
+  5 000 caractères, espaces de début et de fin retirés), `PUT /:id` (auteur, sinon 403), `PUT /:id/caduc` (`Caduc`), `DELETE /:id` (204 ; auteur ou administrateur).
+  `PostItActifs` faux : écriture refusée (409), lecture permise. Texte simple, affiché tel quel (balises non interprétées).
+- Écran : bouton punaise en haut à droite avec le nombre de notes en cours (masqué si `PostItActifs` est faux) ; panneau « Les dernières infos » (ajout, cartes jaunes,
+  « Caduque », « Corriger », « Supprimer », « Tout voir ») ; ouvert à la connexion si `PostItAuDemarrage` et s'il y a des notes (une fois par session du navigateur) ;
+  recherche toutes les minutes : avis « Nouveau post-it de … » pour les notes des autres. Options réaffichées (interrupteurs, durée en jours).
+- Reprise 4D : texte stylé à ramener en texte simple (`texteSansStyle` de `post-it.regles.ts`, testée) ; `XHeure` à tirer de `XTexteSup` si besoin.
+- Tests : `post-it.regles.spec.ts`, `test/post-it.e2e-spec.ts` ; parcours navigateur dans l'image Docker (deux utilisateurs : ouverture à la connexion, avis, correction,
+  caduque, « Tout voir », suppression par un administrateur, module désactivé).
+
 ## Version et mises à jour (faites le 23/12/2026, `src/version`, `frontend/src/parametres/Version.tsx`)
 - Demandées par l'utilisateur : numéro de version visible dans les paramètres ; à la connexion d'un administrateur, avis si une nouvelle version est publiée.
 - Version installée : `SIMPLYASSO_VERSION`, fixée dans l'image (`--build-arg VERSION`) ; « dev » hors de Docker, « essai » pour `construire.sh`.
@@ -672,7 +692,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Essayé dans Docker Desktop : migration ancienne installation → nouvelle par le bouton, redémarrage, garde-fous. **À vérifier sur le NAS** : menus du chiffrement et du
   gestionnaire de clés (aide Synology DSM 7, libellés français non vus), PostgreSQL sur un dossier chiffré (eCryptfs : droits 700, `chown`), ordre de démarrage
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
-- Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus.
+- Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~

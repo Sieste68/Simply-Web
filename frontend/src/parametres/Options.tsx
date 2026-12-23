@@ -50,10 +50,31 @@ export function Options() {
             extra="Activée : un don en argent n'entre pas en caisse. À n'utiliser que si les dons y sont saisis autrement (par exemple un seul mouvement mensuel)."
             selon="DonActif"
           />
-          {/* Post-it : module pas encore fait ; réglages gardés (envoyés tels quels) mais masqués */}
-          <Form.Item name="PostItActifs" hidden />
-          <Form.Item name="PostItAuDemarrage" hidden />
-          <Form.Item name="PostItDelaiJours" hidden />
+          <Interrupteur
+            name="PostItActifs"
+            label="Post-it"
+            extra="Notes partagées par toute l'équipe, dans le panneau « Les dernières infos » (bouton en haut à droite). Désactivés : le bouton est masqué, rien n'est effacé."
+          />
+          <Interrupteur
+            name="PostItAuDemarrage"
+            label="Ouvrir les post-it à la connexion"
+            extra="Le panneau s'ouvre à la connexion s'il y a des notes en cours."
+            selon="PostItActifs"
+          />
+          <Form.Item
+            name="PostItDelaiJours"
+            label="Durée d'affichage d'un post-it"
+            extra="Passé ce délai, la note quitte le panneau ; elle reste visible dans « Tout voir »."
+            rules={[{ required: true, message: 'Indiquez un nombre de jours' }]}
+          >
+            <InputNumber
+              min={1}
+              max={3650}
+              precision={0}
+              suffix="jours"
+              style={{ width: 160 }}
+            />
+          </Form.Item>
         </>
       )}
     </Formulaire>

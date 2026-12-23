@@ -1,5 +1,5 @@
 import { App, Button, Flex, Typography, Upload } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ICONES } from '../icones';
 
 /** Formats acceptés par le serveur ; un téléphone propose aussi son appareil photo. */
@@ -20,6 +20,8 @@ export function ZoneJustificatif({
   surFichiers: (fichiers: File[]) => void;
 }) {
   const { message } = App.useApp();
+  // Fichiers déjà reçus : un dépôt sur le bouton est vu par le bouton ET par la zone qui l'entoure
+  const recus = useRef(new WeakSet<File>());
 
   // Un fichier lâché à côté de la zone remplacerait la page, et la saisie en cours serait perdue
   useEffect(() => {
@@ -59,7 +61,10 @@ export function ZoneJustificatif({
     showUploadList: false,
     // Appelé pour chaque fichier, avec la liste entière : traitée une seule fois
     beforeUpload: (fichier: File, liste: File[]) => {
-      if (fichier === liste[0]) recevoir(liste);
+      if (fichier === liste[0] && !recus.current.has(fichier)) {
+        liste.forEach((f) => recus.current.add(f));
+        recevoir(liste);
+      }
       return false;
     },
   };

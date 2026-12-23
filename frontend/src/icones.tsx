@@ -48,6 +48,7 @@ export const ICONES = {
   parametres: <Icones.SettingOutlined aria-hidden />,
   organisme: <Icones.ReconciliationOutlined aria-hidden />,
   pdf: <Icones.FilePdfOutlined aria-hidden />,
+  postIt: <Icones.PushpinOutlined aria-hidden />,
   photo: <Icones.CameraOutlined aria-hidden />,
   reessayer: <Icones.ReloadOutlined aria-hidden />,
   version: <Icones.InfoCircleOutlined aria-hidden />,
