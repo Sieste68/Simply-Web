@@ -214,4 +214,28 @@ describe('Administrateur (e2e)', () => {
       .set('Cookie', admin.cookie)
       .expect(204);
   });
+
+  it('version : lue par tous, recherche d’une nouvelle version réservée aux administrateurs', async () => {
+    const { admin, simple } = await deuxUtilisateurs();
+    await http().get('/version').expect(401);
+    const etat = await http()
+      .get('/version')
+      .set('Cookie', simple.cookie)
+      .expect(200);
+    // Hors de l'image Docker ; jamais de lecture du registre pendant les tests
+    expect(etat.body).toMatchObject({
+      Installee: 'dev',
+      Derniere: null,
+      Nouvelle: false,
+      Coupee: true,
+    });
+    await http()
+      .get('/version/nouvelle')
+      .set('Cookie', simple.cookie)
+      .expect(403);
+    await http()
+      .get('/version/nouvelle?forcer=oui')
+      .set('Cookie', admin.cookie)
+      .expect(200);
+  });
 });

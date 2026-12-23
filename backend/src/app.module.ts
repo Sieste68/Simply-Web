@@ -5,6 +5,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MailModule } from '@nestjs/mail';
 import { ActivitesModule } from './activites/activites.module';
 import { AppController } from './app.controller';
+import { VersionController } from './version/version.controller';
+import { VersionService } from './version/version.service';
 import { AppService } from './app.service';
 import { AdministrationPolicy } from './securite/administration.policy';
 import { CaisseModule } from './caisse/caisse.module';
@@ -60,7 +62,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     SauvegardesModule,
     BureauModule,
   ],
-  controllers: [AppController],
-  providers: [AppService, AdministrationPolicy],
+  controllers: [AppController, VersionController],
+  providers: [AppService, AdministrationPolicy, VersionService],
 })
 export class AppModule {}

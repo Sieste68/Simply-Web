@@ -136,23 +136,35 @@ Gardez-en aussi une copie ailleurs que sur le NAS (bouton « Télécharger », o
 Avant la version 0.2, la base et les documents étaient gardés par Docker, hors du dossier de l'installation, donc
 **non chiffrés**. Pour les déplacer dans le dossier partagé chiffré :
 
-1. Dans l'ancienne installation : **Paramètres**, **Sauvegardes**, **Télécharger** une sauvegarde (la phrase secrète doit
+1. **Mettez d'abord l'ancienne installation à jour** (voir « Mettre à jour » plus bas), **sans changer son fichier
+   compose** : il installe déjà la dernière version 0.x. Ne collez surtout pas le nouveau `compose.yaml` dans l'ancien
+   projet (il chercherait les données ailleurs et démarrerait vide). Cette mise à jour est indispensable : une
+   sauvegarde n'est restaurée que dans la même version de Simply Asso Web. Pour vérifier : l'écran **Utilisateurs**
+   doit avoir une colonne **Rôle** (elle n'existe qu'à partir de la version 0.2) ; à partir de la 0.2.1, le numéro est
+   dans **Paramètres**, **Version**.
+2. Dans l'ancienne installation : **Paramètres**, **Sauvegardes**, **Télécharger** une sauvegarde (la phrase secrète doit
    être choisie). Vérifiez que vous avez la phrase et une copie de `docker/simplyasso/config/app/simplyasso.env`.
-2. **Container Manager**, **Projet**, l'ancien projet `simplyasso`, **Action**, **Arrêter**. Ne le supprimez pas encore.
-3. Faites les étapes 2 à 4 ci-dessus, avec le nom de projet `simplyasso-chiffre`.
-4. Ouvrez Simply Asso Web (même adresse qu'avant : le relais ne change pas) et créez un premier utilisateur provisoire.
-5. **Paramètres**, **Sauvegardes**, **Restaurer** : envoyez la sauvegarde téléchargée, saisissez sa phrase, tapez
+3. **Container Manager**, **Projet**, l'ancien projet `simplyasso`, **Action**, **Arrêter**. Ne le supprimez pas encore.
+4. Faites les étapes 2 à 4 ci-dessus, avec le nom de projet `simplyasso-chiffre`.
+5. Ouvrez Simply Asso Web (même adresse qu'avant : le relais ne change pas) et créez un premier utilisateur provisoire.
+6. **Paramètres**, **Sauvegardes**, **Restaurer** : envoyez la sauvegarde téléchargée, saisissez sa phrase, tapez
    `REMPLACER`. La clé de l'ancienne installation est reprise d'office. Reconnectez-vous avec vos comptes habituels.
-6. Vérifiez quelques fiches, un RIB, un PDF. Faites l'étape 5 pour le nouveau dossier `config/app/simplyasso.env`.
-7. Seulement ensuite : supprimez l'ancien projet, puis le dossier `docker/simplyasso`. Les anciennes données
+7. Vérifiez quelques fiches, un RIB, un PDF. Faites l'étape 5 pour le nouveau dossier `config/app/simplyasso.env`.
+8. Seulement ensuite : supprimez l'ancien projet, puis le dossier `docker/simplyasso`. Les anciennes données
    restent cachées dans le NAS (volumes Docker `simplyasso_base` et `simplyasso_donnees`, non chiffrés) : faites-les
    effacer par une personne compétente (par SSH : `sudo docker volume rm simplyasso_base simplyasso_donnees`).
 
 ### Mettre à jour (Synology)
 
-Faites d'abord une sauvegarde. Puis : **Container Manager**, **Projet**, `simplyasso`, **Action**, **Arrêter** ;
-puis **Action**, **Nettoyer** et **Action**, **Construire**. La nouvelle version est téléchargée, les données
-sont gardées et la base est mise à jour automatiquement.
+Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque administrateur qui se connecte
+(**Paramètres**, **Version** : version installée et dernière version publiée).
+
+1. Faites d'abord une sauvegarde (**Paramètres**, **Sauvegardes**).
+2. **Container Manager**, **Projet**, `simplyasso`, **Action**, **Arrêter**, puis **Action**, **Supprimer**.
+   Les données restent dans le dossier de l'installation. (« Construire » seul ne télécharge pas toujours la nouvelle version.)
+3. **Projet**, **Créer** : même nom, même chemin (`simplyasso`), en gardant le fichier docker-compose.yml existant.
+   La nouvelle version est téléchargée et la base mise à jour au démarrage.
+4. Vérifiez le numéro dans **Paramètres**, **Version**.
 
 ---
 
@@ -202,6 +214,10 @@ Comme pour Windows ou Mac, avec Docker Engine et `docker compose`. Pour l'accès
 
 Pour changer le port (8080) ou mettre les sauvegardes dans un autre dossier partagé, copiez `.env.exemple` en
 `.env` à côté de `compose.yaml` et modifiez-le. Sans ce fichier, les valeurs par défaut s'appliquent.
+
+Recherche des nouvelles versions : une fois par jour au plus, à la connexion d'un administrateur, Simply Asso Web lit
+la liste publique des versions sur GitHub (rien n'est envoyé). Pour la couper, ajoutez la ligne
+`VERIFICATION_MISES_A_JOUR=non` dans `config/app/simplyasso.env`.
 
 Tout est rangé dans le dossier de l'installation : `config` (réglages, clé), `donnees` (base dans `donnees/base`,
 photos et PDF dans `donnees/fichiers`), `sauvegardes`. Ne modifiez rien dans `donnees` à la main.

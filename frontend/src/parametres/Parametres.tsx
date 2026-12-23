@@ -12,8 +12,16 @@ import { Options } from './Options';
 import { RecusFiscaux } from './RecusFiscaux';
 import { Sauvegardes } from './Sauvegardes';
 import { Securite } from './Securite';
+import { Version } from './Version';
 
-export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
+export function Parametres({
+  utilisateur,
+  onglet,
+}: {
+  utilisateur: Utilisateur;
+  /** Onglet ouvert d'abord (par exemple « version », depuis l'avis de nouvelle version). */
+  onglet?: string;
+}) {
   const large = Grid.useBreakpoint().md;
 
   return (
@@ -23,6 +31,7 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
       </Typography.Title>
       <Tabs
         tabPlacement={large ? 'start' : 'top'}
+        defaultActiveKey={onglet}
         items={[
           {
             key: 'association',
@@ -91,6 +100,12 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
                 <Sauvegardes />
               </ZoneAdministrateur>
             ),
+          },
+          {
+            key: 'version',
+            label: 'Version',
+            icon: ICONES.version,
+            children: <Version />,
           },
         ]}
       />

@@ -640,6 +640,20 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   **Pas de HSTS** : avec le certificat du NAS, il interdirait de « continuer vers le site ». Un nouveau service extérieur appelé par l'interface doit être ajouté
   à `SERVICES_ADRESSES` (sinon le navigateur le bloque). Essayé dans l'image Docker : rubriques, onglets des paramètres, services, carte, cadres d'impression, aucun blocage.
 
+## Version et mises à jour (faites le 23/12/2026, `src/version`, `frontend/src/parametres/Version.tsx`)
+- Demandées par l'utilisateur : numéro de version visible dans les paramètres ; à la connexion d'un administrateur, avis si une nouvelle version est publiée.
+- Version installée : `SIMPLYASSO_VERSION`, fixée dans l'image (`--build-arg VERSION`) ; « dev » hors de Docker, « essai » pour `construire.sh`.
+- `GET /version` (tous : version installée, dernier résultat connu) ; `GET /version/nouvelle` (administrateur ; `forcer=oui`) : lit le **registre public**
+  `ghcr.io` (jeton anonyme puis `tags/list` : le paquet doit rester public ; le dépôt du code, privé, n'est pas lu). Plus haute étiquette `x.y.z`, comparée nombre par nombre.
+  Résultat gardé **en mémoire** (pas en base : pas de migration, une sauvegarde reste restaurable entre 0.2.0 et 0.2.1) : 24 h, une heure après un échec.
+  `ChangementMajeur` : nouvelle série (le compose installe `${VERSION:-0}` : il faut un nouveau compose). Rien n'est envoyé ; coupée pendant les tests et par
+  `VERIFICATION_MISES_A_JOUR=non` (fichier de réglages).
+- Écran : onglet Paramètres, **Version** (tous : version ; administrateurs : dernière publiée, date, consignes de mise à jour, bouton de recherche) ;
+  avis en bas à droite à la connexion d'un administrateur, une fois par session du navigateur (`sessionStorage`), bouton « Voir comment faire » vers l'onglet.
+- Mise à jour sur Synology : « Construire » ne télécharge pas toujours la nouvelle image (constaté par l'utilisateur sur son NAS le 23/12/2026, et signalé par d'autres
+  utilisateurs de Container Manager) ; procédure du guide et de l'écran : Arrêter, **Supprimer** le projet, le recréer (même nom, même dossier, compose existant).
+- Version 0.2.0 déjà publiée et installée par l'utilisateur : ce travail part en **0.2.1** (une version publiée ne doit pas changer de contenu).
+
 ## Décisions du 23/12/2026 (après l'audit de sécurité)
 - Audit (relecture du code) : rien de grave ; faiblesses : pas de longueur minimale des mots de passe (**laissé tel quel pour le moment**, décision
   de l'utilisateur), clé sur le même NAS que la base, tous les utilisateurs ont tous les droits, pas d'en-têtes de sécurité.

@@ -19,6 +19,7 @@ import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
 import { useOptions } from '../options';
 import { Parametres } from '../parametres/Parametres';
+import { useAvisVersion } from '../parametres/Version';
 import { Connecte } from '../connecte';
 import type { Utilisateur } from '../types';
 import { ListeMembres } from './ListeMembres';
@@ -51,6 +52,15 @@ export function Cadre({
   const ecran = Grid.useBreakpoint();
   const large = ecran.md;
   const [rubrique, setRubrique] = useState('membres');
+  // Onglet des paramètres à ouvrir ; `ouverture` remonte l'écran pour l'appliquer
+  const [onglet, setOnglet] = useState<{ cle: string; ouverture: number }>();
+  useAvisVersion(
+    utilisateur.Administrateur,
+    useCallback(() => {
+      setOnglet({ cle: 'version', ouverture: Date.now() });
+      setRubrique('parametres');
+    }, []),
+  );
   // Relu à chaque rubrique : l'option a pu changer dans les paramètres
   const options = useOptions(rubrique);
   const menu = MENU.filter(
@@ -158,7 +168,11 @@ export function Cadre({
             />
           )}
           {rubrique === 'parametres' && (
-            <Parametres utilisateur={utilisateur} />
+            <Parametres
+              key={onglet?.ouverture}
+              utilisateur={utilisateur}
+              onglet={onglet?.cle}
+            />
           )}
         </Connecte.Provider>
       </Layout.Content>

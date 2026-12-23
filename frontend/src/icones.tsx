@@ -50,6 +50,7 @@ export const ICONES = {
   pdf: <Icones.FilePdfOutlined aria-hidden />,
   photo: <Icones.CameraOutlined aria-hidden />,
   reessayer: <Icones.ReloadOutlined aria-hidden />,
+  version: <Icones.InfoCircleOutlined aria-hidden />,
   remplacer: <Icones.SwapOutlined aria-hidden />,
   restaurer: <Icones.HistoryOutlined aria-hidden />,
   retour: <Icones.ArrowLeftOutlined aria-hidden />,
