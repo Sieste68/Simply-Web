@@ -8,7 +8,9 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Switch,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
@@ -29,6 +31,10 @@ export function ListeUtilisateurs({
   surModification: (utilisateur: Utilisateur) => void;
 }) {
   const { message } = App.useApp();
+  const administrateur = connecte.Administrateur;
+  /** Sa propre fiche, ou toutes pour un administrateur. */
+  const gerable = (u: Utilisateur) =>
+    administrateur || u.PK_UUID === connecte.PK_UUID;
   const [modifie, setModifie] = useState<Utilisateur>();
   const [motDePasse, setMotDePasse] = useState<Utilisateur>();
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
@@ -68,17 +74,22 @@ export function ListeUtilisateurs({
         <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
           Utilisateurs
         </Typography.Title>
-        <Button
-          type="primary"
-          icon={ICONES.ajouter}
-          onClick={() => setCreation(true)}
-        >
-          Nouvel utilisateur
-        </Button>
+        {administrateur && (
+          <Button
+            type="primary"
+            icon={ICONES.ajouter}
+            onClick={() => setCreation(true)}
+          >
+            Nouvel utilisateur
+          </Button>
+        )}
       </Flex>
       <Typography.Paragraph type="secondary" style={{ marginBlock: 16 }}>
         Personnes qui peuvent se connecter à l'application. Un utilisateur n'est
-        pas automatiquement un membre de l'association.
+        pas automatiquement un membre de l'association. Les administrateurs
+        gèrent les utilisateurs et les réglages sensibles (association,
+        messagerie, sauvegardes, reçus fiscaux, clé des sceaux) ; les autres
+        consultent les réglages et ne modifient que leur propre fiche.
       </Typography.Paragraph>
       {erreur && (
         <Alert
@@ -101,48 +112,60 @@ export function ListeUtilisateurs({
           { title: 'Prénom', dataIndex: 'Prenom' },
           { title: 'Adresse e-mail', dataIndex: 'Email' },
           {
+            title: 'Rôle',
+            width: 150,
+            render: (_, u) =>
+              u.Administrateur ? <Tag color="blue">Administrateur</Tag> : null,
+          },
+          {
             title: 'Actions',
             align: 'right',
             width: 370,
             render: (_, u) => (
               <>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.modifier}
-                  onClick={() => setModifie(u)}
-                >
-                  Modifier
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.motDePasse}
-                  onClick={() => setMotDePasse(u)}
-                >
-                  Mot de passe
-                </Button>
-                <Popconfirm
-                  title={`Supprimer ${u.Prenom} ${u.Nom} ?`}
-                  description="Cette personne ne pourra plus se connecter."
-                  okText="Supprimer"
-                  onConfirm={() => supprimer(u)}
-                >
-                  <Button
-                    type="link"
-                    size="small"
-                    danger
-                    icon={ICONES.supprimer}
-                    disabled={u.PK_UUID === connecte.PK_UUID}
-                    title={
-                      u.PK_UUID === connecte.PK_UUID
-                        ? 'Vous ne pouvez pas supprimer votre propre compte'
-                        : undefined
-                    }
+                {gerable(u) && (
+                  <>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={ICONES.modifier}
+                      onClick={() => setModifie(u)}
+                    >
+                      Modifier
+                    </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={ICONES.motDePasse}
+                      onClick={() => setMotDePasse(u)}
+                    >
+                      Mot de passe
+                    </Button>
+                  </>
+                )}
+                {administrateur && (
+                  <Popconfirm
+                    title={`Supprimer ${u.Prenom} ${u.Nom} ?`}
+                    description="Cette personne ne pourra plus se connecter."
+                    okText="Supprimer"
+                    onConfirm={() => supprimer(u)}
                   >
-                    Supprimer
-                  </Button>
-                </Popconfirm>
+                    <Button
+                      type="link"
+                      size="small"
+                      danger
+                      icon={ICONES.supprimer}
+                      disabled={u.PK_UUID === connecte.PK_UUID}
+                      title={
+                        u.PK_UUID === connecte.PK_UUID
+                          ? 'Vous ne pouvez pas supprimer votre propre compte'
+                          : undefined
+                      }
+                    >
+                      Supprimer
+                    </Button>
+                  </Popconfirm>
+                )}
               </>
             ),
           },
@@ -157,12 +180,15 @@ export function ListeUtilisateurs({
         }}
       />
       {modifie && (
-        <FenetreSaisie<Pick<Utilisateur, 'Nom' | 'Prenom' | 'Email'>>
+        <FenetreSaisie<
+          Pick<Utilisateur, 'Nom' | 'Prenom' | 'Email' | 'Administrateur'>
+        >
           titre="Modifier l'utilisateur"
           valeurs={{
             Nom: modifie.Nom,
             Prenom: modifie.Prenom,
             Email: modifie.Email,
+            Administrateur: modifie.Administrateur,
           }}
           enregistrer={async (saisie) => {
             const nouveau = await appeler<Utilisateur>(
@@ -182,6 +208,7 @@ export function ListeUtilisateurs({
             <Input disabled value={modifie.Initiales} aria-label="Initiales" />
           </Form.Item>
           <ChampsIdentite />
+          {administrateur && <ChampAdministrateur />}
         </FenetreSaisie>
       )}
       {motDePasse && (
@@ -275,10 +302,25 @@ function NouvelUtilisateur({
         onFinish={creer}
       >
         <ChampsUtilisateur />
+        <ChampAdministrateur />
         {/* Permet de valider avec la touche Entrée */}
         <button type="submit" hidden />
         {erreur && <Alert type="error" showIcon title={erreur} />}
       </Form>
     </Modal>
+  );
+}
+
+/** Rôle, visible des seuls administrateurs ; il reste toujours au moins un administrateur. */
+function ChampAdministrateur() {
+  return (
+    <Form.Item
+      name="Administrateur"
+      label="Administrateur"
+      valuePropName="checked"
+      extra="Gère les utilisateurs et les réglages sensibles. Il reste toujours au moins un administrateur."
+    >
+      <Switch />
+    </Form.Item>
   );
 }

@@ -8,7 +8,9 @@ import {
 
 describe('Règles de saisie des utilisateurs', () => {
   it('met le nom en majuscules, accents compris', () => {
-    expect(normaliserNom('  dupont   de la  forêt ')).toBe('DUPONT DE LA FORÊT');
+    expect(normaliserNom('  dupont   de la  forêt ')).toBe(
+      'DUPONT DE LA FORÊT',
+    );
   });
 
   it('met une majuscule à chaque partie du prénom, le reste inchangé', () => {

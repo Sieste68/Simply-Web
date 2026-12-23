@@ -29,7 +29,9 @@ import {
   RecuGroupeDto,
   RetirerDonDto,
 } from './dto/dons.dto';
+import { Can } from '@nestjs/authorization';
 
+@Can.Anyone()
 @Controller('dons')
 export class DonsController {
   constructor(

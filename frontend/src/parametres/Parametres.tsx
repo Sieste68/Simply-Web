@@ -4,6 +4,7 @@ import type { Utilisateur } from '../types';
 import { Association } from './Association';
 import { Controles } from './Controles';
 import { Facturation } from './Facturation';
+import { ZoneAdministrateur } from './Formulaire';
 import { Images } from './Images';
 import { LettresTypes } from './LettresTypes';
 import { Messagerie } from './Messagerie';
@@ -39,7 +40,11 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
             key: 'images',
             label: 'Logo et RIB',
             icon: ICONES.images,
-            children: <Images />,
+            children: (
+              <ZoneAdministrateur>
+                <Images />
+              </ZoneAdministrateur>
+            ),
           },
           {
             key: 'textes',
@@ -81,7 +86,11 @@ export function Parametres({ utilisateur }: { utilisateur: Utilisateur }) {
             key: 'sauvegardes',
             label: 'Sauvegardes',
             icon: ICONES.sauvegardes,
-            children: <Sauvegardes />,
+            children: (
+              <ZoneAdministrateur>
+                <Sauvegardes />
+              </ZoneAdministrateur>
+            ),
           },
         ]}
       />

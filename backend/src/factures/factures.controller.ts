@@ -31,7 +31,9 @@ import type {
 import { FacturesService } from './factures.service';
 import type { TotauxFactures } from './graphique.service';
 import { GraphiqueFacturesService } from './graphique.service';
+import { Can } from '@nestjs/authorization';
 
+@Can.Anyone()
 @Controller('factures')
 export class FacturesController {
   constructor(

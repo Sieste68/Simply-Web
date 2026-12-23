@@ -15,8 +15,11 @@ import { RECEPTION_PHOTO } from '../fichiers/fichiers.regles';
 import type { FichierRecu } from '../fichiers/fichiers.service';
 import type { NomImage } from './images-parametres.service';
 import { ImagesParametresService } from './images-parametres.service';
+import { Can } from '@nestjs/authorization';
+import { AdministrationPolicy } from '../securite/administration.policy';
 
 /** `nom` : « logo », « rib » ou « signature » ; champ multipart « fichier ». */
+@Can.Anyone()
 @Controller('parametres/images')
 export class ImagesParametresController {
   constructor(private readonly images: ImagesParametresService) {}
@@ -34,6 +37,7 @@ export class ImagesParametresController {
     return new StreamableFile(contenu, { type });
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put(':nom')
   @HttpCode(204)
   @UseInterceptors(FileInterceptor('fichier', RECEPTION_PHOTO))
@@ -44,6 +48,7 @@ export class ImagesParametresController {
     return this.images.enregistrer(nom, fichier);
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Delete(':nom')
   @HttpCode(204)
   supprimer(@Param('nom') nom: string): Promise<void> {

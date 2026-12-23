@@ -27,6 +27,7 @@ const CHAMPS_PUBLICS = {
   Anniversaire: true,
   Mec: true,
   NomJeuneFille: true,
+  Administrateur: true,
 } satisfies Prisma.XUtilisateursSelect;
 
 export type UtilisateurPublic = Prisma.XUtilisateursGetPayload<{
@@ -58,7 +59,11 @@ export class UtilisateursService {
         throw new ConflictException('Le premier utilisateur existe déjà');
       }
 
-      return tx.xUtilisateurs.create({ data, select: CHAMPS_PUBLICS });
+      // Le premier utilisateur est toujours administrateur
+      return tx.xUtilisateurs.create({
+        data: { ...data, Administrateur: true },
+        select: CHAMPS_PUBLICS,
+      });
     });
   }
 
@@ -145,17 +150,27 @@ export class UtilisateursService {
     await this.lire(id);
     this.verifierAnniversaire(dto.Anniversaire);
 
-    return this.prisma.xUtilisateurs.update({
-      where: { PK_UUID: id },
-      data: {
-        Nom: dto.Nom !== undefined ? normaliserNom(dto.Nom) : undefined,
-        Prenom: dto.Prenom !== undefined ? normaliserPrenom(dto.Prenom) : undefined,
-        Email: dto.Email,
-        Anniversaire: dto.Anniversaire,
-        Mec: dto.Mec,
-        NomJeuneFille: dto.NomJeuneFille,
-      },
-      select: CHAMPS_PUBLICS,
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.Administrateur === false) {
+        // Il doit toujours rester un administrateur (verrou : deux retraits croisés)
+        await this.verrouillerUtilisateurs(tx);
+        await this.exigerAutreAdministrateur(tx, id, 'retirer ce rôle');
+      }
+
+      return tx.xUtilisateurs.update({
+        where: { PK_UUID: id },
+        data: {
+          Nom: dto.Nom !== undefined ? normaliserNom(dto.Nom) : undefined,
+          Prenom:
+            dto.Prenom !== undefined ? normaliserPrenom(dto.Prenom) : undefined,
+          Email: dto.Email,
+          Anniversaire: dto.Anniversaire,
+          Mec: dto.Mec,
+          NomJeuneFille: dto.NomJeuneFille,
+          Administrateur: dto.Administrateur,
+        },
+        select: CHAMPS_PUBLICS,
+      });
     });
   }
 
@@ -197,8 +212,12 @@ export class UtilisateursService {
         await this.verrouillerUtilisateurs(tx);
 
         if ((await tx.xUtilisateurs.count()) <= 1) {
-          throw new ConflictException('Impossible de supprimer le dernier utilisateur');
+          throw new ConflictException(
+            'Impossible de supprimer le dernier utilisateur',
+          );
         }
+
+        await this.exigerAutreAdministrateur(tx, id, 'le supprimer');
 
         await tx.xUtilisateurs.delete({ where: { PK_UUID: id } });
         await tx.xSessions.deleteMany({ where: { UtilisateurUUID: id } });
@@ -208,11 +227,32 @@ export class UtilisateursService {
       // Relation Restrict : l'utilisateur a encore des localisations (XLocalisations)
       if (erreur instanceof Prisma.PrismaClientKnownRequestError) {
         throw new ConflictException(
-          "Impossible de supprimer cet utilisateur : des données y sont encore rattachées",
+          'Impossible de supprimer cet utilisateur : des données y sont encore rattachées',
         );
       }
 
       throw erreur;
+    }
+  }
+
+  /** Refuse (409) si `id` est administrateur et qu'aucun autre ne l'est. Appeler sous verrou. */
+  private async exigerAutreAdministrateur(
+    tx: Prisma.TransactionClient,
+    id: string,
+    action: string,
+  ): Promise<void> {
+    const vise = await tx.xUtilisateurs.findUnique({
+      where: { PK_UUID: id },
+      select: { Administrateur: true },
+    });
+    const autres = await tx.xUtilisateurs.count({
+      where: { Administrateur: true, PK_UUID: { not: id } },
+    });
+
+    if (vise?.Administrateur && autres === 0) {
+      throw new ConflictException(
+        `C'est le dernier administrateur : impossible de ${action}. Nommez d'abord un autre administrateur.`,
+      );
     }
   }
 
@@ -239,6 +279,7 @@ export class UtilisateursService {
       Anniversaire: dto.Anniversaire ?? '',
       Mec: dto.Mec ?? false,
       NomJeuneFille: dto.NomJeuneFille ?? '',
+      Administrateur: dto.Administrateur ?? false,
     };
   }
 
@@ -252,7 +293,9 @@ export class UtilisateursService {
 
   private verifierAnniversaire(anniversaire: string | undefined): void {
     if (anniversaire !== undefined && !anniversaireValide(anniversaire)) {
-      throw new BadRequestException("L'anniversaire n'est pas une date valide (JJMM)");
+      throw new BadRequestException(
+        "L'anniversaire n'est pas une date valide (JJMM)",
+      );
     }
   }
 }

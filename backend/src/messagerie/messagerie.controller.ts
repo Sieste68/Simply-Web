@@ -4,7 +4,10 @@ import { ModifierMessagerieDto } from './dto/modifier-messagerie.dto';
 import { MessagerieService } from './messagerie.service';
 import type { MessageriePublique } from './parametres-messagerie.service';
 import { ParametresMessagerieService } from './parametres-messagerie.service';
+import { Can } from '@nestjs/authorization';
+import { AdministrationPolicy } from '../securite/administration.policy';
 
+@Can.Anyone()
 @Controller('parametres/messagerie')
 export class MessagerieController {
   constructor(
@@ -17,12 +20,14 @@ export class MessagerieController {
     return { reglages: await this.parametres.lirePublic() };
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put()
   modifier(@Body() dto: ModifierMessagerieDto): Promise<MessageriePublique> {
     return this.parametres.modifier(dto);
   }
 
   /** Envoie un message d'essai à l'utilisateur connecté. */
+  @Can(AdministrationPolicy, 'administrer')
   @Post('test')
   @HttpCode(204)
   tester(@CurrentUser('Email') email: string): Promise<void> {

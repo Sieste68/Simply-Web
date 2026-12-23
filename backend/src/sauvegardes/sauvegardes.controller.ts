@@ -15,6 +15,8 @@ import { CleSauvegardeService } from './cle-sauvegarde.service';
 import { CreerCleDto, VerifierPhraseDto } from './sauvegardes.dto';
 import type { EtatSauvegardes, ResultatAuto } from './sauvegardes.service';
 import { SauvegardesService } from './sauvegardes.service';
+import { Can } from '@nestjs/authorization';
+import { AdministrationPolicy } from '../securite/administration.policy';
 
 const fichier = (chemin: string, nom: string, apres?: () => void) => {
   const flux = createReadStream(chemin);
@@ -26,6 +28,7 @@ const fichier = (chemin: string, nom: string, apres?: () => void) => {
 };
 
 /** Écran Paramètres, Sauvegardes. La restauration se fait sur le serveur (`npm run restaurer`). */
+@Can.Anyone()
 @Controller('parametres/sauvegardes')
 export class SauvegardesController {
   constructor(
@@ -38,6 +41,7 @@ export class SauvegardesController {
     return this.sauvegardes.etat();
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Post('cle')
   creer(
     @Body() dto: CreerCleDto,
@@ -50,6 +54,7 @@ export class SauvegardesController {
     return this.cles.creer(dto.Phrase, par);
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Post('cle/verification')
   @HttpCode(200)
   async verifier(
@@ -59,6 +64,7 @@ export class SauvegardesController {
   }
 
   /** Nouvelle sauvegarde, téléchargée puis effacée du serveur. */
+  @Can(AdministrationPolicy, 'administrer')
   @Get('telechargement')
   async telecharger(): Promise<StreamableFile> {
     const { chemin, nom } = await this.sauvegardes.temporaire();
@@ -70,12 +76,14 @@ export class SauvegardesController {
   }
 
   /** Sauvegarde automatique, du dossier des sauvegardes. */
+  @Can(AdministrationPolicy, 'administrer')
   @Get('fichiers/:nom')
   async fichier(@Param('nom') nom: string): Promise<StreamableFile> {
     return fichier(await this.sauvegardes.chemin(nom), nom);
   }
 
   /** Sauvegarde dans le dossier tout de suite (essai d'un dossier partagé, par exemple). */
+  @Can(AdministrationPolicy, 'administrer')
   @Post('maintenant')
   @HttpCode(200)
   async maintenant(): Promise<{

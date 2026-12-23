@@ -42,8 +42,10 @@ import type { Justificatif } from './justificatifs.service';
 import { JustificatifsService } from './justificatifs.service';
 import type { ControleCaisse } from './verification.service';
 import { VerificationService } from './verification.service';
+import { Can } from '@nestjs/authorization';
 
 /** Journal des recettes et des dépenses, tous moyens de paiement confondus. */
+@Can.Anyone()
 @Controller('caisse')
 export class CaisseController {
   constructor(

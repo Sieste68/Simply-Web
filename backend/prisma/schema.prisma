@@ -51,6 +51,7 @@ model XUtilisateurs {
   MotsClefs String?
   ID4DUtilisateur Int @default(0)
   AccesStructure Boolean @default(false)
+  Administrateur Boolean @default(false) // web : gère les utilisateurs et les réglages sensibles (à conserver si le schéma est régénéré)
   XUtilisateurs_XLocalisations XLocalisations[] @relation("XLocalisations_UUIDUtilisateur")
 
   @@index([MotsClefs])

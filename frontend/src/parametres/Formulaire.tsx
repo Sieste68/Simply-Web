@@ -1,7 +1,17 @@
-import { Alert, App, Button, Flex, Form, Spin, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  ConfigProvider,
+  Flex,
+  Form,
+  Spin,
+  Typography,
+} from 'antd';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { appeler, messageErreur } from '../api';
+import { useAdministrateur } from '../connecte';
 import { ICONES } from '../icones';
 
 /** Page de réglages : lecture, saisie et enregistrement d'une fiche. */
@@ -26,6 +36,7 @@ export function Formulaire<T extends object>({
   }) => ReactNode;
 }) {
   const { message } = App.useApp();
+  const administrateur = useAdministrateur();
   const [form] = Form.useForm<T>();
   const [enregistre, setEnregistre] = useState<T>();
   const [modifie, setModifie] = useState(false);
@@ -83,8 +94,10 @@ export function Formulaire<T extends object>({
       initialValues={enregistre}
       onValuesChange={signaler}
       onFinish={enregistrer}
+      disabled={!administrateur}
       style={{ maxWidth: 640 }}
     >
+      {!administrateur && <ReserveAdministrateur />}
       {children({ enregistre, modifie, signaler })}
       {erreur && (
         <Alert
@@ -94,7 +107,7 @@ export function Formulaire<T extends object>({
           style={{ marginBottom: 16 }}
         />
       )}
-      <Flex align="center" gap={12}>
+      <Flex align="center" gap={12} hidden={!administrateur}>
         <Button
           type="primary"
           htmlType="submit"
@@ -110,5 +123,31 @@ export function Formulaire<T extends object>({
         )}
       </Flex>
     </Form>
+  );
+}
+
+/** Bandeau des écrans réservés : le non-administrateur consulte seulement. */
+export function ReserveAdministrateur() {
+  return (
+    <Alert
+      type="info"
+      showIcon
+      title="Réservé aux administrateurs : vous pouvez consulter, pas modifier."
+      style={{ marginBottom: 16 }}
+    />
+  );
+}
+
+/** Écran réservé hors formulaire : tout y est grisé pour un non-administrateur. */
+export function ZoneAdministrateur({ children }: { children: ReactNode }) {
+  const administrateur = useAdministrateur();
+
+  if (administrateur) return children;
+
+  return (
+    <>
+      <ReserveAdministrateur />
+      <ConfigProvider componentDisabled>{children}</ConfigProvider>
+    </>
   );
 }

@@ -13,6 +13,7 @@ import { IsInt, Min } from 'class-validator';
 import type { FichierRecu } from '../../fichiers/fichiers.service';
 import { ImportMembresService } from './import-membres.service';
 import type { RapportImport } from './import-membres.service';
+import { Can } from '@nestjs/authorization';
 
 const RECEPTION_IMPORT = {
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
@@ -33,6 +34,7 @@ export class EnregistrementImportDto {
 }
 
 /** Import des membres depuis un fichier CSV : aperçu, puis enregistrement des lignes valides. */
+@Can.Anyone()
 @Controller('membres/import')
 export class ImportMembresController {
   constructor(private readonly service: ImportMembresService) {}

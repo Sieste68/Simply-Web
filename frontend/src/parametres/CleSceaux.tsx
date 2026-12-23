@@ -1,6 +1,7 @@
 import { Alert, App, Button, Flex, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { useAdministrateur } from '../connecte';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 
@@ -17,6 +18,7 @@ interface EtatCleSceaux {
  */
 export function CleSceaux() {
   const { message, modal } = App.useApp();
+  const administrateur = useAdministrateur();
   const [etat, setEtat] = useState<EtatCleSceaux>();
   const [erreur, setErreur] = useState<string>();
 
@@ -78,10 +80,15 @@ export function CleSceaux() {
           title={`Clé en service depuis le ${dateFr(etat.Date)}${etat.Par ? `, créée par ${etat.Par}` : ''}`}
         />
       )}
-      {etat && !etat.Active && !etat.Probleme && (
+      {etat && !etat.Active && !etat.Probleme && administrateur && (
         <Button type="primary" icon={ICONES.securite} onClick={activer}>
           Créer la clé des sceaux
         </Button>
+      )}
+      {etat && !etat.Active && !etat.Probleme && !administrateur && (
+        <Typography.Text type="secondary">
+          Seul un administrateur peut créer la clé des sceaux.
+        </Typography.Text>
       )}
     </Flex>
   );

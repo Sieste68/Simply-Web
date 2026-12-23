@@ -22,8 +22,10 @@ import {
 } from './dto/devis.dto';
 import type { ControleDevis } from './emission-devis.service';
 import { EmissionDevisService } from './emission-devis.service';
+import { Can } from '@nestjs/authorization';
 
 /** Totaux d'une saisie en cours : `POST /factures/totaux`, même calcul. */
+@Can.Anyone()
 @Controller('devis')
 export class DevisController {
   constructor(

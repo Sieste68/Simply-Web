@@ -14,7 +14,9 @@ import {
 import type { Activite } from './activites.service';
 import { ActivitesService } from './activites.service';
 import { ActiviteDto, ListerActivitesDto } from './dto/activites.dto';
+import { Can } from '@nestjs/authorization';
 
+@Can.Anyone()
 @Controller('activites')
 export class ActivitesController {
   constructor(private readonly service: ActivitesService) {}

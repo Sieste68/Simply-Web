@@ -20,8 +20,10 @@ import type { FicheFacture } from './factures.service';
 import { FacturesService } from './factures.service';
 import { RecuService } from './recu.service';
 import { ReglementsService } from './reglements.service';
+import { Can } from '@nestjs/authorization';
 
 /** Règlements, acomptes et reçu ; chaque changement renvoie la facture à jour. */
+@Can.Anyone()
 @Controller('factures')
 export class ReglementsController {
   constructor(

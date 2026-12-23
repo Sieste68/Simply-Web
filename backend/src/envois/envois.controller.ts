@@ -11,7 +11,9 @@ import { PeriodeRecusDto } from '../dons/dto/dons.dto';
 import { EnvoyerDocumentDto } from './dto/envois.dto';
 import type { Envoi, PreparationEnvoi, RecuAEnvoyer } from './envois.service';
 import { EnvoisService } from './envois.service';
+import { Can } from '@nestjs/authorization';
 
+@Can.Anyone()
 @Controller()
 export class EnvoisController {
   constructor(private readonly service: EnvoisService) {}

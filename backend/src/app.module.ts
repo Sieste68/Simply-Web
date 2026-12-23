@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MailModule } from '@nestjs/mail';
 import { ActivitesModule } from './activites/activites.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AdministrationPolicy } from './securite/administration.policy';
 import { CaisseModule } from './caisse/caisse.module';
 import { ConnexionModule } from './connexion/connexion.module';
 import { DevisModule } from './devis/devis.module';
@@ -38,6 +40,8 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
         },
       }),
     }),
+    // Après l'authentification (son garde fournit l'utilisateur) ; refuse toute route qui ne dit pas qui y a droit
+    AuthorizationModule.forRoot(),
     MailModule.forRoot({
       imports: [MessagerieModule],
       transport: TransportMessagerie,
@@ -57,6 +61,6 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     BureauModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, AdministrationPolicy],
 })
 export class AppModule {}

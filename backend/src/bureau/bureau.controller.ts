@@ -35,8 +35,10 @@ import type {
 import { BureauService } from './bureau.service';
 import type { DocumentMandat } from './documents-mandat.service';
 import { DocumentsMandatService } from './documents-mandat.service';
+import { Can } from '@nestjs/authorization';
 
 /** Bureau ou comité de direction : mandats et personnes qui y ont une fonction. */
+@Can.Anyone()
 @Controller('bureau')
 export class BureauController {
   constructor(
@@ -172,6 +174,7 @@ export class BureauController {
 }
 
 /** Fonctions occupées par un membre, pour l'onglet Bureau de sa fiche. */
+@Can.Anyone()
 @Controller('membres')
 export class BureauMembreController {
   constructor(private readonly service: BureauService) {}

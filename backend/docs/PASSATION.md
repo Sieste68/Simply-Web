@@ -67,6 +67,20 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Changer un mot de passe ferme les autres sessions de l'utilisateur.
 - Validation globale (`ValidationPipe` : whitelist, champs inconnus refusés) dans `src/configurer-application.ts`.
 - Tests : `utilisateurs.regles.spec.ts`, `utilisateurs.service.spec.ts`.
+- **Rôle administrateur** (fait le 23/12/2026 ; copie de la base avant : `_backup/base_avant_administrateur_2026-12-23`) :
+  - Colonne web `XUtilisateurs.Administrateur` (migration `utilisateurs_administrateur`, **à conserver si le schéma est régénéré** ; `AccesStructure` de 4D
+    laissé intact). La migration a rendu administrateurs **tous** les utilisateurs existants. Le premier utilisateur l'est toujours ; les suivants ne le sont
+    pas par défaut (case à la création). Il reste toujours au moins un administrateur : retrait du rôle ou suppression du dernier refusés (409, sous verrou).
+  - `@nestjs/authorization` 1.0 (`AuthorizationModule` après `AuthenticationModule`) : **toute route doit déclarer qui y a droit**, sinon 403.
+    Chaque contrôleur porte `@Can.Anyone()` ; les routes réservées portent `@Can(AdministrationPolicy, 'administrer')` (`src/securite/administration.policy.ts`).
+    **Un nouveau contrôleur doit recevoir `@Can.Anyone()`**, et une nouvelle route sensible la règle « administrer ».
+  - Réservé : `POST`, `DELETE /utilisateurs` ; `PUT /parametres/association`, `/facturation`, `/lettres-types`, `/options`, `/inactivite` ; `PUT`, `DELETE /parametres/images/:nom` ;
+    `PUT /parametres/messagerie` et `POST .../test` ; `PUT /parametres/recus-fiscaux` ; sauvegardes : `POST cle`, `POST cle/verification`, `GET telechargement`,
+    `GET fichiers/:nom`, `POST maintenant` ; `POST /parametres/cle-sceaux`. Les lectures restent ouvertes.
+  - `PATCH /utilisateurs/:id` et `.../mot-de-passe` : règle `gererUtilisateur` (soi-même, ou un administrateur) ; changer le champ `Administrateur` : administrateur seulement (403).
+  - Le rôle est relu dans la base à chaque requête (`SessionAuth.validate`) : un retrait vaut aussitôt, sans reconnexion.
+  - Interface : `frontend/src/connecte.ts` (`useAdministrateur`) ; réglages grisés avec un bandeau (`Formulaire`, `ZoneAdministrateur`) ; écran Utilisateurs :
+    colonne « Rôle », case « Administrateur », non-administrateur limité à sa propre fiche. Tests : `test/administrateur.e2e-spec.ts`.
 
 ## Module Connexion (fait, `src/connexion`)
 - Toutes les routes exigent une connexion, sauf celles marquées `@Public()`.
@@ -604,7 +618,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 ## Décisions du 23/12/2026 (après l'audit de sécurité)
 - Audit (relecture du code) : rien de grave ; faiblesses : pas de longueur minimale des mots de passe (**laissé tel quel pour le moment**, décision
   de l'utilisateur), clé sur le même NAS que la base, tous les utilisateurs ont tous les droits, pas d'en-têtes de sécurité.
-- Ordre : (1) en-têtes de sécurité ; (2) **rôle administrateur** : nouveau champ `Administrateur` (AccesStructure de 4D laissé intact), tous les
+- Ordre : (1) en-têtes de sécurité (**fait**) ; (2) **rôle administrateur** (**fait**, voir Module Utilisateurs) : nouveau champ `Administrateur` (AccesStructure de 4D laissé intact), tous les
   utilisateurs existants deviennent administrateurs à la mise à jour, le premier utilisateur l'est toujours, il reste toujours au moins un administrateur ;
   réservés aux administrateurs : utilisateurs, restauration, paramètres de l'association, messagerie, sauvegardes, sceaux et reçus fiscaux ;
   (3) **restauration par un bouton** (administrateur ; change la décision du 22/12/2026) : pause du logiciel, sauvegarde de sécurité avant,

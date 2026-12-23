@@ -15,8 +15,10 @@ import type { Interaction } from './interactions.service';
 import { InteractionsService } from './interactions.service';
 import type { Rib } from './rib.service';
 import { RibService } from './rib.service';
+import { Can } from '@nestjs/authorization';
 
 /** RIB et suivi des contacts d'un membre. */
+@Can.Anyone()
 @Controller('membres/:id')
 export class SuiviMembreController {
   constructor(

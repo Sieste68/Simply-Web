@@ -15,7 +15,10 @@ import type {
   Options,
 } from './parametres.service';
 import { ParametresService } from './parametres.service';
+import { Can } from '@nestjs/authorization';
+import { AdministrationPolicy } from '../securite/administration.policy';
 
+@Can.Anyone()
 @Controller('parametres')
 export class ParametresController {
   constructor(
@@ -28,6 +31,7 @@ export class ParametresController {
     return this.parametres.lireAssociation();
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put('association')
   modifierAssociation(
     @Body() dto: ModifierAssociationDto,
@@ -40,6 +44,7 @@ export class ParametresController {
     return this.parametres.lireFacturation();
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put('facturation')
   modifierFacturation(
     @Body() dto: ModifierFacturationDto,
@@ -58,6 +63,7 @@ export class ParametresController {
     return this.parametres.lireLettresTypes();
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put('lettres-types')
   modifierLettresTypes(
     @Body() dto: ModifierLettresTypesDto,
@@ -70,6 +76,7 @@ export class ParametresController {
     return this.parametres.lireOptions();
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put('options')
   modifierOptions(@Body() dto: ModifierOptionsDto): Promise<Options> {
     return this.parametres.modifierOptions(dto);
@@ -80,6 +87,7 @@ export class ParametresController {
     return { Minutes: await this.inactivite.lire() };
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put('inactivite')
   async modifierInactivite(
     @Body() dto: ModifierInactiviteDto,

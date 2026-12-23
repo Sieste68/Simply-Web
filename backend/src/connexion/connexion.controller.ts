@@ -1,10 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
 import { CreerUtilisateurDto } from '../utilisateurs/dto/creer-utilisateur.dto';
 import type { UtilisateurPublic } from '../utilisateurs/utilisateurs.service';
@@ -16,7 +10,9 @@ import {
 } from './dto/mot-de-passe-oublie.dto';
 import { MotDePasseOublieService } from './mot-de-passe-oublie.service';
 import { TentativesService } from './tentatives.service';
+import { Can } from '@nestjs/authorization';
 
+@Can.Anyone()
 @Controller()
 export class ConnexionController {
   constructor(

@@ -2,6 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { IsString, Matches } from 'class-validator';
 import type { Empreinte } from './empreintes.service';
 import { EmpreintesService } from './empreintes.service';
+import { Can } from '@nestjs/authorization';
 
 export class RechercheEmpreinteDto {
   /** Code imprimé : 12 chiffres hexadécimaux, tirets facultatifs, casse indifférente. */
@@ -14,6 +15,7 @@ export class RechercheEmpreinteDto {
 }
 
 /** Empreintes imprimées au bas de la liste des factures, du registre des reçus et du journal de caisse. */
+@Can.Anyone()
 @Controller('sceaux/empreintes')
 export class EmpreintesController {
   constructor(private readonly empreintes: EmpreintesService) {}

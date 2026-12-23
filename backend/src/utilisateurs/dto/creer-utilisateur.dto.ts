@@ -52,6 +52,11 @@ export class CreerUtilisateurDto {
   @IsBoolean()
   Mec?: boolean;
 
+  /** Réservé aux administrateurs ; ignoré pour le premier utilisateur, toujours administrateur. */
+  @IsOptional()
+  @IsBoolean()
+  Administrateur?: boolean;
+
   @IsOptional()
   @Transform(nettoyerTexte)
   @IsString()

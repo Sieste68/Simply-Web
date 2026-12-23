@@ -4,6 +4,8 @@ export interface Utilisateur {
   Nom: string;
   Prenom: string;
   Email: string;
+  /** Gère les utilisateurs et les réglages sensibles. */
+  Administrateur: boolean;
 }
 
 export interface MembreListe {

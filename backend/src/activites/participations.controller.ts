@@ -23,8 +23,10 @@ import type {
   ParticipationMembre,
 } from './participations.service';
 import { ParticipationsService } from './participations.service';
+import { Can } from '@nestjs/authorization';
 
 /** Participants d'une activité : inscription en masse et présences. */
+@Can.Anyone()
 @Controller('activites/:id')
 export class ParticipationsActiviteController {
   constructor(private readonly service: ParticipationsService) {}
@@ -67,6 +69,7 @@ export class ParticipationsActiviteController {
 }
 
 /** Onglet Activités de la fiche membre. */
+@Can.Anyone()
 @Controller('membres/:id/participations')
 export class ParticipationsMembreController {
   constructor(private readonly service: ParticipationsService) {}

@@ -4,8 +4,11 @@ import { ModifierRecusFiscauxDto } from './dto/recus-fiscaux.dto';
 import { TYPES_ORGANISME } from './organismes';
 import type { RecusFiscaux } from './recus-fiscaux.service';
 import { RecusFiscauxService } from './recus-fiscaux.service';
+import { Can } from '@nestjs/authorization';
+import { AdministrationPolicy } from '../securite/administration.policy';
 
 /** Réglages imprimés sur les reçus fiscaux des dons. */
+@Can.Anyone()
 @Controller('parametres/recus-fiscaux')
 export class RecusFiscauxController {
   constructor(private readonly recus: RecusFiscauxService) {}
@@ -20,6 +23,7 @@ export class RecusFiscauxController {
     return TYPES_ORGANISME;
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Put()
   modifier(
     @Body() dto: ModifierRecusFiscauxDto,

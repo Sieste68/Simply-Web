@@ -28,7 +28,9 @@ import type {
 } from './membres.service';
 import { MembresService } from './membres.service';
 import { SuppressionMembreService } from './suppression-membre.service';
+import { Can } from '@nestjs/authorization';
 
+@Can.Anyone()
 @Controller('membres')
 export class MembresController {
   constructor(

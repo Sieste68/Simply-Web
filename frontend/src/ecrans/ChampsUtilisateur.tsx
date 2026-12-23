@@ -8,6 +8,8 @@ export interface SaisieUtilisateur {
   Email: string;
   MotDePasse: string;
   Confirmation: string;
+  /** Création par un administrateur seulement ; le premier utilisateur l'est toujours. */
+  Administrateur?: boolean;
 }
 
 /** Zones de création d'un utilisateur, le premier comme les suivants. */

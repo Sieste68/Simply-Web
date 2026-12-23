@@ -22,10 +22,12 @@ import type { FichierRecu } from '../fichiers/fichiers.service';
 import type { DocumentJoint } from './documents-interaction.service';
 import { DocumentsInteractionService } from './documents-interaction.service';
 import { PhotoService } from './photo.service';
+import { Can } from '@nestjs/authorization';
 
 const DOCUMENTS = 'interactions/:idInteraction/documents';
 
 /** Photo du membre et pièces jointes de ses interactions ; champ multipart « fichier ». */
+@Can.Anyone()
 @Controller('membres/:id')
 export class FichiersMembreController {
   constructor(

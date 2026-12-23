@@ -19,6 +19,7 @@ import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
 import { useOptions } from '../options';
 import { Parametres } from '../parametres/Parametres';
+import { Connecte } from '../connecte';
 import type { Utilisateur } from '../types';
 import { ListeMembres } from './ListeMembres';
 import { ListeUtilisateurs } from './ListeUtilisateurs';
@@ -142,20 +143,24 @@ export function Cadre({
         </Flex>
       </Layout.Header>
       <Layout.Content style={{ padding: 24 }}>
-        {rubrique === 'membres' && <ListeMembres />}
-        {rubrique === 'activites' && <ListeActivites />}
-        {rubrique === 'devis' && <ListeDevis />}
-        {rubrique === 'factures' && <ListeFactures />}
-        {rubrique === 'caisse' && <ListeCaisse />}
-        {rubrique === 'dons' && <ListeDons />}
-        {rubrique === 'bureau' && <ListeBureau />}
-        {rubrique === 'utilisateurs' && (
-          <ListeUtilisateurs
-            connecte={utilisateur}
-            surModification={surModification}
-          />
-        )}
-        {rubrique === 'parametres' && <Parametres utilisateur={utilisateur} />}
+        <Connecte.Provider value={utilisateur}>
+          {rubrique === 'membres' && <ListeMembres />}
+          {rubrique === 'activites' && <ListeActivites />}
+          {rubrique === 'devis' && <ListeDevis />}
+          {rubrique === 'factures' && <ListeFactures />}
+          {rubrique === 'caisse' && <ListeCaisse />}
+          {rubrique === 'dons' && <ListeDons />}
+          {rubrique === 'bureau' && <ListeBureau />}
+          {rubrique === 'utilisateurs' && (
+            <ListeUtilisateurs
+              connecte={utilisateur}
+              surModification={surModification}
+            />
+          )}
+          {rubrique === 'parametres' && (
+            <Parametres utilisateur={utilisateur} />
+          )}
+        </Connecte.Provider>
       </Layout.Content>
     </Layout>
   );

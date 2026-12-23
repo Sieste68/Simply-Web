@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -13,8 +14,15 @@ import type { SessionRecord } from '@nestjs/authentication';
 import { ChangerMotDePasseDto } from './dto/changer-mot-de-passe.dto';
 import { CreerUtilisateurDto } from './dto/creer-utilisateur.dto';
 import { ModifierUtilisateurDto } from './dto/modifier-utilisateur.dto';
-import { UtilisateurPublic, UtilisateursService } from './utilisateurs.service';
+import type { UtilisateurPublic } from './utilisateurs.service';
+import { UtilisateursService } from './utilisateurs.service';
+import { Can } from '@nestjs/authorization';
+import {
+  AdministrationPolicy,
+  utilisateurVise,
+} from '../securite/administration.policy';
 
+@Can.Anyone()
 @Controller('utilisateurs')
 export class UtilisateursController {
   constructor(private readonly service: UtilisateursService) {}
@@ -29,19 +37,30 @@ export class UtilisateursController {
     return this.service.lire(id);
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Post()
   creer(@Body() dto: CreerUtilisateurDto): Promise<UtilisateurPublic> {
     return this.service.creer(dto);
   }
 
+  @Can(AdministrationPolicy, 'gererUtilisateur', utilisateurVise)
   @Patch(':id')
   modifier(
     @Param('id') id: string,
     @Body() dto: ModifierUtilisateurDto,
+    @CurrentUser() connecte: UtilisateurPublic,
   ): Promise<UtilisateurPublic> {
+    // Sa propre fiche : oui ; se donner le rôle : non
+    if (dto.Administrateur !== undefined && !connecte.Administrateur) {
+      throw new ForbiddenException(
+        'Seul un administrateur peut changer le rôle administrateur',
+      );
+    }
+
     return this.service.modifier(id, dto);
   }
 
+  @Can(AdministrationPolicy, 'gererUtilisateur', utilisateurVise)
   @Patch(':id/mot-de-passe')
   @HttpCode(204)
   changerMotDePasse(
@@ -52,6 +71,7 @@ export class UtilisateursController {
     return this.service.changerMotDePasse(id, dto, session.id);
   }
 
+  @Can(AdministrationPolicy, 'administrer')
   @Delete(':id')
   @HttpCode(204)
   supprimer(

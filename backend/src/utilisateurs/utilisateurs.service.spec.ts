@@ -29,7 +29,9 @@ function prismaSimule() {
   };
   // Transaction simulée : fonction appelée avec le même client, ou liste d'opérations
   prisma.$transaction.mockImplementation(async (travail: unknown) =>
-    typeof travail === 'function' ? travail(prisma) : Promise.all(travail as []),
+    typeof travail === 'function'
+      ? travail(prisma)
+      : Promise.all(travail as []),
   );
   return prisma;
 }
@@ -150,7 +152,10 @@ describe('UtilisateursService', () => {
   it('refuse la connexion sans utilisateur ou sans mot de passe enregistré', async () => {
     prisma.xUtilisateurs.findFirst.mockResolvedValue(null);
     expect(await service.verifierIdentifiants('XX', 'secret')).toBeNull();
-    prisma.xUtilisateurs.findFirst.mockResolvedValue({ PK_UUID: 'A', Passoire: '' });
+    prisma.xUtilisateurs.findFirst.mockResolvedValue({
+      PK_UUID: 'A',
+      Passoire: '',
+    });
     expect(await service.verifierIdentifiants('JD', '')).toBeNull();
   });
 });
