@@ -62,14 +62,39 @@ preparation() {
   chmod 600 "$FICHIER_APP"
 
   mkdir -p /donnees/fichiers /donnees/base /sauvegardes
+  # Après chaque chown, un chmod : sur un NAS Synology, un dossier créé avec File Station porte des droits
+  # (ACL) qui ignorent l'utilisateur du serveur ; chmod les remplace par des droits Linux simples.
   chown node:node /donnees /donnees/fichiers
+  chmod 755 /donnees
   chmod 700 /donnees/fichiers
   # Base : lue par PostgreSQL seul (sous-dossier par version créé par l'image postgres)
   chown "$UID_POSTGRES:$UID_POSTGRES" /donnees/base
   chmod 700 /donnees/base
-  # Un partage réseau monté peut refuser le changement de propriétaire : il doit alors être accessible en écriture
-  chown node:node /sauvegardes 2>/dev/null || echo "Dossier des sauvegardes : propriétaire inchangé (partage réseau ?)."
+  # Un partage réseau monté peut refuser ces changements : il doit alors être accessible en écriture
+  if chown node:node /sauvegardes 2>/dev/null; then
+    chmod 700 /sauvegardes 2>/dev/null || true
+  else
+    echo "Dossier des sauvegardes : propriétaire inchangé (partage réseau ?)."
+  fi
+
+  # Le serveur doit pouvoir écrire là où il range ses fichiers : vérifié sous son propre utilisateur
+  for dossier in /donnees /donnees/fichiers /sauvegardes "$CONFIG/app"; do
+    if ! setpriv --reuid=node --regid=node --init-groups sh -c 'f="$1/.essai-ecriture-$$"; : > "$f" && rm -f "$f"' essai "$dossier" 2>/dev/null; then
+      echo "ATTENTION : Simply Asso Web ne peut pas écrire dans « ${dossier#/} » (droits du dossier sur le disque ou le NAS)." >&2
+      echo "  Conséquence : $(consequence "$dossier")" >&2
+    fi
+  done
   echo "Préparation terminée."
+}
+
+# Ce qui ne marchera pas si le serveur ne peut pas écrire dans ce dossier
+consequence() {
+  case "$1" in
+    /sauvegardes) echo "sauvegardes automatiques, « Sauvegarder maintenant » et envoi d'une sauvegarde pour la restaurer impossibles." ;;
+    /donnees/fichiers) echo "photos, documents et PDF (factures, reçus) impossibles à enregistrer." ;;
+    /donnees) echo "restauration d'une sauvegarde impossible." ;;
+    *) echo "restauration d'une sauvegarde d'une autre installation impossible (clé de chiffrement non remplaçable)." ;;
+  esac
 }
 
 environnement() {
@@ -83,6 +108,30 @@ environnement() {
   set +a
   DATABASE_URL="postgresql://simplyasso:$(cat "$MOT_DE_PASSE_BASE")@base:5432/simplyasso"
   export DATABASE_URL
+}
+
+# Attend que la base accepte les connexions réseau (5 minutes au plus).
+# Au premier démarrage, PostgreSQL crée la base avec un serveur provisoire, sans réseau, puis
+# redémarre : son test de santé peut annoncer « prête » trop tôt sur un NAS lent.
+attendre_base() {
+  essais=0
+  until node -e '
+    const s = require("net").connect(5432, "base");
+    s.setTimeout(3000);
+    s.on("connect", () => process.exit(0));
+    s.on("timeout", () => process.exit(1));
+    s.on("error", () => process.exit(1));
+  ' 2>/dev/null; do
+    essais=$((essais + 1))
+    if [ "$essais" -ge 100 ]; then
+      echo "ARRÊT : la base ne répond pas après 5 minutes (journal du conteneur « base », pare-feu du NAS)." >&2
+      exit 1
+    fi
+    [ "$essais" -eq 1 ] && echo "En attente de la base…"
+    sleep 2
+  done
+  [ "$essais" -gt 0 ] && echo "Base prête."
+  return 0
 }
 
 # Commande lancée sous l'utilisateur « node », jamais en root
@@ -100,10 +149,12 @@ case "$action" in
     ;;
   serveur)
     environnement
+    attendre_base
     en_node sh -c './node_modules/.bin/prisma migrate deploy --config prisma.config.mjs && exec node dist/main.js'
     ;;
   restaurer)
     environnement
+    attendre_base
     en_node sh -c './node_modules/.bin/prisma migrate deploy --config prisma.config.mjs && exec node dist/sauvegardes/restaurer.js "$@"' restaurer "$@"
     ;;
   *)

@@ -5,6 +5,7 @@ import {
   ConflictException,
   Injectable,
   Logger,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,7 +23,7 @@ import {
   restaurer,
   verifierSauvegarde,
 } from './restauration';
-import { SauvegardesService } from './sauvegardes.service';
+import { messageDisque, SauvegardesService } from './sauvegardes.service';
 
 /** Taille maximale d'une sauvegarde envoyée depuis l'ordinateur. */
 export const DEPOT_MAX = 2 * 1024 ** 3;
@@ -100,6 +101,13 @@ export class RestaurationService {
       if (erreur instanceof SauvegardeIllisible) {
         throw new BadRequestException(
           `Ce fichier n'est pas une sauvegarde de Simply Asso Web (${erreur.message})`,
+        );
+      }
+
+      // Refus du disque (droits d'un NAS…) : dit en clair, pas « erreur du serveur »
+      if ((erreur as { code?: string }).code) {
+        throw new InternalServerErrorException(
+          `Sauvegarde non rangée dans le dossier des sauvegardes. ${messageDisque(erreur)}`,
         );
       }
 
@@ -225,7 +233,7 @@ export class RestaurationService {
         );
       });
     } catch (erreur) {
-      const message = erreur instanceof Error ? erreur.message : String(erreur);
+      const message = messageDisque(erreur);
       this.journal.error(`Restauration de ${nom} impossible : ${message}`);
       this.etatCourant = {
         ...this.etatCourant,

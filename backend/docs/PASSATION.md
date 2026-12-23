@@ -611,6 +611,22 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   `./config`, `./donnees` (base dans `donnees/base/18` par `PGDATA`, 700, uid 999 ; fichiers dans `donnees/fichiers`, 700, uid 1000 ; la restauration renomme
   `/donnees/fichiers`) et `./sauvegardes` (ou `DOSSIER_SAUVEGARDES`). Sous-dossiers absents (dossier chiffré non monté) : Synology refuse de démarrer, voulu.
   Plus de `name:` dans `compose.yaml` (nom du projet = Container Manager ou dossier) : un second projet ne reprend pas les conteneurs du premier.
+  **Droits sur Synology (23/12/2026, version 0.3.1)** : sur le NAS de l'utilisateur, « EACCES: permission denied » à l'écriture dans `/sauvegardes`
+  (sauvegarde automatique, puis envoi d'une sauvegarde à restaurer : « Le serveur a rencontré une erreur »), dans `docker/simplyasso` comme dans le dossier chiffré.
+  Cause probable : un dossier créé avec File Station porte des droits Synology (ACL) qui ignorent l'utilisateur du serveur (uid 1000). Indice : `donnees/base`
+  (chown **puis chmod**) marche, `sauvegardes` (chown seul) non. Correction : `chmod` après chaque `chown` (`/donnees` 755, `/sauvegardes` 700), puis **essai d'écriture
+  sous l'utilisateur du serveur** dans `/donnees`, `/donnees/fichiers`, `/sauvegardes`, `config/app` : « ATTENTION : … ne peut pas écrire dans … » et la conséquence
+  dans le journal de `preparation` (non bloquant). Serveur : `messageDisque` (refus de droits, lecture seule, disque plein) pour les sauvegardes, le dépôt et la
+  restauration, au lieu de l'erreur brute ou de « erreur du serveur ». Essayé avec un dossier monté en lecture seule (Docker Desktop ne reproduit pas les ACL) ;
+  **hypothèse du chmod à confirmer sur le NAS**. Le terminal de Container Manager a échoué chez l'utilisateur (« socket fermé ») : diagnostic par les journaux.
+  **Base injoignable sur Synology (23/12/2026, version 0.3.1)** : P1001 « Can't reach database server at base:5432 » en boucle, base pourtant prête.
+  Cause : **pare-feu de DSM** activé, qui bloque le trafic entre conteneurs ; corrigé par l'utilisateur avec une règle « Autoriser » pour 172.16.0.0/255.240.0.0
+  (réseaux Docker), en haut de la liste (documenté dans le guide, « En cas de problème »). Ensuite, au premier démarrage, l'application plantait quelques fois :
+  `pg_isready` (socket Unix) voit le serveur provisoire de l'initialisation de PostgreSQL, donc `service_healthy` arrive trop tôt sur un NAS lent.
+  Correction dans l'image (pas de compose à recoller) : `attendre_base` dans `entrypoint.sh` (serveur et restaurer) teste une connexion TCP à base:5432
+  avec node (pas de `pg_isready` dans l'image ; le serveur provisoire n'écoute pas le réseau), toutes les 2 s, « ARRÊT » après 100 essais (environ 5 min).
+  Essayé : installation neuve, application relancée base arrêtée (« En attente de la base… » puis « Base prête. », 0 redémarrage), sortie après 3 essais sans réseau.
+  Leçon aussi (23/12/2026) : avec l'ancien compose, supprimer le projet et les dossiers n'efface pas les volumes Docker ; le garde-fou a alors (à raison) refusé de créer une nouvelle clé.
   **Garde-fous** de `preparation` : données présentes dans `donnees` mais clé ou mot de passe de la base absents = arrêt (« ARRÊT : il manque… »), rien de créé
   (sinon nouvelle clé : données chiffrées illisibles en silence). `.env.exemple` : version, port, adresse, sauvegardes.
 - Guide pour les associations : `installation/INSTALLATION.md`, réécrit le 23/12/2026 pas à pas par appareil (Synology détaillé : Container Manager, dossier,

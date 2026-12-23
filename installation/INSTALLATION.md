@@ -226,6 +226,23 @@ Si le dossier `config` est perdu alors que `donnees` contient des données, Simp
 (message « ARRÊT » dans le journal du conteneur `preparation`) au lieu de créer une nouvelle clé : remettez la copie
 mise en lieu sûr.
 
+## En cas de problème
+
+À chaque démarrage, le conteneur `preparation` vérifie que Simply Asso Web peut écrire dans ses dossiers. Son
+**journal** (Container Manager : **Conteneur**, `…-preparation-1`, onglet **Journal**) indique sinon :
+
+- « ATTENTION : Simply Asso Web ne peut pas écrire dans … » : les droits du dossier sur le NAS bloquent le logiciel,
+  avec la conséquence (sauvegardes, documents, restauration). Envoyez ce journal à la personne qui vous aide.
+- « ARRÊT : il manque la clé de chiffrement… » : le dossier `config` a disparu alors que des données existent.
+  Remettez la copie mise en lieu sûr (étape 5). Rien n'a été modifié.
+
+Le site ne s'ouvre pas et le journal de `…-application-1` répète « Can't reach database server at base:5432 », ou
+s'arrête sur « ARRÊT : la base ne répond pas après 5 minutes » : le **pare-feu du NAS** bloque souvent les échanges
+entre les conteneurs. Synology : **Panneau de configuration**, **Sécurité**, **Pare-feu**, **Modifier les règles**,
+**Créer** : ports **Tous**, adresse IP source **Sous-réseau** `172.16.0.0` masque `255.240.0.0` (réseaux internes de
+Docker, inaccessibles depuis l'extérieur du NAS), action **Autoriser**. Placez cette règle **en haut de la liste**,
+puis **Appliquer**. Au premier démarrage, « En attente de la base… » est normal : la base se crée.
+
 ## Restaurer une sauvegarde
 
 Un administrateur le fait depuis Simply Asso Web : **Paramètres**, **Sauvegardes**, **Restaurer**. Une sauvegarde

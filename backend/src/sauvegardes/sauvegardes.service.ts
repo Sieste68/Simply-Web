@@ -262,7 +262,7 @@ export class SauvegardesService
       return resultat;
     } catch (erreur) {
       if (erreur instanceof ConflictException) return 'en-cours';
-      const message = erreur instanceof Error ? erreur.message : String(erreur);
+      const message = messageDisque(erreur);
       this.erreur = { Date: new Date().toISOString(), Message: message };
       this.journal.error(`Sauvegarde automatique impossible : ${message}`);
       return 'erreur';
@@ -405,4 +405,30 @@ export class SauvegardesService
       this.occupe = false;
     }
   }
+}
+
+/**
+ * Message d'une erreur d'écriture : un refus du système (droits d'un NAS, disque en lecture seule) est dit en clair.
+ * Sur un NAS Synology, un dossier créé avec File Station peut refuser l'utilisateur du serveur : voir le journal
+ * du conteneur « preparation ».
+ */
+export function messageDisque(erreur: unknown): string {
+  const code = (erreur as { code?: string } | null)?.code;
+  // Copie : `dest` est le fichier qui n'a pas pu être écrit (`path` est la source)
+  const { path, dest } = (erreur ?? {}) as { path?: string; dest?: string };
+  const chemin = dest ?? path;
+
+  if (code === 'EACCES' || code === 'EPERM') {
+    return `Le dossier refuse l'écriture (droits)${chemin ? ` : ${chemin}` : ''}. Sur un NAS, vérifiez les droits du dossier ; le journal du conteneur « preparation » l'indique au démarrage.`;
+  }
+
+  if (code === 'EROFS') {
+    return `Le disque est en lecture seule${chemin ? ` : ${chemin}` : ''}.`;
+  }
+
+  if (code === 'ENOSPC') {
+    return 'Le disque est plein.';
+  }
+
+  return erreur instanceof Error ? erreur.message : String(erreur);
 }
