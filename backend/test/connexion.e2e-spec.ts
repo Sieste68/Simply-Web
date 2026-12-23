@@ -87,6 +87,18 @@ describe('Connexion (e2e)', () => {
     await http().post('/utilisateurs').send(fiche('JD')).expect(401);
   });
 
+  it('pose les en-têtes de sécurité, même sur une erreur', async () => {
+    for (const reponse of [
+      await http().get('/premier-utilisateur').expect(200),
+      await http().get('/utilisateurs').expect(401),
+    ]) {
+      expect(reponse.headers['x-content-type-options']).toBe('nosniff');
+      expect(reponse.headers['x-frame-options']).toBe('SAMEORIGIN');
+      expect(reponse.headers['cache-control']).toBe('no-store');
+      expect(reponse.headers['strict-transport-security']).toBeUndefined();
+    }
+  });
+
   it('crée le premier utilisateur une seule fois', async () => {
     const etat = () => http().get('/premier-utilisateur').expect(200);
     expect((await etat()).body).toEqual({ necessaire: true });
@@ -146,16 +158,22 @@ describe('Connexion (e2e)', () => {
         });
 
       // Initiales inconnues traitées à l'identique : rien ne révèle les comptes existants
-      it.each(['JD', 'XX'])('bloque %s 10 minutes, casse ignorée', async (i) => {
-        expect((await essayer(i, 'faux').expect(401)).body.essaisRestants).toBe(2);
-        expect(
-          (await essayer(i.toLowerCase(), 'faux').expect(401)).body.essaisRestants,
-        ).toBe(1);
-        const bloque = await essayer(i, 'faux').expect(429);
-        expect(bloque.body.secondesRestantes).toBeGreaterThan(590);
-        expect(bloque.body.secondesRestantes).toBeLessThanOrEqual(600);
-        await essayer(i, 'secret').expect(429); // même avec le bon mot de passe
-      });
+      it.each(['JD', 'XX'])(
+        'bloque %s 10 minutes, casse ignorée',
+        async (i) => {
+          expect(
+            (await essayer(i, 'faux').expect(401)).body.essaisRestants,
+          ).toBe(2);
+          expect(
+            (await essayer(i.toLowerCase(), 'faux').expect(401)).body
+              .essaisRestants,
+          ).toBe(1);
+          const bloque = await essayer(i, 'faux').expect(429);
+          expect(bloque.body.secondesRestantes).toBeGreaterThan(590);
+          expect(bloque.body.secondesRestantes).toBeLessThanOrEqual(600);
+          await essayer(i, 'secret').expect(429); // même avec le bon mot de passe
+        },
+      );
 
       it('autorise un nouvel essai après 10 minutes, sans prolongation', async () => {
         for (let n = 0; n < 3; n++) await essayer('JD', 'faux');
@@ -170,7 +188,9 @@ describe('Connexion (e2e)', () => {
         await essayer('JD', 'faux').expect(401);
         await essayer('JD', 'faux').expect(401);
         await essayer('JD', 'secret').expect(200);
-        expect((await essayer('JD', 'faux').expect(401)).body.essaisRestants).toBe(2);
+        expect(
+          (await essayer('JD', 'faux').expect(401)).body.essaisRestants,
+        ).toBe(2);
       });
 
       it('résiste à des essais simultanés', async () => {
@@ -194,7 +214,7 @@ describe('Connexion (e2e)', () => {
       });
     });
 
-    it("refuse une connexion lancée depuis un autre site", () =>
+    it('refuse une connexion lancée depuis un autre site', () =>
       http()
         .post('/connexion')
         .set('Origin', 'https://autre-site.example')

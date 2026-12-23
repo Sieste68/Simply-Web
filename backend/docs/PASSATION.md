@@ -112,7 +112,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   SIRET, adresse et e-mail présents, n° de TVA obligatoire sans exonération et non imprimé si `261`.
 - **Saison de gestion** : option `DebutSaison` (mois du premier jour, 1 par défaut = année civile ; demandée le 21/12/2026, absente de 4D), une seule règle pour toutes les années.
   `saison.ts` (serveur), `saisons.ts` (interface) : graphiques et périodes proposées en caisse. À reprendre pour les dons **sauf** le reçu fiscal (année civile). Numéros de factures et de devis : toujours par année civile.
-- Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire).
+- Options : `DonSansCaisse` **faux** par défaut (vrai dans 4D, décidé). Post-it conservés (module à faire) ; **masqués dans l'écran** depuis le 23/12/2026
+  (valeurs renvoyées telles quelles), à réafficher avec le module.
 - Longueurs d'IBAN et majuscule à chaque mot (reste inchangé) : mêmes règles que le composant 4D QualiSoft, corrigé le
   20/12/2026 (`IBAN_Valider`, `ZCapitaliseChaine` ; **non testé dans 4D**).
 - **Abandonnés** : téléphone, site web, fax, pays, adresse du dossier de constitution, rappel automatique des impayés,
@@ -577,8 +578,14 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Menus Synology vérifiés sur l'aide en ligne de Synology (Projet, Créer, source éditeur ; Portail de connexion, Avancé, Proxy inversé), libellés français
   exacts et QNAP **à vérifier sur un vrai NAS**. **À vérifier aussi** : que File Station laisse télécharger `config/app/simplyasso.env` (propriétaire uid 1000,
   droits 600) ; sinon prévoir une autre façon de récupérer la clé ; que le nom d'hôte `*` est accepté par le relais Synology.
+- **Essai sur un vrai Synology (23/12/2026)** : Container Manager **ne crée pas** les dossiers des montages (`./config`, `./sauvegardes`) : erreur
+  « Bind mount failed: '/volume1/docker/simplyasso/sauvegardes' does not exist ». Le guide demande maintenant de les créer avec File Station (étape 2). Ensuite : `preparation` arrêté (normal), `base` et
+  `application` démarrés ; **File Station télécharge bien `config/app/simplyasso.env`** (point levé). Relais Synology `*` port 8443 → localhost:8080
+  créé, **installation complète fonctionnelle** depuis un poste du réseau.
 - Scripts : `docker/construire.sh` (image locale `:essai`), `docker/publier.sh 1.2.3` (amd64 + arm64, étiquettes 1.2.3, 1.2, 1 ; refuse si des modifications ne sont pas commitées ;
-  `docker login ghcr.io` avec un jeton `write:packages` avant ; c'est l'éditeur qui le fait, pas les associations). **Rien n'a encore été publié.**
+  `docker login ghcr.io` avec un jeton **classic** `write:packages` avant : un jeton « fine-grained » est refusé (« does not match expected scopes ») ;
+  c'est l'éditeur qui le fait, pas les associations). **Version 0.1.0 publiée le 23/12/2026** (amd64 + arm64, étiquettes 0.1.0, 0.1, 0 ; étiquette git `v0.1.0`
+  poussée ; image amd64 lancée sous émulation). Paquet à rendre public et version de test `essai-droits` à supprimer : par l'utilisateur, sur GitHub.
 - Essayé le 22/12/2026 (arm64, Docker Desktop) : installation neuve (réglages créés, droits 600/700, migrations, interface et `/api`, fuseau, injoignable depuis le réseau),
   premier utilisateur et connexion par http://localhost (cookie Secure accepté), photo, RIB chiffré, sauvegarde dans le dossier monté ; arrêt et redémarrage (clé et données
   gardées) ; **restauration** dans une seconde installation (phrase saisie dans un pseudo-terminal, clé remplacée dans `config/app/simplyasso.env`, RIB relu). Non essayé :
@@ -586,7 +593,24 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Essayé le 23/12/2026 : `compose.yaml` seul dans un dossier vide (sans `.env`, étiquette `0`) ; relais HTTPS nginx à certificat auto-signé devant l'application,
   dans le pire cas (nom d'hôte d'origine non transmis) : premier utilisateur, connexion (cookie Secure), écriture acceptée par la protection CSRF.
 - Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
-- Reste à faire : licence, assistant de première ouverture, en-têtes de sécurité (CSP…) de l'interface, découpage de l'interface (1,6 Mo).
+- Reste à faire : licence, assistant de première ouverture, découpage de l'interface (1,6 Mo).
+- **En-têtes de sécurité** (faits le 23/12/2026, `src/securite/en-tetes.ts`, posés par `configurerApplication`) : sur toute réponse `nosniff`,
+  `X-Frame-Options: SAMEORIGIN` (les aperçus PDF sont dans des cadres du site), `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy` ;
+  données (`/api` en Docker, tout en développement) : `Cache-Control: no-store` (une route peut le remplacer) et CSP `frame-ancestors 'self'` ; interface : CSP
+  complète (scripts du site seuls, styles en ligne permis pour Ant Design, services d'adresses IGN, geo.api.gouv.fr et Nominatim, carte OpenStreetMap en cadre).
+  **Pas de HSTS** : avec le certificat du NAS, il interdirait de « continuer vers le site ». Un nouveau service extérieur appelé par l'interface doit être ajouté
+  à `SERVICES_ADRESSES` (sinon le navigateur le bloque). Essayé dans l'image Docker : rubriques, onglets des paramètres, services, carte, cadres d'impression, aucun blocage.
+
+## Décisions du 23/12/2026 (après l'audit de sécurité)
+- Audit (relecture du code) : rien de grave ; faiblesses : pas de longueur minimale des mots de passe (**laissé tel quel pour le moment**, décision
+  de l'utilisateur), clé sur le même NAS que la base, tous les utilisateurs ont tous les droits, pas d'en-têtes de sécurité.
+- Ordre : (1) en-têtes de sécurité ; (2) **rôle administrateur** : nouveau champ `Administrateur` (AccesStructure de 4D laissé intact), tous les
+  utilisateurs existants deviennent administrateurs à la mise à jour, le premier utilisateur l'est toujours, il reste toujours au moins un administrateur ;
+  réservés aux administrateurs : utilisateurs, restauration, paramètres de l'association, messagerie, sauvegardes, sceaux et reçus fiscaux ;
+  (3) **restauration par un bouton** (administrateur ; change la décision du 22/12/2026) : pause du logiciel, sauvegarde de sécurité avant,
+  tâche en arrière-plan avec avancement, tout le monde déconnecté, clé remplacée sans redémarrage ; (4) base et documents rangés dans le dossier
+  de l'installation, qui doit être un **dossier partagé** Synology (seuls ceux-là se chiffrent) ; guide mis à jour.
+- Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~

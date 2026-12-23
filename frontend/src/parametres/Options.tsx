@@ -1,4 +1,4 @@
-import { Alert, Form, InputNumber, Select, Switch } from 'antd';
+import { Form, InputNumber, Select, Switch } from 'antd';
 import type { Options as ValeursOptions } from '../options';
 import { MOIS } from '../saisons';
 import { Formulaire } from './Formulaire';
@@ -10,12 +10,6 @@ export function Options() {
     <Formulaire<Saisie> chemin="/parametres/options">
       {() => (
         <>
-          <Alert
-            type="info"
-            showIcon
-            title="Les choix sur le bureau et les Post-it s'appliqueront quand ces modules seront ajoutés."
-            style={{ marginBottom: 16 }}
-          />
           <Form.Item
             name="DebutSaison"
             label="Début de la saison de gestion"
@@ -56,25 +50,10 @@ export function Options() {
             extra="Activée : un don en argent n'entre pas en caisse. À n'utiliser que si les dons y sont saisis autrement (par exemple un seul mouvement mensuel)."
             selon="DonActif"
           />
-          <Interrupteur name="PostItActifs" label="Post-it" />
-          <Interrupteur
-            name="PostItAuDemarrage"
-            label="Afficher les Post-it au démarrage"
-            selon="PostItActifs"
-          />
-          <Form.Item
-            name="PostItDelaiJours"
-            label="Délai avant suppression des Post-it"
-            rules={[{ required: true, message: 'Indiquez un nombre de jours' }]}
-          >
-            <InputNumber
-              min={1}
-              max={3650}
-              precision={0}
-              suffix="jours"
-              style={{ width: 160 }}
-            />
-          </Form.Item>
+          {/* Post-it : module pas encore fait ; réglages gardés (envoyés tels quels) mais masqués */}
+          <Form.Item name="PostItActifs" hidden />
+          <Form.Item name="PostItAuDemarrage" hidden />
+          <Form.Item name="PostItDelaiJours" hidden />
         </>
       )}
     </Formulaire>

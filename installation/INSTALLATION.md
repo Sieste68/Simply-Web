@@ -22,6 +22,14 @@ Cela crée aussi le dossier partagé `docker`.
 Ouvrez **File Station**, entrez dans le dossier partagé `docker`, puis **Créer**, **Créer un dossier** :
 nommez-le `simplyasso`.
 
+Entrez dans ce dossier `simplyasso` et créez-y de la même façon **deux sous-dossiers** :
+
+- `config`
+- `sauvegardes`
+
+Ils sont indispensables : sans eux, le démarrage échoue avec le message « Bind mount failed … does not exist ».
+Ne créez rien à l'intérieur : Simply Asso Web le fait lui-même au premier démarrage.
+
 ### 3. Lancer Simply Asso Web
 
 1. Ouvrez **Container Manager**, menu **Projet**, bouton **Créer**.
@@ -101,6 +109,8 @@ sont gardées et la base est mise à jour automatiquement.
 
 1. Installez **Container Station** depuis l'App Center.
 2. Container Station, **Applications**, **Créer** : nom `simplyasso`, collez le contenu de `compose.yaml`, **Créer**.
+   Si le démarrage échoue avec « does not exist », créez dans le dossier de l'application les sous-dossiers
+   `config` et `sauvegardes`, puis relancez.
 3. Mettez la clé en lieu sûr comme à l'étape 4 (dossier de l'application, `config/app/simplyasso.env`).
 4. Relais HTTPS : **Panneau de configuration**, **Applications**, **Serveur Web**, **Proxy inverse** ;
    mêmes valeurs qu'à l'étape 5 (source HTTPS port 8443, destination `http://localhost:8080`).
