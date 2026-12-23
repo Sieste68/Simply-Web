@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { middlewarePause } from './sauvegardes/pause';
 import { enTetesSecurite } from './securite/en-tetes';
 
 /**
@@ -9,12 +10,12 @@ export function configurerApplication(
   app: INestApplication,
   avecInterface = false,
 ): void {
+  const routesApi = (chemin: string) =>
+    avecInterface ? chemin === '/api' || chemin.startsWith('/api/') : true;
   // En-têtes de sécurité, avant tout le reste (fichiers de l'interface compris)
-  app.use(
-    enTetesSecurite((chemin) =>
-      avecInterface ? chemin === '/api' || chemin.startsWith('/api/') : true,
-    ),
-  );
+  app.use(enTetesSecurite(routesApi));
+  // Pendant une restauration, les données ne répondent plus (503)
+  app.use(middlewarePause(routesApi));
   // Refuse les écritures venant d'un autre site (CSRF)
   app.enableCsrfProtection();
   // Validation des données reçues : champs inconnus refusés, nettoyage appliqué

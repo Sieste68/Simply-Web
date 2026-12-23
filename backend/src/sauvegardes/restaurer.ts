@@ -3,13 +3,11 @@
  * Usage, dans backend : `npm run build` une fois, puis `npm run restaurer -- <fichier> [--remplacer]`.
  * Arrêter le serveur avant. Étapes détaillées : docs/PASSATION.md, « Sauvegardes ».
  */
-import { chmod, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { ouvrirPrivee, PhraseIncorrecte } from './cles';
-import { nomAuto } from './conservation';
+import { cheminFichierEnv, remplacerCleChiffrement } from './fichier-env';
 import { lireEnTete, SauvegardeIllisible } from './format';
 import {
   etatBase,
@@ -185,26 +183,8 @@ async function cleChiffrement(cle: string): Promise<void> {
     return;
   }
 
-  // Conteneur Docker : fichier de réglages monté (FICHIER_ENV), sinon .env du dossier courant
-  const chemin = resolve(process.env.FICHIER_ENV || '.env');
-  let texte = '';
-
-  try {
-    texte = await readFile(chemin, 'utf8');
-    const copie = `${chemin}.avant-restauration-${nomAuto(new Date()).slice(5, -11)}`;
-    await writeFile(copie, texte, { mode: 0o600, flag: 'wx' });
-    dire(`Ancien .env gardé dans : ${copie}`);
-  } catch (erreur) {
-    if ((erreur as NodeJS.ErrnoException).code !== 'ENOENT') throw erreur;
-  }
-
-  const ligne = `CLE_CHIFFREMENT=${cle}`;
-  texte = /^CLE_CHIFFREMENT=.*$/m.test(texte)
-    ? texte.replace(/^CLE_CHIFFREMENT=.*$/m, ligne)
-    : `${texte}${texte && !texte.endsWith('\n') ? '\n' : ''}${ligne}\n`;
-  await writeFile(chemin, texte, { mode: 0o600 });
-  // Contient la clé : lisible par le seul propriétaire
-  await chmod(chemin, 0o600);
+  const copie = await remplacerCleChiffrement(cheminFichierEnv(), cle);
+  if (copie) dire(`Ancien .env gardé dans : ${copie}`);
   dire('CLE_CHIFFREMENT remplacée dans .env (droits 600).');
 }
 

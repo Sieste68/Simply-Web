@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
+import { Restauration } from './Restauration';
 
 interface EtatSauvegardes {
   Cle: { Active: boolean; Date: string | null; Par: string; Empreinte: string };
@@ -51,7 +52,7 @@ const Titre = ({ children }: { children: string }) => (
 
 /**
  * Sauvegardes chiffrées : base, CLE_CHIFFREMENT et fichiers, compressés puis chiffrés.
- * Le serveur ne garde que ce qui chiffre ; la phrase secrète, seule, permet de restaurer (sur le serveur).
+ * Le serveur ne garde que ce qui chiffre ; la phrase secrète, seule, permet de restaurer (bouton ou commande sur le serveur).
  */
 export function Sauvegardes() {
   const { message } = App.useApp();
@@ -240,16 +241,7 @@ export function Sauvegardes() {
 
       <Divider style={{ margin: '8px 0' }} />
       <Titre>Restaurer</Titre>
-      <Typography.Paragraph style={{ margin: 0 }}>
-        La restauration se fait sur le serveur, par la personne qui l’administre
-        : serveur arrêté, dans le dossier backend,{' '}
-        <Typography.Text code>
-          npm run restaurer -- chemin/de/la/sauvegarde
-        </Typography.Text>
-        . La commande demande la phrase secrète, vérifie tout le fichier avant
-        de modifier quoi que ce soit, et ne remplace une base qui contient des
-        données qu’avec --remplacer et une confirmation.
-      </Typography.Paragraph>
+      <Restauration fichiers={etat.Fichiers} surDepot={lire} />
     </Flex>
   );
 }

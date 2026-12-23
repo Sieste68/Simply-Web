@@ -96,7 +96,7 @@ export class SauvegardesService
     );
   }
 
-  private dossierFichiers(): string {
+  dossierFichiers(): string {
     return resolve(this.config.get<string>('DOSSIER_FICHIERS') || 'fichiers');
   }
 
@@ -152,6 +152,44 @@ export class SauvegardesService
       await this.ecrire(chemin, paire, date);
       return { chemin, nom };
     });
+  }
+
+  /**
+   * Sauvegarde de sécurité juste avant une restauration, dans le dossier (`avant-restauration-….sauvegarde`,
+   * jamais effacée par la conservation). null si la phrase n'est pas choisie : aucune sauvegarde possible.
+   * À appeler dans `pendantRestauration`.
+   */
+  async securite(): Promise<string | null> {
+    const paire = await this.cles.paire();
+    if (!paire) return null;
+    const date = new Date();
+    const dossier = this.dossier();
+    await mkdir(dossier, { recursive: true, mode: 0o700 });
+    const nom = await this.nomLibre(
+      `avant-restauration-${nomAuto(date).slice(5)}`,
+    );
+    const partiel = join(dossier, `${nom}.partiel`);
+    await this.ecrire(partiel, paire, date);
+    await rename(partiel, join(dossier, nom));
+    return nom;
+  }
+
+  /**
+   * Nom encore absent du dossier : `nom`, sinon `nom-2`, `nom-3`… Deux sauvegardes de la même seconde
+   * ne doivent jamais s'écraser (la seconde pourrait remplacer celle qu'on restaure).
+   */
+  async nomLibre(nom: string): Promise<string> {
+    const racine = nom.slice(0, -'.sauvegarde'.length);
+
+    for (let n = 1; ; n++) {
+      const essai = n === 1 ? nom : `${racine}-${n}.sauvegarde`;
+      if (!(await this.existe(join(this.dossier(), essai)))) return essai;
+    }
+  }
+
+  /** Aucune autre sauvegarde (automatique comprise) pendant le travail donné. */
+  pendantRestauration<T>(travail: () => Promise<T>): Promise<T> {
+    return this.exclusif(travail);
   }
 
   async effacerTemporaire(chemin: string): Promise<void> {

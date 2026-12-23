@@ -163,6 +163,8 @@ export async function restaurer(options: {
   lecture: Lecture;
   dossierFichiers: string;
   remplacer: boolean;
+  /** Lignes et fichiers déjà écrits, sur le total annoncé par le manifeste. */
+  surAvancement?: (fait: number, total: number) => void;
 }): Promise<{
   lignes: number;
   fichiers: number;
@@ -185,6 +187,10 @@ export async function restaurer(options: {
   await mkdir(nouveau, { recursive: true, mode: 0o700 });
   let lignes = 0;
   let fichiers = 0;
+  const total =
+    Object.values(lecture.manifeste.Tables).reduce((a, b) => a + b, 0) +
+    lecture.manifeste.Fichiers;
+  const avancer = () => options.surAvancement?.(lignes + fichiers, total);
 
   try {
     await prisma.$transaction(
@@ -210,6 +216,8 @@ export async function restaurer(options: {
               await writeFile(chemin, donnees, { mode: 0o600 });
               fichiers++;
             }
+
+            avancer();
           },
         );
 

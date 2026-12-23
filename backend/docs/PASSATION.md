@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 22/12/2026)
+# Simply Asso Web — passation (état au 23/12/2026)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -76,7 +76,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     **Un nouveau contrôleur doit recevoir `@Can.Anyone()`**, et une nouvelle route sensible la règle « administrer ».
   - Réservé : `POST`, `DELETE /utilisateurs` ; `PUT /parametres/association`, `/facturation`, `/lettres-types`, `/options`, `/inactivite` ; `PUT`, `DELETE /parametres/images/:nom` ;
     `PUT /parametres/messagerie` et `POST .../test` ; `PUT /parametres/recus-fiscaux` ; sauvegardes : `POST cle`, `POST cle/verification`, `GET telechargement`,
-    `GET fichiers/:nom`, `POST maintenant` ; `POST /parametres/cle-sceaux`. Les lectures restent ouvertes.
+    `GET fichiers/:nom`, `POST maintenant` ; restauration (`POST depot`, `controle`, lancement) ; `POST /parametres/cle-sceaux`. Les lectures restent ouvertes.
   - `PATCH /utilisateurs/:id` et `.../mot-de-passe` : règle `gererUtilisateur` (soi-même, ou un administrateur) ; changer le champ `Administrateur` : administrateur seulement (403).
   - Le rôle est relu dans la base à chaque requête (`SessionAuth.validate`) : un retrait vaut aussitôt, sans reconnexion.
   - Interface : `frontend/src/connecte.ts` (`useAdministrateur`) ; réglages grisés avec un bandeau (`Formulaire`, `ZoneAdministrateur`) ; écran Utilisateurs :
@@ -480,7 +480,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 ## Sauvegardes chiffrées (faites le 22/12/2026, `src/sauvegardes`)
 - Demandées le 20/12/2026 : compressées, **chiffrées** (vol de données), avec `CLE_CHIFFREMENT`. Décisions du 22/12/2026 : phrase secrète + paire de clés ;
   bouton + automatique **seulement si la base a été modifiée**, dans un dossier où un partage peut être monté ; conservation 7 jours + 4 semaines + 12 mois ;
-  restauration **par une commande sur le serveur** (pas depuis le navigateur).
+  restauration par une commande sur le serveur (**remplacé le 23/12/2026 par le bouton**, voir « Restauration par le bouton » ; la commande reste).
 - **Clés** (`cles.ts`, `cle-sauvegarde.service.ts`) : phrase choisie **une seule fois** (12 caractères au moins), jamais gardée. Paire X25519 ; clé privée enfermée par
   scrypt (N = 2^17) + AES-256-GCM. Fiche XData `XNom` « Sauvegardes », `XType` « Sécurité » (`XObjet` : clé publique, clé privée enfermée, empreinte).
   Le serveur ne sait que chiffrer. **Phrase perdue = sauvegardes illisibles** (personne ne peut la retrouver). Changement de phrase : non prévu.
@@ -503,7 +503,27 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Limites : chaque sauvegarde est complète (pas d'incrémental) ; les fichiers sont lus après la base (un fichier ajouté entre les deux peut manquer) ;
   sauvegarde **sur le même disque** que le serveur si le dossier n'est pas un partage monté : la garder aussi ailleurs (téléchargement).
 
-### Restauration, pas à pas (`restauration.ts`, `restaurer.ts`)
+### Restauration par le bouton (faite le 23/12/2026, `restauration.service.ts`, `restauration.controller.ts`, `pause.ts`)
+- Demandée le 23/12/2026 (la commande demandait des compétences) : **administrateur seulement**, tout le monde doit se reconnecter ensuite.
+- Routes (`parametres/sauvegardes/restauration`) : `GET` (état, **public** : les sessions sont effacées pendant l'opération) ; administrateur : `POST depot`
+  (multipart « fichier », 2 Gio, en-tête contrôlé, rangé dans le dossier des sauvegardes sous `depot-<date>.sauvegarde`), `POST controle` (`Nom`, `Phrase` : date de la
+  sauvegarde, `Securite` = une sauvegarde de sécurité sera faite ; 400 si la phrase est fausse), `POST` (`Nom`, `Phrase`, `Confirmation` = `REMPLACER` ; 202, 409 si une restauration tourne).
+- Tâche en arrière-plan (`EtatRestauration` : `verification`, `securite`, `restauration` avec `Fait`/`Total`, `terminee`, `erreur` avec `RienModifie`) :
+  1. fichier relu en entier et version de la base contrôlée, **sans rien modifier** ;
+  2. **pause** (`middlewarePause`) : toute requête `/api` reçoit 503 « Restauration d'une sauvegarde en cours… », sauf l'état ; sauvegardes automatiques et manuelles exclues (même verrou) ;
+  3. **sauvegarde de sécurité** des données actuelles (`avant-restauration-<date>.sauvegarde`, avec la clé de cette installation ; impossible si la phrase n'est pas choisie : annoncé avant) ;
+  4. restauration (même code que la commande : une transaction, sessions vidées, ancien dossier des fichiers mis de côté) ;
+  5. clé différente : `CLE_CHIFFREMENT` remplacée **sans redémarrage** (`ConfigService.set`) et dans le fichier de réglages (`FICHIER_ENV`, sinon `.env`), ancien gardé
+     (`….avant-restauration-<date>`, 600) ; l'écran demande d'en garder une nouvelle copie ;
+  6. trace XData « Restauration » (`XType` « Sécurité » : par, date de la sauvegarde, sauvegarde de sécurité, clé remplacée, lignes, fichiers).
+- Noms de fichiers datés à la seconde : `nomLibre` ajoute `-2`, `-3`… (sinon la sauvegarde de sécurité, faite dans la même seconde, écrasait le fichier restauré : trouvé par les tests).
+- Écran (`frontend/src/parametres/Restauration.tsx`, Paramètres, Sauvegardes) : choix dans le dossier ou envoi depuis l'ordinateur, phrase, fenêtre d'avertissement (date, données
+  perdues, comptes de la sauvegarde, clé, sauvegarde de sécurité) avec `REMPLACER` à taper, avancement, puis « Se reconnecter ».
+- Tests : `test/restauration.e2e-spec.ts` (droits, contrôle, dépôt, pause, aller-retour avec la sauvegarde de sécurité, clé remplacée dans un fichier temporaire).
+  Essayé dans l'image Docker (23/12/2026) : déménagement d'une installation vers une installation neuve (autre clé) par l'écran ; mauvaise phrase refusée ;
+  ancien compte refusé, compte de la sauvegarde accepté, RIB relu, aussi après redémarrage du conteneur. **Non essayé** : gros volume, envoi de 2 Gio par le relais du NAS (limite de taille du relais inconnue).
+
+### Restauration par la commande, pas à pas (`restauration.ts`, `restaurer.ts` ; gardée en secours)
 1. Sur la machine de destination : base PostgreSQL démarrée, schéma créé (`npx prisma migrate deploy` dans `backend`), **même version de Simply Asso Web** que la sauvegarde
    (refus sinon : plus récente, mettre le logiciel à jour ; plus ancienne, pas encore prévu).
 2. **Arrêter le serveur** Simply Asso Web.
@@ -621,7 +641,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Ordre : (1) en-têtes de sécurité (**fait**) ; (2) **rôle administrateur** (**fait**, voir Module Utilisateurs) : nouveau champ `Administrateur` (AccesStructure de 4D laissé intact), tous les
   utilisateurs existants deviennent administrateurs à la mise à jour, le premier utilisateur l'est toujours, il reste toujours au moins un administrateur ;
   réservés aux administrateurs : utilisateurs, restauration, paramètres de l'association, messagerie, sauvegardes, sceaux et reçus fiscaux ;
-  (3) **restauration par un bouton** (administrateur ; change la décision du 22/12/2026) : pause du logiciel, sauvegarde de sécurité avant,
+  (3) **restauration par un bouton** (**fait**, voir Sauvegardes ; administrateur ; change la décision du 22/12/2026) : pause du logiciel, sauvegarde de sécurité avant,
   tâche en arrière-plan avec avancement, tout le monde déconnecté, clé remplacée sans redémarrage ; (4) base et documents rangés dans le dossier
   de l'installation, qui doit être un **dossier partagé** Synology (seuls ceux-là se chiffrent) ; guide mis à jour.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus.

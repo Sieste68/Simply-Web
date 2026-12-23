@@ -27,7 +27,7 @@ const fichier = (chemin: string, nom: string, apres?: () => void) => {
   });
 };
 
-/** Écran Paramètres, Sauvegardes. La restauration se fait sur le serveur (`npm run restaurer`). */
+/** Écran Paramètres, Sauvegardes. Restauration : `restauration.controller.ts` (ou `npm run restaurer` sur le serveur). */
 @Can.Anyone()
 @Controller('parametres/sauvegardes')
 export class SauvegardesController {

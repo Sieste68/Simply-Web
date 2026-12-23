@@ -52,7 +52,7 @@ describe('Fichier de sauvegarde', () => {
     expect(await relire(chemin)).toEqual(entrees);
     // Rien en clair dans le fichier
     expect((await readFile(chemin)).includes(Buffer.from('ÉLOI'))).toBe(false);
-  });
+  }, 30_000); // scrypt + 3 Mo : plus de 5 s quand la machine est chargée
 
   it('refuse une mauvaise phrase', async () => {
     await expect(

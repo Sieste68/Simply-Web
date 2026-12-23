@@ -51,6 +51,7 @@ export const ICONES = {
   photo: <Icones.CameraOutlined aria-hidden />,
   reessayer: <Icones.ReloadOutlined aria-hidden />,
   remplacer: <Icones.SwapOutlined aria-hidden />,
+  restaurer: <Icones.HistoryOutlined aria-hidden />,
   retour: <Icones.ArrowLeftOutlined aria-hidden />,
   present: <Icones.CheckOutlined aria-hidden />,
   reglement: <Icones.WalletOutlined aria-hidden />,
