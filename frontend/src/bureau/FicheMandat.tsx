@@ -24,6 +24,7 @@ import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import type { CandidatBureau, FicheMandat, Personne } from './types';
 import { periodeMandat } from './types';
+import { FenetreConvocation } from './Convocation';
 import { FenetreDirigeants } from './Dirigeants';
 import { DocumentsMandat } from './DocumentsMandat';
 import { EtatDeclaration } from './EtatDeclaration';
@@ -70,6 +71,7 @@ export function FicheMandatFenetre({
   const [fonction, setFonction] = useState<Personne>();
   const [fonctions, setFonctions] = useState<string[]>([]);
   const [emargement, setEmargement] = useState(false);
+  const [convocation, setConvocation] = useState(false);
   const [dirigeants, setDirigeants] = useState(false);
   const [declaration, setDeclaration] = useState<Personne>();
 
@@ -301,6 +303,14 @@ export function FicheMandatFenetre({
             Feuille d'émargement
           </Button>
           <Button
+            icon={ICONES.envoyer}
+            disabled={!fiche}
+            title={fiche ? undefined : "Créez d'abord le mandat"}
+            onClick={() => setConvocation(true)}
+          >
+            Convoquer par e-mail
+          </Button>
+          <Button
             icon={ICONES.ajouter}
             disabled={!fiche}
             title={fiche ? undefined : "Créez d'abord le mandat"}
@@ -391,6 +401,12 @@ export function FicheMandatFenetre({
           personne={declaration}
           surFermeture={() => setDeclaration(undefined)}
           surEnregistrement={recevoir}
+        />
+      )}
+      {convocation && fiche && (
+        <FenetreConvocation
+          mandat={fiche.PK_UUID}
+          surFermeture={() => setConvocation(false)}
         />
       )}
       {emargement && fiche && (

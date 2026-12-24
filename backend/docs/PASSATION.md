@@ -585,6 +585,21 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     `a-faire` / `en-retard` (**seul le mandat le plus récent**, pour ne pas alerter sur les anciens mandats repris de 4D), sinon `non-renseignee`. `Echeance` = AG (sinon début) + 3 mois, fin de mois ramenée au dernier jour.
   - Écran : colonne « Déclaration » de la liste, alerte en tête (orange à faire, rouge en retard, bouton « Ouvrir le mandat »), dates « Déclaré le » et « Récépissé du » dans la fiche avec l'état.
   - Le récépissé lui-même se range dans les documents du mandat. Les modifications des statuts (autre déclaration) ne sont pas suivies.
+- **Convocation par e-mail** (24/12/2026, absente de 4D ; `convocation.*` du module bureau, `frontend/src/bureau/Convocation.tsx`, `modeleConvocation.ts`).
+  Décisions de l'utilisateur : population à choisir (bureau ou tous les membres), **modèle prérempli**, **un e-mail par personne**, **pièces jointes**.
+  - `GET /bureau/:id/convocation` (`population` = `bureau` | `assemblee`, `inactifs=oui`) : personnes (`Convoques` : nom, fonction accordée, adresse, `EmailDe`), nombre de
+    messages, durée, historique du mandat, état. Bureau : personnes du mandat (membres non supprimés), par rang de fonction. Assemblée : liste « Membres » comme l'émargement
+    (ni prospects, ni anciens ; actifs seuls sauf `inactifs`), fonction rappelée. Adresse : contact « Mail… » du membre (principal d'abord), sinon celle du membre « Facturation à ».
+  - `POST /bureau/:id/convocation` (multipart : `Population`, `Inactifs`, `Objet` 200 car., `Texte` 10 000, `Membres` = liste JSON des retenus ; fichiers `pieces`, 10 et
+    10 Mo au total, gardés en mémoire le temps de l'envoi, jamais écrits) : 202, envoi **en arrière-plan sur le serveur** (fermer la fenêtre ne l'arrête pas ; un seul à la fois, 409).
+    Un message **par adresse** (une famille qui partage une adresse le reçoit une fois), chacun ne voit que la sienne. Rythme des reçus (3 s, 30 s tous les 30 ; `JETON_RYTHME`
+    pour les tests). Arrêt après 3 échecs de suite (`interrompu`) ou à la demande (`POST .../arret`). `GET .../etat` : avancement (gardé en mémoire : perdu au redémarrage).
+  - Trace : un `Messages` (`MembreUUID` nul, `RefUUID` = mandat, `NbPJ`), un `Destinataires` par personne après chaque envoi (`onError` vrai si refusé). Supprimer le mandat
+    supprime ces traces. Suppression d'un membre : ses `Destinataires` partent (règle existante).
+  - Écran : bouton « Convoquer par e-mail » de la fiche du mandat. Réunion (bureau, AGO, AGE : choisit la population proposée), date, heure, lieu, ordre du jour ; objet et texte
+    refaits tant qu'ils ne sont pas retouchés (bouton « Refaire d'après les informations »). Pas de phrase sur le pouvoir (dépend des statuts). Personnes sans adresse signalées
+    « à convoquer autrement », cases à cocher, avancement, échecs, historique. Tests : `convocation.regles.spec.ts`, `test/convocation.e2e-spec.ts` ; parcours navigateur
+    (faux serveur SMTP : modèle, AG, adresse partagée, texte retouché, pièce jointe, envoi, historique).
 - Menu (corrigé le 22/12/2026, `ecrans/Cadre.tsx`) : sous 1 600 px, rubriques resserrées et « Se déconnecter » réduit à son icône (infobulle gardée) ; les 9 rubriques tiennent dès 1 200 px.
 
 ## Distribution Docker (préparée le 22/12/2026, `Dockerfile`, `docker/`, `installation/`)

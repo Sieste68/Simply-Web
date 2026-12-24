@@ -258,6 +258,15 @@ export class BureauService {
         );
       }
 
+      // Convocations envoyées pour ce mandat : leur trace part avec lui
+      const convocations = await tx.messages.findMany({
+        where: { RefUUID: id },
+        select: { PK_UUID: true },
+      });
+      await tx.destinataires.deleteMany({
+        where: { MessageUUID: { in: convocations.map((m) => m.PK_UUID) } },
+      });
+      await tx.messages.deleteMany({ where: { RefUUID: id } });
       await tx.cA_Membres.deleteMany({ where: { CA_UUID: id } });
       await tx.cA.delete({ where: { PK_UUID: id } });
     });
