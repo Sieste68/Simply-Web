@@ -627,6 +627,20 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Correction dans l'image (pas de compose à recoller) : `attendre_base` dans `entrypoint.sh` (serveur et restaurer) teste une connexion TCP à base:5432
   avec node (pas de `pg_isready` dans l'image ; le serveur provisoire n'écoute pas le réseau), toutes les 2 s, « ARRÊT » après 300 s chronométrées (`ATTENTE_BASE_SECONDES`, pour les essais ; 0.3.1 comptait 100 essais, jusqu'à 8 min sans réponse).
   Essayé : installation neuve, application relancée base arrêtée (« En attente de la base… » puis « Base prête. », 0 redémarrage), sortie après 3 essais sans réseau.
+  **Prise partagée (23/12/2026, version 0.3.3)** : le réseau du projet change d'adresse à chaque recréation (192.168.48.0/20 puis 192.168.64.0/20 chez
+  l'utilisateur), donc la règle du pare-feu DSM ne tient pas. Choix de l'utilisateur : « sans réseau ». La base écoute seulement sa prise Unix
+  (`command: postgres -c listen_addresses=`), partagée par un volume nommé `prise` en **tmpfs** (aucune donnée) : `/var/run/postgresql` dans `base`,
+  `/prise` dans `application`. `entrypoint.sh` choisit la prise si `/prise` existe (`DATABASE_URL=…@localhost/simplyasso?host=/prise`), sinon
+  `base:5432` (ancien compose : **toujours compatible**, essayé). Prise en 777 (image postgres) ; en local, l'authentification est `trust`
+  (réglage de l'image) : seuls nos conteneurs voient la prise, et l'application avait déjà le mot de passe. Test de santé de `base` :
+  `/proc/1/comm` = postgres **et** `pg_isready` (pendant l'initialisation, le serveur provisoire répond sur la prise mais le processus 1 est encore
+  le script de l'image). **`preparation veille`** (demande de l'utilisateur : `preparation` arrêté = avertissement du projet dans Container Manager) :
+  la préparation tourne dans un processus à part (`sh "$0" preparation`, pour garder `set -e`), puis `/tmp/simplyasso-pret` si réussie, puis veille
+  (`sleep infinity &` + `wait`, `trap` TERM : arrêt immédiat). Test de santé = la marque ; `base` et `application` dépendent de `service_healthy`.
+  `restart: unless-stopped` (redémarrage du NAS). ARRÊT des garde-fous : `preparation` reste « malsain », rien ne démarre. L'ancien compose
+  (`command: preparation`) garde l'ancien comportement. Essayé (Docker Desktop) : installation neuve sans P1001 ni redémarrage, base sans port
+  TCP ouvert, sauvegarde puis restauration complète par l'API, base arrêtée puis relancée (prise périmée reprise), arrêt et relance de
+  `preparation`, ancien compose avec la nouvelle image. Non vérifié : volume tmpfs dans Container Manager.
   Leçon aussi (23/12/2026) : avec l'ancien compose, supprimer le projet et les dossiers n'efface pas les volumes Docker ; le garde-fou a alors (à raison) refusé de créer une nouvelle clé.
   **Garde-fous** de `preparation` : données présentes dans `donnees` mais clé ou mot de passe de la base absents = arrêt (« ARRÊT : il manque… »), rien de créé
   (sinon nouvelle clé : données chiffrées illisibles en silence). `.env.exemple` : version, port, adresse, sauvegardes.

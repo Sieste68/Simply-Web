@@ -73,8 +73,10 @@ n'est abîmé. Après un redémarrage, vérifiez que Simply Asso Web répond ; s
 5. **Suivant**. À l'écran du portail Web Station : ne cochez rien, **Suivant**.
 6. **Terminé**.
 
-Le premier démarrage télécharge le logiciel (quelques minutes). Dans le projet, le conteneur `preparation`
-s'arrête au bout de quelques secondes : **c'est normal**. Les conteneurs `base` et `application` restent en marche.
+Le premier démarrage télécharge le logiciel (quelques minutes). Les trois conteneurs `preparation`, `base` et
+`application` restent en marche ; `preparation` ne fait plus rien après le démarrage (il crée les réglages et vérifie
+les dossiers), c'est normal. Avec un fichier compose antérieur à la version 0.3.3, `preparation` s'arrête au bout de
+quelques secondes et le projet affiche un avertissement : c'est normal aussi.
 
 ### 5. Mettre la clé de chiffrement en lieu sûr (indispensable)
 
@@ -164,6 +166,10 @@ Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque ad
    Les données restent dans le dossier de l'installation. (« Construire » seul ne télécharge pas toujours la nouvelle version.)
 3. **Projet**, **Créer** : même nom, même chemin (`simplyasso`), en gardant le fichier docker-compose.yml existant.
    La nouvelle version est téléchargée et la base mise à jour au démarrage.
+   **Une seule fois, en passant à la version 0.3.3 ou plus** : remplacez plutôt le contenu du fichier
+   docker-compose.yml par le nouveau `compose.yaml` (même dossier, mêmes données). La base et l'application
+   communiquent alors sans passer par le réseau : plus aucune règle de pare-feu à créer. L'ancien fichier
+   fonctionne encore, mais garde ce besoin. (Ne concerne pas une installation d'avant la 0.2 : voir plus haut.)
 4. Vérifiez le numéro dans **Paramètres**, **Version**.
 
 ---
@@ -234,11 +240,16 @@ mise en lieu sûr.
 - « ATTENTION : Simply Asso Web ne peut pas écrire dans … » : les droits du dossier sur le NAS bloquent le logiciel,
   avec la conséquence (sauvegardes, documents, restauration). Envoyez ce journal à la personne qui vous aide.
 - « ARRÊT : il manque la clé de chiffrement… » : le dossier `config` a disparu alors que des données existent.
-  Remettez la copie mise en lieu sûr (étape 5). Rien n'a été modifié.
+  Remettez la copie mise en lieu sûr (étape 5). Rien n'a été modifié. Le conteneur `preparation` reste alors
+  « malsain » et les autres ne démarrent pas.
 
 Le site ne s'ouvre pas et le journal de `…-application-1` répète « En attente de la base… » ou « Can't reach
-database server at base:5432 », ou s'arrête sur « ARRÊT : la base ne répond pas… » : le **pare-feu du NAS** bloque
-souvent les échanges entre les conteneurs. Sur Synology :
+database server at base:5432 », ou s'arrête sur « ARRÊT : la base ne répond pas… » :
+
+- **Fichier compose de la version 0.3.3 ou plus** : la base et l'application ne passent pas par le réseau, le pare-feu
+  n'y est pour rien. Regardez le journal de `…-base-1` et envoyez-le à la personne qui vous aide.
+- **Fichier compose plus ancien** : le **pare-feu du NAS** bloque souvent les échanges entre les conteneurs. Le plus
+  simple : remplacer le fichier compose (voir « Mettre à jour »). Sinon, sur Synology :
 
 1. **Container Manager**, **Réseau**, `…_default` (le réseau du projet) : notez son **sous-réseau**, par exemple
    `192.168.48.0/20` ou `172.20.0.0/16`.

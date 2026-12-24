@@ -8,17 +8,26 @@
 #   sauvegardes : sauvegardes chiffrées automatiques
 # S'ils manquent (dossier chiffré non monté, par exemple), rien ne démarre : c'est voulu.
 
+# La base et l'application communiquent par une prise partagée (« prise »), sans passer par le réseau :
+# le pare-feu du NAS n'a besoin d'aucune règle.
+
 # Pas de « name: » : le nom du projet vient de Container Manager (ou du dossier), pour ne jamais
 # reprendre les conteneurs d'une autre installation.
 
 x-image: &image ghcr.io/sieste68/simply-asso-web:${VERSION:-0}
 
 services:
-  # S'exécute à chaque démarrage puis s'arrête : crée les réglages la première fois
+  # S'exécute à chaque démarrage (crée les réglages la première fois), puis reste en veille sans rien faire.
+  # « Sain » quand les réglages sont prêts ; sinon (message « ARRÊT » dans son journal), rien d'autre ne démarre.
   preparation:
     image: *image
-    command: preparation
-    restart: "no"
+    command: ["preparation", "veille"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/simplyasso-pret"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
     volumes:
       - ./config:/config
       - ./donnees:/donnees
@@ -29,7 +38,10 @@ services:
     restart: unless-stopped
     depends_on:
       preparation:
-        condition: service_completed_successfully
+        condition: service_healthy
+    # Aucune écoute réseau : l'application passe par la prise partagée (socket Unix), que le pare-feu
+    # d'un NAS ne peut pas bloquer
+    command: ["postgres", "-c", "listen_addresses="]
     environment:
       POSTGRES_USER: simplyasso
       POSTGRES_DB: simplyasso
@@ -40,9 +52,11 @@ services:
     volumes:
       - ./donnees:/donnees
       - ./config/base:/config/base:ro
-    # Jamais exposée hors de Docker
+      - prise:/var/run/postgresql
+    # Prête seulement quand le serveur définitif tourne : pendant la création de la base, un serveur
+    # provisoire répond aussi, mais le processus principal (1) n'est pas encore PostgreSQL
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U simplyasso -d simplyasso"]
+      test: ["CMD-SHELL", "[ \"$$(cat /proc/1/comm)\" = postgres ] && pg_isready -U simplyasso -d simplyasso"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -52,14 +66,22 @@ services:
     restart: unless-stopped
     depends_on:
       preparation:
-        condition: service_completed_successfully
+        condition: service_healthy
       base:
         condition: service_healthy
     volumes:
       - ./config:/config
       - ./donnees:/donnees
       - ${DOSSIER_SAUVEGARDES:-./sauvegardes}:/sauvegardes
+      - prise:/prise
     # Accessible depuis cette machine seulement : le relais HTTPS du NAS la publie sur le réseau.
     # Sur un PC : http://localhost:8080
     ports:
       - "${ADRESSE_ECOUTE:-127.0.0.1}:${PORT:-8080}:3000"
+
+volumes:
+  # Prise de la base, en mémoire seulement : ne contient aucune donnée
+  prise:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs

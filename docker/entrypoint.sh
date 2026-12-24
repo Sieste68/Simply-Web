@@ -1,6 +1,7 @@
 #!/bin/sh
 # Point d'entrée du conteneur Simply Asso Web.
 #   preparation : crée les réglages au premier démarrage (mot de passe de la base, clé de chiffrement)
+#                 « preparation veille » : reste ensuite en marche, « sain » une fois les réglages prêts
 #   serveur     : applique les migrations puis démarre le serveur (par défaut)
 #   restaurer   : restaure une sauvegarde (serveur arrêté) : restaurer /sauvegardes/<fichier>
 set -eu
@@ -8,6 +9,11 @@ set -eu
 CONFIG=/config
 FICHIER_APP=$CONFIG/app/simplyasso.env
 MOT_DE_PASSE_BASE=$CONFIG/base/mot-de-passe
+# Prise (socket Unix) de PostgreSQL partagée avec la base (compose 0.3.3 et suivants) : aucun trafic
+# réseau entre les conteneurs, donc rien que le pare-feu d'un NAS puisse bloquer
+PRISE=/prise
+# Marque lue par le test de santé de « preparation veille »
+PRET=/tmp/simplyasso-pret
 # Utilisateur « postgres » de l'image officielle postgres (Debian)
 UID_POSTGRES=999
 
@@ -106,7 +112,12 @@ environnement() {
   # shellcheck disable=SC1090
   . "$FICHIER_APP"
   set +a
-  DATABASE_URL="postgresql://simplyasso:$(cat "$MOT_DE_PASSE_BASE")@base:5432/simplyasso"
+  if [ -d "$PRISE" ]; then
+    DATABASE_URL="postgresql://simplyasso:$(cat "$MOT_DE_PASSE_BASE")@localhost/simplyasso?host=$PRISE"
+  else
+    # Ancien compose (avant 0.3.3) : par le réseau Docker
+    DATABASE_URL="postgresql://simplyasso:$(cat "$MOT_DE_PASSE_BASE")@base:5432/simplyasso"
+  fi
   export DATABASE_URL
 }
 
@@ -116,13 +127,14 @@ environnement() {
 attendre_base() {
   essais=0
   limite=$(( $(date +%s) + ${ATTENTE_BASE_SECONDES:-300} ))
+  if [ -d "$PRISE" ]; then cible="{\"path\":\"$PRISE/.s.PGSQL.5432\"}"; else cible='{"port":5432,"host":"base"}'; fi
   until node -e '
-    const s = require("net").connect(5432, "base");
+    const s = require("net").connect(JSON.parse(process.argv[1]));
     s.setTimeout(3000);
     s.on("connect", () => process.exit(0));
     s.on("timeout", () => process.exit(1));
     s.on("error", () => process.exit(1));
-  ' 2>/dev/null; do
+  ' "$cible" 2>/dev/null; do
     essais=$((essais + 1))
     # Limite en temps réel : un essai sans réponse dure 3 s de plus que la pause
     if [ "$(date +%s)" -ge "$limite" ]; then
@@ -147,7 +159,18 @@ action=${1:-serveur}
 
 case "$action" in
   preparation)
-    preparation
+    if [ "${1:-}" = veille ]; then
+      # Reste en marche (Container Manager n'affiche plus d'avertissement) ; « sain » seulement si
+      # les réglages sont prêts : sinon (ARRÊT), la base et l'application ne démarrent pas.
+      rm -f "$PRET"
+      # Processus à part : « set -e » y reste actif (il ne l'est pas dans la condition d'un « if »)
+      if sh "$0" preparation; then : > "$PRET"; fi
+      trap 'exit 0' TERM INT
+      sleep infinity &
+      wait
+    else
+      preparation
+    fi
     ;;
   serveur)
     environnement
