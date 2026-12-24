@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { enTetesSecurite, REGLES_INTERFACE } from './en-tetes';
+import { EN_TETE_VERSION, enTetesSecurite, REGLES_INTERFACE } from './en-tetes';
 
 /** Applique le middleware à une adresse et renvoie les en-têtes posés. */
 function enTetes(chemin: string, avecInterface: boolean) {
@@ -32,6 +32,18 @@ describe('enTetesSecurite', () => {
     const poses = enTetes('/index.html', true);
     expect(poses['Content-Security-Policy']).toBe(REGLES_INTERFACE);
     expect(poses['Cache-Control']).toBeUndefined();
+  });
+
+  it('donne la version du serveur avec les données, pas avec l’interface', () => {
+    const avant = process.env.SIMPLYASSO_VERSION;
+    process.env.SIMPLYASSO_VERSION = '1.2.3';
+    try {
+      expect(enTetes('/api/membres', true)[EN_TETE_VERSION]).toBe('1.2.3');
+      expect(enTetes('/index.html', true)[EN_TETE_VERSION]).toBeUndefined();
+    } finally {
+      if (avant === undefined) delete process.env.SIMPLYASSO_VERSION;
+      else process.env.SIMPLYASSO_VERSION = avant;
+    }
   });
 
   it("n'envoie jamais HSTS (certificat du NAS non reconnu)", () => {

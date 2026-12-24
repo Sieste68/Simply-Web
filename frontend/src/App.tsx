@@ -1,7 +1,19 @@
-import { Button, Result, Spin } from 'antd';
-import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Result, Spin } from 'antd';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { ICONES } from './icones';
-import { appeler, definirSessionPerdue, ErreurApi, messageErreur } from './api';
+import {
+  appeler,
+  definirAutreVersion,
+  definirSessionPerdue,
+  ErreurApi,
+  messageErreur,
+} from './api';
 import { Cadre } from './ecrans/Cadre';
 import { Connexion } from './ecrans/Connexion';
 import { PremierUtilisateur } from './ecrans/PremierUtilisateur';
@@ -35,9 +47,58 @@ async function etatInitial(): Promise<Etat> {
   }
 }
 
+/** Avis en bas à gauche : l'interface affichée est plus ancienne (ou plus récente) que le serveur. */
+function AvisAutreVersion({ version }: { version: string }) {
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      role="alert"
+      style={{
+        position: 'fixed',
+        left: 16,
+        bottom: 16,
+        zIndex: 1100,
+        maxWidth: 420,
+        boxShadow: '0 6px 16px rgba(0, 0, 0, 0.12)',
+      }}
+      title={`Nouvelle version installée (${version})`}
+      description="Cette page affiche encore l'ancienne. Enregistrez votre saisie en cours, puis rechargez la page."
+      action={
+        <Button
+          size="small"
+          type="primary"
+          icon={ICONES.reessayer}
+          onClick={() => window.location.reload()}
+        >
+          Recharger
+        </Button>
+      }
+    />
+  );
+}
+
 export function App() {
   const [etat, setEtat] = useState<Etat>({ ecran: 'chargement' });
+  const [autreVersion, setAutreVersion] = useState<string>();
 
+  useEffect(() => definirAutreVersion(setAutreVersion), []);
+
+  return (
+    <>
+      <Ecrans etat={etat} setEtat={setEtat} />
+      {autreVersion && <AvisAutreVersion version={autreVersion} />}
+    </>
+  );
+}
+
+function Ecrans({
+  etat,
+  setEtat,
+}: {
+  etat: Etat;
+  setEtat: Dispatch<SetStateAction<Etat>>;
+}) {
   const demarrer = useCallback(() => {
     setEtat({ ecran: 'chargement' });
     void etatInitial().then(setEtat);

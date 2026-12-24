@@ -1,4 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
+import { versionInstallee } from '../version/version.regles';
+
+/** En-tête des données : version du serveur, comparée par l'interface à la sienne (avis « Recharger »). */
+export const EN_TETE_VERSION = 'X-Simplyasso-Version';
 
 /**
  * En-têtes de sécurité (audit du 23/12/2026).
@@ -48,6 +52,7 @@ export function enTetesSecurite(routesApi: (chemin: string) => boolean) {
       // Données personnelles : jamais gardées par le navigateur, sauf réglage contraire de la route
       reponse.setHeader('Cache-Control', 'no-store');
       reponse.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+      reponse.setHeader(EN_TETE_VERSION, versionInstallee());
     } else {
       reponse.setHeader('Content-Security-Policy', REGLES_INTERFACE);
     }

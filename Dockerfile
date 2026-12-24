@@ -8,7 +8,9 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build
+# Version de l'interface, comparée à celle du serveur (avis « Nouvelle version installée »)
+ARG VERSION=dev
+RUN VITE_VERSION="$VERSION" npm run build
 
 # --- Serveur (NestJS + client Prisma) ---
 FROM node:26-slim AS serveur

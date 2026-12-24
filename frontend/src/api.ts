@@ -16,6 +16,16 @@ export class ErreurApi extends Error {
 
 let surSessionPerdue: () => void = () => undefined;
 
+/** Version de cette interface, fixée à la construction de l'image ; « dev » hors de Docker. */
+export const VERSION_INTERFACE: string = import.meta.env.VITE_VERSION || 'dev';
+
+let surAutreVersion: (version: string) => void = () => undefined;
+
+/** Fonction appelée quand le serveur a une autre version que l'interface (mise à jour faite, page à recharger). */
+export function definirAutreVersion(fonction: (version: string) => void): void {
+  surAutreVersion = fonction;
+}
+
 /** Fonction appelée quand le serveur ne reconnaît plus la session. */
 export function definirSessionPerdue(fonction: () => void): void {
   surSessionPerdue = fonction;
@@ -41,6 +51,12 @@ export async function appeler<T = void>(
   } catch (erreur) {
     if (signal?.aborted) throw erreur;
     throw new ErreurApi(0, 'Le serveur ne répond pas', {});
+  }
+
+  const versionServeur = reponse.headers.get('X-Simplyasso-Version');
+
+  if (versionServeur && versionServeur !== VERSION_INTERFACE) {
+    surAutreVersion(versionServeur);
   }
 
   const contenu = lireJson(await reponse.text());

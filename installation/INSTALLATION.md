@@ -217,7 +217,8 @@ Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque ad
    **Une seule fois aussi, pour un fichier compose d'avant le 24 décembre 2026** (sans bloc `networks:` à la fin) :
    remplacez son contenu par le nouveau `compose.yaml`. Le réseau du projet prend alors l'adresse fixe
    `172.31.250.0/24` : remplacez la règle du pare-feu par celle de l'étape 4 (et supprimez l'ancienne).
-4. Vérifiez le numéro dans **Paramètres**, **Version**.
+4. Vérifiez le numéro dans **Paramètres**, **Version**. Sur les ordinateurs où Simply Asso Web était resté ouvert, un avis
+   « Nouvelle version installée » s'affiche en bas à gauche : enregistrez la saisie en cours, puis cliquez **Recharger**.
 
 En passant à la première version qui gère la licence, la période d'essai de 60 jours commence à la mise à jour
 (voir « Licence et période d'essai ») : commandez la licence pendant ce délai.

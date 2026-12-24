@@ -741,6 +741,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   utilisateurs de Container Manager) ; procédure du guide et de l'écran : Arrêter, **Supprimer** le projet, le recréer (même nom, même dossier, compose existant).
   **Vérifié par l'utilisateur sur son NAS (23/12/2026)** : supprimer le projet suffit (image non supprimée à la main) et les données sont gardées
   (installation 0.1, données dans les volumes Docker : volumes non supprimés avec le projet).
+- **Avis « Nouvelle version installée »** (24/12/2026, demandé après la 0.5.0 : un onglet resté ouvert pendant la mise à jour montrait l'ancienne interface,
+  sans l'onglet Licence, alors que Paramètres, Version affichait 0.5.0, lu sur le serveur) : l'interface est construite avec `VITE_VERSION` (`ARG VERSION`
+  du Dockerfile, étape interface) ; le serveur renvoie `X-Simplyasso-Version` avec chaque donnée (`en-tetes.ts`) ; `api.ts` compare, et `App.tsx` affiche
+  en bas à gauche « Nouvelle version installée (x.y.z) » avec « Recharger ». Hors de Docker, les deux valent « dev ». Essayé : serveur en 9.9.9 (avis, rechargement), image `essai`.
 - Version 0.2.0 déjà publiée et installée par l'utilisateur : ce travail part en **0.2.1** (une version publiée ne doit pas changer de contenu).
 
 ## Décisions du 23/12/2026 (après l'audit de sécurité)
