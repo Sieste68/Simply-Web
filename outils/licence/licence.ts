@@ -5,11 +5,15 @@
  *   sh outils/licence/licence.sh creer-cles --dossier <dossier>
  *   sh outils/licence/licence.sh emettre --dossier <dossier> --nom "<association>" --identifiant W751234567 --serie 0
  *   sh outils/licence/licence.sh publique --dossier <dossier>
+ *   sh outils/licence/licence.sh tarif --dossier <dossier> --montant 250 --lettres "deux cent cinquante euros" --sortie tarif.json
  *
  * <dossier> : dossier privé, HORS du dépôt (par exemple sur une clé USB chiffrée). Il contient :
  *   prive.pem    : clé privée Ed25519 (droits 600). À garder aussi dans un gestionnaire de mots de passe.
  *                  Perdue : plus aucune clé ne peut être émise. Volée : n'importe qui peut en fabriquer.
  *   registre.csv : licences émises (numéro, date, association, identifiant, série).
+ *
+ * tarif : écrit le fichier tarif.json signé, à déposer dans le dépôt public Sieste68/simply-asso-web-tarif (branche
+ * main). Les installations le lisent une fois par jour ; un fichier non signé ou modifié est ignoré.
  *
  * --identifiant : numéro RNA (W751234567), SIREN (732829320), ou, pour une association d'Alsace-Moselle sans RNA,
  * référence d'inscription au tribunal judiciaire entre guillemets (« TJ Mulhouse vol. 45 folio 12 »).
@@ -27,12 +31,15 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   erreurContenu,
+  erreurTarif,
   lireClePrivee,
   normaliserIdentifiant,
   signerLicence,
+  signerTarif,
   textePublic,
   typeIdentifiant,
   verifierLicence,
+  verifierTarif,
   type Licence,
 } from '../../backend/src/licence/cle-licence.ts';
 
@@ -95,6 +102,10 @@ const { positionals, values } = parseArgs({
     identifiant: { type: 'string' },
     serie: { type: 'string' },
     numero: { type: 'string' },
+    montant: { type: 'string' },
+    lettres: { type: 'string' },
+    date: { type: 'string' },
+    sortie: { type: 'string' },
   },
 });
 
@@ -125,6 +136,43 @@ switch (positionals[0]) {
       "\nClé publique, à inscrire dans Simply Asso Web (elle n'est pas secrète) :",
     );
     console.log(textePublic(privateKey));
+    break;
+  }
+
+  case 'tarif': {
+    const cle = lireCle(dossierPrive(values.dossier));
+    const montant = Number((values.montant ?? '').replace(',', '.'));
+    const tarif = {
+      montant,
+      lettres: (values.lettres ?? '').trim(),
+      date: values.date ?? aujourdhui(),
+    };
+    const erreur = erreurTarif(tarif);
+
+    if (erreur)
+      arreter(
+        `${erreur} (--montant 250 --lettres "deux cent cinquante euros")`,
+      );
+
+    const texte = signerTarif(tarif, cle);
+
+    if (!verifierTarif(texte, textePublic(cle)))
+      arreter('tarif signé refusé au contrôle');
+
+    // Champs lisibles pour l'éditeur ; seul « tarif » (signé) est lu par l'application
+    const fichier = `${JSON.stringify({ tarif: texte, montant: tarif.montant, lettres: tarif.lettres, date: tarif.date }, null, 2)}\n`;
+
+    if (values.sortie) {
+      writeFileSync(values.sortie, fichier);
+      console.log(
+        `Tarif de ${tarif.montant} € (${tarif.lettres}) du ${tarif.date} écrit dans ${resolve(values.sortie)}.`,
+      );
+      console.log(
+        'À déposer à la place de tarif.json dans le dépôt Sieste68/simply-asso-web-tarif.',
+      );
+    } else {
+      process.stdout.write(fichier);
+    }
     break;
   }
 
@@ -184,6 +232,6 @@ switch (positionals[0]) {
 
   default:
     arreter(
-      'commande attendue : creer-cles, emettre ou publique (voir le début du fichier)',
+      'commande attendue : creer-cles, emettre, tarif ou publique (voir le début du fichier)',
     );
 }

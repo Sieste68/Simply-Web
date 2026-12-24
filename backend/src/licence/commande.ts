@@ -3,6 +3,7 @@
  * (`Resources/achat.txt` du composant QualiSoft) et adapté : licence pour une série majeure (décision C),
  * identifiant de l'association (décision D), sans la question Mac ou Windows.
  */
+import type { Tarif } from './cle-licence';
 import { EDITEUR } from './editeur';
 
 export interface CoordonneesCommande {
@@ -16,7 +17,7 @@ export interface CoordonneesCommande {
 }
 
 export interface Commande {
-  Editeur: typeof EDITEUR;
+  Editeur: typeof EDITEUR & { Tarif: number; TarifEnLettres: string };
   Association: CoordonneesCommande;
   Version: string;
   Serie: number;
@@ -37,7 +38,17 @@ export function preparerCommande(
   association: CoordonneesCommande,
   version: string,
   serie: number,
+  tarif: Tarif,
 ): Commande {
+  const Editeur = {
+    ...EDITEUR,
+    Tarif: tarif.montant,
+    TarifEnLettres: tarif.lettres,
+  };
+  const montant = tarif.montant.toLocaleString('fr-FR', {
+    minimumFractionDigits: Number.isInteger(tarif.montant) ? 0 : 2,
+  });
+
   const Manques = [
     !association.Nom.trim() &&
       "le nom de l'association (Paramètres, Association)",
@@ -50,7 +61,7 @@ export function preparerCommande(
     'Madame, Monsieur,',
     '',
     `Notre association utilise Simply Asso Web (version ${version}) et souhaite acquérir une licence. Nous vous ` +
-      `faisons parvenir un règlement de ${EDITEUR.Tarif} € TTC (${EDITEUR.TarifEnLettres}) correspondant au prix ` +
+      `faisons parvenir un règlement de ${montant} € TTC (${tarif.lettres}) correspondant au prix ` +
       `d'une licence pour une utilisation complète et non limitée dans le temps de la série ${serie}.x de ` +
       'Simply Asso Web.',
     '',
@@ -61,7 +72,7 @@ export function preparerCommande(
   ].join('\n');
 
   return {
-    Editeur: EDITEUR,
+    Editeur,
     Association: association,
     Version: version,
     Serie: serie,

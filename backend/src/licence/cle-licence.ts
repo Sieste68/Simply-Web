@@ -156,6 +156,67 @@ export function lireClePrivee(pem: string): KeyObject {
   return cle;
 }
 
+/** Texte signé `<préfixe>.<contenu JSON en base64url>.<signature Ed25519 de « <préfixe>.<contenu> »>`. */
+function signerContenu(
+  prefixe: string,
+  contenu: object,
+  clePrivee: KeyObject,
+): string {
+  const signe = `${prefixe}.${Buffer.from(JSON.stringify(contenu)).toString('base64url')}`;
+  return `${signe}.${sign(null, Buffer.from(signe), clePrivee).toString('base64url')}`;
+}
+
+/** Contenu d'un texte signé, s'il porte le bon préfixe et une signature valable. */
+function lireContenuSigne(
+  prefixe: string,
+  texte: string,
+  clePublique: string | KeyObject,
+):
+  | { lu: true; contenu: unknown }
+  | { lu: false; raison: 'format' | 'signature' | 'contenu' } {
+  // Espaces et retours à la ligne ajoutés par un logiciel de messagerie : sans effet
+  const parties = texte.replace(/\s+/g, '').split('.');
+
+  if (
+    parties.length !== 3 ||
+    parties[0] !== prefixe ||
+    !/^[A-Za-z0-9_-]+$/.test(parties[1]) ||
+    !/^[A-Za-z0-9_-]+$/.test(parties[2])
+  ) {
+    return { lu: false, raison: 'format' };
+  }
+
+  // Base64url canonique seulement : sinon les bits de remplissage du dernier caractère donneraient
+  // plusieurs écritures d'un même texte
+  const canonique = (partie: string) =>
+    Buffer.from(partie, 'base64url').toString('base64url') === partie;
+
+  if (!canonique(parties[1]) || !canonique(parties[2])) {
+    return { lu: false, raison: 'format' };
+  }
+
+  const signature = Buffer.from(parties[2], 'base64url');
+  const signe = Buffer.from(`${parties[0]}.${parties[1]}`);
+
+  if (
+    signature.length !== 64 ||
+    !verify(null, signe, lireClePublique(clePublique), signature)
+  ) {
+    return { lu: false, raison: 'signature' };
+  }
+
+  try {
+    return {
+      lu: true,
+      contenu: JSON.parse(
+        Buffer.from(parties[1], 'base64url').toString('utf8'),
+      ) as unknown,
+    };
+  } catch {
+    return { lu: false, raison: 'contenu' };
+  }
+}
+
 /** Fabrique une clé de licence (éditeur seulement : demande la clé privée). */
 export function signerLicence(licence: Licence, clePrivee: KeyObject): string {
   const erreur = erreurContenu(licence);
@@ -164,12 +225,11 @@ export function signerLicence(licence: Licence, clePrivee: KeyObject): string {
 
   // Ordre des champs fixé : même texte pour une même licence
   const { numero, nom, identifiant, emise, serie } = licence;
-  const contenu = Buffer.from(
-    JSON.stringify({ numero, nom, identifiant, emise, serie }),
-  ).toString('base64url');
-  const signe = `${PREFIXE_LICENCE}.${contenu}`;
-
-  return `${signe}.${sign(null, Buffer.from(signe), clePrivee).toString('base64url')}`;
+  return signerContenu(
+    PREFIXE_LICENCE,
+    { numero, nom, identifiant, emise, serie },
+    clePrivee,
+  );
 }
 
 /**
@@ -186,47 +246,11 @@ export function verifierLicence(
     raison,
     message: MESSAGES[raison],
   });
-  // Espaces et retours à la ligne ajoutés par un logiciel de messagerie : sans effet
-  const cle = texte.replace(/\s+/g, '');
-  const parties = cle.split('.');
+  const lecture = lireContenuSigne(PREFIXE_LICENCE, texte, clePublique);
 
-  if (
-    parties.length !== 3 ||
-    parties[0] !== PREFIXE_LICENCE ||
-    !/^[A-Za-z0-9_-]+$/.test(parties[1]) ||
-    !/^[A-Za-z0-9_-]+$/.test(parties[2])
-  ) {
-    return refus('format');
-  }
+  if (!lecture.lu) return refus(lecture.raison);
 
-  // Base64url canonique seulement : sinon les bits de remplissage du dernier caractère donneraient
-  // plusieurs écritures d'une même clé
-  const canonique = (partie: string) =>
-    Buffer.from(partie, 'base64url').toString('base64url') === partie;
-
-  if (!canonique(parties[1]) || !canonique(parties[2])) {
-    return refus('format');
-  }
-
-  const signature = Buffer.from(parties[2], 'base64url');
-  const signe = Buffer.from(`${parties[0]}.${parties[1]}`);
-
-  if (
-    signature.length !== 64 ||
-    !verify(null, signe, lireClePublique(clePublique), signature)
-  ) {
-    return refus('signature');
-  }
-
-  let licence: Licence;
-
-  try {
-    licence = JSON.parse(
-      Buffer.from(parties[1], 'base64url').toString('utf8'),
-    ) as Licence;
-  } catch {
-    return refus('contenu');
-  }
+  const licence = lecture.contenu as Licence;
 
   if (!licence || typeof licence !== 'object' || erreurContenu(licence)) {
     return refus('contenu');
@@ -237,4 +261,75 @@ export function verifierLicence(
   }
 
   return { valable: true, licence };
+}
+
+/** Préfixe du tarif signé : distinct de celui des licences, un tarif ne peut pas passer pour une licence. */
+export const PREFIXE_TARIF = 'SAWT1';
+
+/** Tarif d'une licence, publié par l'éditeur (fichier public signé). */
+export interface Tarif {
+  /** Prix TTC en euros. */
+  montant: number;
+  /** Prix en lettres, pour le bon de commande. */
+  lettres: string;
+  /** Date de ce tarif, AAAA-MM-JJ : un tarif plus ancien que celui de l'application est ignoré. */
+  date: string;
+}
+
+export function erreurTarif(tarif: Tarif): string | null {
+  if (
+    typeof tarif.montant !== 'number' ||
+    !Number.isFinite(tarif.montant) ||
+    tarif.montant <= 0 ||
+    tarif.montant > 100_000 ||
+    Math.round(tarif.montant * 100) !== tarif.montant * 100
+  ) {
+    return 'Montant invalide (en euros, au centime près)';
+  }
+
+  if (
+    typeof tarif.lettres !== 'string' ||
+    !tarif.lettres.trim() ||
+    tarif.lettres.length > 200
+  ) {
+    return 'Montant en lettres invalide';
+  }
+
+  if (
+    typeof tarif.date !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(tarif.date)
+  ) {
+    return 'Date invalide';
+  }
+
+  return null;
+}
+
+/** Signe un tarif (éditeur seulement). */
+export function signerTarif(tarif: Tarif, clePrivee: KeyObject): string {
+  const erreur = erreurTarif(tarif);
+
+  if (erreur) throw new Error(erreur);
+
+  const { montant, lettres, date } = tarif;
+  return signerContenu(
+    PREFIXE_TARIF,
+    { montant, lettres: lettres.trim(), date },
+    clePrivee,
+  );
+}
+
+/** Tarif signé par l'éditeur, ou null s'il est faux, modifié ou mal formé. */
+export function verifierTarif(
+  texte: string,
+  clePublique: string | KeyObject,
+): Tarif | null {
+  const lecture = lireContenuSigne(PREFIXE_TARIF, texte, clePublique);
+
+  if (!lecture.lu) return null;
+
+  const tarif = lecture.contenu as Tarif;
+  return tarif && typeof tarif === 'object' && !erreurTarif(tarif)
+    ? tarif
+    : null;
 }

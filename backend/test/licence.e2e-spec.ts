@@ -1,4 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -7,6 +9,7 @@ import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
 import {
   signerLicence,
+  signerTarif,
   textePublic,
   type Licence,
 } from '../src/licence/cle-licence';
@@ -17,6 +20,7 @@ import {
 } from '../src/licence/licence.regles';
 import { aujourdhui, lireDate } from '../src/membres/membres.regles';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { JETON_ADRESSE_TARIF } from '../src/licence/tarif.service';
 import { FauxSmtp } from './faux-smtp';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
@@ -46,6 +50,8 @@ describe('Licence (e2e)', () => {
   let simple: string;
   let smtp: FauxSmtp;
   let port: number;
+  /** Fichier public du tarif, servi localement : 199 €, signé avec la clé jetable. */
+  let siteTarif: Server;
   const ancienneUrl = process.env.DATABASE_URL;
 
   const http = () => request(app.getHttpServer());
@@ -85,9 +91,27 @@ describe('Licence (e2e)', () => {
     process.env.DATABASE_URL = url;
     smtp = new FauxSmtp();
     port = await smtp.demarrer();
+    const fichierTarif = JSON.stringify({
+      tarif: signerTarif(
+        {
+          montant: 199,
+          lettres: 'cent quatre-vingt-dix-neuf euros',
+          date: '2027-01-01',
+        },
+        editeur.privateKey,
+      ),
+    });
+    siteTarif = createServer((_requete, reponse) => {
+      reponse.setHeader('Content-Type', 'application/json');
+      reponse.end(fichierTarif);
+    });
+    await new Promise<void>((pret) => siteTarif.listen(0, '127.0.0.1', pret));
+    const portTarif = (siteTarif.address() as AddressInfo).port;
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(JETON_CLE_PUBLIQUE)
       .useValue(textePublic(editeur.privateKey))
+      .overrideProvider(JETON_ADRESSE_TARIF)
+      .useValue(`http://127.0.0.1:${portTarif}/tarif.json`)
       .compile();
     app = module.createNestApplication();
     configurerApplication(app);
@@ -119,6 +143,7 @@ describe('Licence (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     await smtp?.arreter();
+    await new Promise((fin) => siteTarif?.close(fin));
     process.env.DATABASE_URL = ancienneUrl;
   });
 
@@ -331,6 +356,11 @@ describe('Licence (e2e)', () => {
       .expect(200));
     expect(body.Manques).toEqual([]);
     expect(body.Texte).toContain('SIREN 732829320');
+    // Tarif publié par l'éditeur (fichier signé), et non celui de l'application
+    expect(body.Editeur.Tarif).toBe(199);
+    expect(body.Texte).toContain(
+      '199 € TTC (cent quatre-vingt-dix-neuf euros)',
+    );
 
     // Pas un administrateur
     await http()

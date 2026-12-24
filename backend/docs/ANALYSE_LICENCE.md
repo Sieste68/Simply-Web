@@ -144,6 +144,12 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
    Paramètres, Licence (état, écarts, saisie de la clé, commande imprimable ou par e-mail après relecture),
    bandeau en haut de chaque écran (essai : masquable jusqu'à la connexion suivante, avertissement à 10 jours ;
    lecture seule : rouge, non masquable), ligne Licence dans Paramètres, Version.
+   **Tarif modifiable à tout moment (24/12/2026)** : fichier public `tarif.json` dans le dépôt public
+   `Sieste68/simply-asso-web-tarif` (créé avec `gh` le 24/12/2026), champ `tarif` = texte signé `SAWT1.…` (même clé
+   que les licences, préfixe distinct). Écrit par `sh outils/licence/licence.sh tarif --dossier … --montant …
+   --lettres "…" --sortie tarif.json`. `TarifService` le lit au plus une fois par jour (une heure après un échec),
+   attend 5 s au plus, rien n'est envoyé ; coupé par `VERIFICATION_MISES_A_JOUR=non`. Fichier faux, modifié ou plus
+   ancien que `TARIF_INTEGRE` (`editeur.ts`, 250 €, 24/12/2026) : ignoré, tarif de l'application utilisé.
 4. Conditions d'utilisation au premier utilisateur (avec l'assistant de première ouverture).
 5. Guide d'installation et passation.
 

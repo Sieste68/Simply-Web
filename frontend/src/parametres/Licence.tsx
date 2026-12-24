@@ -324,9 +324,14 @@ export function Licence() {
           </Typography.Title>
           <Typography.Paragraph style={{ margin: 0 }}>
             Licence pour la série {commande.Serie}.x de Simply Asso Web, sans
-            limite de durée : {commande.Editeur.Tarif} € TTC. La clé est envoyée
-            par {commande.Editeur.Nom} ({commande.Editeur.Email}) après
-            réception du règlement.
+            limite de durée :{' '}
+            {commande.Editeur.Tarif.toLocaleString('fr-FR', {
+              minimumFractionDigits: Number.isInteger(commande.Editeur.Tarif)
+                ? 0
+                : 2,
+            })}{' '}
+            € TTC. La clé est envoyée par {commande.Editeur.Nom} (
+            {commande.Editeur.Email}) après réception du règlement.
           </Typography.Paragraph>
           {commande.Manques.length > 0 && (
             <Alert

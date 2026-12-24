@@ -18,6 +18,7 @@ import {
 } from './cle-licence';
 import { messageCommande, preparerCommande, type Commande } from './commande';
 import { EDITEUR } from './editeur';
+import { TarifService } from './tarif.service';
 import {
   ecarts,
   etatEssai,
@@ -54,6 +55,7 @@ export class LicenceService {
     private readonly prisma: PrismaService,
     private readonly parametres: ParametresService,
     private readonly messagerie: MessagerieService,
+    private readonly tarifs: TarifService,
     @Inject(JETON_CLE_PUBLIQUE) clePublique: string,
   ) {
     this.clePublique = lireClePublique(clePublique);
@@ -109,6 +111,7 @@ export class LicenceService {
       },
       version,
       serieInstallee(version),
+      await this.tarifs.actuel(),
     );
   }
 

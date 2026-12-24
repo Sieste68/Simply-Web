@@ -1,4 +1,5 @@
 import { messageCommande, preparerCommande } from './commande';
+import { TARIF_INTEGRE } from './editeur';
 
 const ASSOCIATION = {
   Nom: 'Les Amis du Moulin',
@@ -10,7 +11,7 @@ const ASSOCIATION = {
 
 describe('Commande de licence', () => {
   it('reprend la lettre de 4D : tarif, série, nom et identifiant', () => {
-    const commande = preparerCommande(ASSOCIATION, '0.5.0', 0);
+    const commande = preparerCommande(ASSOCIATION, '0.5.0', 0, TARIF_INTEGRE);
 
     expect(commande.Manques).toEqual([]);
     expect(commande.Objet).toBe(
@@ -24,11 +25,25 @@ describe('Commande de licence', () => {
     expect(commande.Texte).not.toMatch(/Mac|Windows/);
   });
 
+  it('prend le tarif donné, centimes compris', () => {
+    const commande = preparerCommande(ASSOCIATION, '0.5.0', 0, {
+      montant: 249.5,
+      lettres: 'deux cent quarante-neuf euros et cinquante centimes',
+      date: '2027-01-01',
+    });
+
+    expect(commande.Editeur.Tarif).toBe(249.5);
+    expect(commande.Texte).toContain(
+      '249,50 € TTC (deux cent quarante-neuf euros et cinquante centimes)',
+    );
+  });
+
   it('signale ce qui manque pour émettre la licence', () => {
     const commande = preparerCommande(
       { ...ASSOCIATION, Nom: ' ', RNA: '' },
       '0.5.0',
       0,
+      TARIF_INTEGRE,
     );
 
     expect(commande.Manques).toHaveLength(2);
@@ -40,6 +55,7 @@ describe('Commande de licence', () => {
       { ...ASSOCIATION, SIREN: '732829320' },
       '0.5.0',
       0,
+      TARIF_INTEGRE,
     );
     const avec = messageCommande(commande, '  Export comptable  ', true);
 
@@ -53,7 +69,12 @@ describe('Commande de licence', () => {
     expect(avec).toContain('par courriel : oui.');
 
     const sans = messageCommande(
-      preparerCommande({ ...ASSOCIATION, Email: '' }, '0.5.0', 0),
+      preparerCommande(
+        { ...ASSOCIATION, Email: '' },
+        '0.5.0',
+        0,
+        TARIF_INTEGRE,
+      ),
       '',
       false,
     );
