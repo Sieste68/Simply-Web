@@ -207,14 +207,11 @@ export function ListeBureau() {
         ]}
       />
       {recopie && dernier && (
-        <FenetreSaisie<{ DateDebut: string; ClorePrecedent: boolean }>
+        <FenetreSaisie<{ DateAG: string; ClorePrecedent: boolean }>
           titre="Nouveau mandat"
           valeurs={{
-            // Comme dans 4D : le nouveau mandat commence le jour de l'AG du précédent
-            DateDebut:
-              dernier.DateAG && dernier.DateAG > dernier.DateDebut!
-                ? dernier.DateAG
-                : aujourdhui(),
+            // Le nouveau mandat commence le jour de l'AG qui l'élit (décision du 24/12/2026)
+            DateAG: aujourdhui(),
             ClorePrecedent: !dernier.DateFin,
           }}
           action={{ texte: 'Créer le mandat', icone: ICONES.dupliquer }}
@@ -224,7 +221,7 @@ export function ListeBureau() {
               '/bureau/nouveau',
               // Case absente quand le mandat précédent a déjà une fin
               {
-                DateDebut: saisie.DateDebut,
+                DateAG: saisie.DateAG,
                 ClorePrecedent: !dernier.DateFin && !!saisie.ClorePrecedent,
               },
             );
@@ -238,15 +235,16 @@ export function ListeBureau() {
             {dernier.NbPersonnes} personne(s) reprise(s), description comprise.
           </Typography.Paragraph>
           <ChampDate
-            name="DateDebut"
-            label="Début du nouveau mandat"
+            name="DateAG"
+            label="Date de l'AG qui élit le nouveau bureau"
+            extra="Le nouveau mandat commence ce jour-là."
             futurPermis
-            rules={[{ required: true, message: 'Indiquez la date de début' }]}
+            rules={[{ required: true, message: "Indiquez la date de l'AG" }]}
           />
           {!dernier.DateFin && (
             <Form.Item name="ClorePrecedent" valuePropName="checked">
               <Checkbox>
-                Terminer le mandat précédent la veille de ce début
+                Terminer le mandat précédent ce même jour (passation de pouvoir)
               </Checkbox>
             </Form.Item>
           )}

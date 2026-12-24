@@ -223,9 +223,29 @@ export class BureauService {
     };
   }
 
+  /**
+   * Le mandat qui précède (début antérieur le plus proche), s'il n'a pas de fin, se termine le jour où celui-ci
+   * commence (demandé le 24/12/2026) : passation de pouvoir le jour de l'AG, sans chevauchement.
+   */
   async creer(dto: MandatDto): Promise<FicheMandat> {
     const PK_UUID = nouvelUuid();
-    await this.prisma.cA.create({ data: { PK_UUID, ...donnees(dto, null) } });
+    const data = donnees(dto, null);
+    await this.prisma.$transaction(async (tx) => {
+      const precedent = await tx.cA.findFirst({
+        where: { DateDebut: { lt: data.DateDebut } },
+        orderBy: { DateDebut: 'desc' },
+      });
+
+      if (precedent && !precedent.DateFin) {
+        await verrouiller(tx, precedent.PK_UUID);
+        await tx.cA.updateMany({
+          where: { PK_UUID: precedent.PK_UUID, DateFin: null },
+          data: { DateFin: data.DateDebut },
+        });
+      }
+
+      await tx.cA.create({ data: { PK_UUID, ...data } });
+    });
     return this.lire(PK_UUID);
   }
 
@@ -273,14 +293,15 @@ export class BureauService {
   }
 
   /**
-   * Nouveau mandat recopié du plus récent (CA_DupliquerCA) : description et personnes reprises,
-   * fin et date d'AG vides. 4D prenait le mandat à la plus grande date d'AG ; ici, au début le plus récent.
+   * Nouveau mandat recopié du plus récent (CA_DupliquerCA) : description et personnes reprises, fin vide.
+   * Il commence le jour de l'AG qui l'élit, qui est aussi sa date d'AG (décision du 24/12/2026 ; dans 4D, la date d'AG
+   * d'un mandat était celle de l'AG qui le terminait). 4D prenait le mandat à la plus grande date d'AG ; ici, au début le plus récent.
    */
   async nouveau({
-    DateDebut,
+    DateAG,
     ClorePrecedent,
   }: NouveauMandatDto): Promise<FicheMandat> {
-    const debut = jourValide(DateDebut, 'Date de début');
+    const debut = jourValide(DateAG, "Date de l'AG");
     const PK_UUID = nouvelUuid();
 
     await this.prisma.$transaction(async (tx) => {
@@ -301,12 +322,11 @@ export class BureauService {
         );
       }
 
+      // Passation de pouvoir le jour de l'AG : fin de l'un et début de l'autre le même jour
       if (ClorePrecedent && !source.DateFin) {
-        const veille = new Date(debut);
-        veille.setUTCDate(veille.getUTCDate() - 1);
         await tx.cA.update({
           where: { PK_UUID: source.PK_UUID },
-          data: { DateFin: veille },
+          data: { DateFin: debut },
         });
       }
 
@@ -314,6 +334,7 @@ export class BureauService {
         data: {
           PK_UUID,
           DateDebut: debut,
+          DateAG: debut,
           Description: source.Description,
         },
       });
@@ -747,12 +768,18 @@ function jour(date: Date | null): string | null {
   return date && ecrireDate(date);
 }
 
-/** Vrai si les deux mandats ont au moins un jour en commun (sans fin : jusqu'à aujourd'hui et au-delà). */
+/**
+ * Vrai si les deux mandats se chevauchent (sans fin : jusqu'à aujourd'hui et au-delà). Fin de l'un le jour du début
+ * de l'autre : passation de pouvoir le jour de l'AG, pas un chevauchement (précisé le 24/12/2026).
+ */
 function chevauche(a: LigneMandat, b: LigneMandat): boolean {
   if (!a.DateDebut || !b.DateDebut) return false;
   const finA = a.DateFin ?? new Date(8.64e15);
   const finB = b.DateFin ?? new Date(8.64e15);
-  return a.DateDebut <= finB && b.DateDebut <= finA;
+  return (
+    a.DateDebut.getTime() === b.DateDebut.getTime() ||
+    (a.DateDebut < finB && b.DateDebut < finA)
+  );
 }
 
 function publier(ligne: LigneMandat, tous: LigneMandat[]): MandatSimple {

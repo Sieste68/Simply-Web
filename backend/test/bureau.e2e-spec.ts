@@ -104,6 +104,14 @@ describe('Bureau (e2e)', () => {
     await prisma.cA_Membres.deleteMany();
     await prisma.cA.deleteMany();
     await prisma.documents.deleteMany();
+    // Laissés par d'autres fichiers de tests selon l'ordre de passage : retirés avant les membres
+    await prisma.destinataires.deleteMany();
+    await prisma.messages.deleteMany();
+    await prisma.contacts.deleteMany();
+    await prisma.adresses.deleteMany();
+    await prisma.membres.updateMany({
+      data: { Regroupement: null, Famille: null },
+    });
     await prisma.membres.deleteMany();
     await prisma.xData.deleteMany();
     await http()
@@ -282,7 +290,7 @@ describe('Bureau (e2e)', () => {
 
   it('crée un nouveau mandat depuis le plus récent', async () => {
     await agir('post', '/nouveau', {
-      DateDebut: '2026-01-01',
+      DateAG: '2026-01-01',
       ClorePrecedent: true,
     }).expect(409);
 
@@ -299,14 +307,14 @@ describe('Bureau (e2e)', () => {
     }).expect(201);
 
     await agir('post', '/nouveau', {
-      DateDebut: '2024-01-01',
+      DateAG: '2024-01-01',
       ClorePrecedent: true,
     }).expect(400);
 
     // Sans clôture : chevauchement signalé
     const sansCloture = (
       await agir('post', '/nouveau', {
-        DateDebut: '2025-12-06',
+        DateAG: '2025-12-06',
         ClorePrecedent: false,
       }).expect(201)
     ).body as Fiche;
@@ -315,14 +323,15 @@ describe('Bureau (e2e)', () => {
 
     const nouveau = (
       await agir('post', '/nouveau', {
-        DateDebut: '2025-12-06',
+        DateAG: '2025-12-06',
         ClorePrecedent: true,
       }).expect(201)
     ).body as Fiche;
+    // Début et date d'AG : le jour de l'AG qui élit le nouveau bureau
     expect(nouveau).toMatchObject({
       DateDebut: '2025-12-06',
       DateFin: null,
-      DateAG: null,
+      DateAG: '2025-12-06',
       Description: 'Bureau 2024',
       Chevauchements: [],
     });
@@ -332,8 +341,44 @@ describe('Bureau (e2e)', () => {
 
     const ancien = (await agir('get', `/${recent.PK_UUID}`).expect(200))
       .body as Fiche;
-    expect(ancien.DateFin).toBe('2025-12-05');
+    // Passation le jour de l'AG : fin du précédent le même jour, sans chevauchement
+    expect(ancien.DateFin).toBe('2025-12-06');
+    expect(ancien.Chevauchements).toEqual([]);
     expect(ancien.Personnes).toHaveLength(1);
+  });
+
+  it('termine le mandat précédent le jour où un nouveau commence', async () => {
+    const ancien = await mandat({ DateDebut: '2020-01-01' });
+    const ferme = await mandat({
+      DateDebut: '2010-01-01',
+      DateFin: '2012-01-01',
+    });
+    const recent = await mandat({
+      DateDebut: '2023-06-10',
+      DateAG: '2023-06-10',
+    });
+    const lire = async (id: string) =>
+      (await agir('get', `/${id}`).expect(200)).body as Fiche;
+    // Le précédent sans fin se termine ce jour-là ; même jour : passation, pas un chevauchement
+    expect(await lire(ancien.PK_UUID)).toMatchObject({
+      DateFin: '2023-06-10',
+      Chevauchements: [],
+    });
+    expect(recent.Chevauchements).toEqual([]);
+    // Un mandat qui a déjà une fin n'est pas touché
+    expect((await lire(ferme.PK_UUID)).DateFin).toBe('2012-01-01');
+    // Mandat plus ancien saisi après coup : seul celui qui le précède, sans fin, est terminé
+    const intercale = await mandat({ DateDebut: '2015-01-01' });
+    expect(intercale.DateFin).toBeNull();
+    expect((await lire(ancien.PK_UUID)).DateFin).toBe('2023-06-10');
+    // Un jour en commun, au-delà de la passation : chevauchement signalé
+    await agir('put', `/${intercale.PK_UUID}`, {
+      DateDebut: '2015-01-01',
+      DateFin: '2020-01-02',
+    }).expect(200);
+    expect((await lire(intercale.PK_UUID)).Chevauchements).toEqual([
+      ancien.PK_UUID,
+    ]);
   });
 
   it('supprime un mandat, sauf s’il a des documents', async () => {
@@ -460,7 +505,7 @@ describe('Bureau (e2e)', () => {
     // Nouveau mandat : déclaration recopiée
     const nouveau = (
       await agir('post', '/nouveau', {
-        DateDebut: '2026-01-01',
+        DateAG: '2026-01-01',
         ClorePrecedent: true,
       }).expect(201)
     ).body as Fiche;
@@ -622,7 +667,7 @@ describe('Bureau (e2e)', () => {
     // Mêmes personnes, mêmes fonctions : rien à déclarer (loi 1901)
     const nouveau = (
       await agir('post', '/nouveau', {
-        DateDebut: jour(-10),
+        DateAG: jour(-10),
         ClorePrecedent: false,
       }).expect(201)
     ).body as Fiche;

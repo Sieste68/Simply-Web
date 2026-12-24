@@ -60,10 +60,11 @@ export class MandatDto {
 
 /** Nouveau mandat recopié du plus récent. */
 export class NouveauMandatDto {
+  /** AG qui élit le nouveau bureau : début et date d'AG du nouveau mandat. */
   @DateJour()
-  DateDebut: string;
+  DateAG: string;
 
-  /** Vrai : le mandat recopié, s'il n'a pas de fin, se termine la veille. */
+  /** Vrai : le mandat recopié, s'il n'a pas de fin, se termine ce même jour (passation de pouvoir). */
   @IsBoolean()
   ClorePrecedent: boolean;
 }

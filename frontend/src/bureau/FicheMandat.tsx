@@ -17,7 +17,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
@@ -71,6 +71,8 @@ export function FicheMandatFenetre({
   const [fonction, setFonction] = useState<Personne>();
   const [fonctions, setFonctions] = useState<string[]>([]);
   const [emargement, setEmargement] = useState(false);
+  // Date d'AG avant la dernière saisie : le début la suit tant qu'il lui est égal
+  const agPrecedente = useRef<string | null>(null);
   const [convocation, setConvocation] = useState(false);
   const [dirigeants, setDirigeants] = useState(false);
   const [declaration, setDeclaration] = useState<Personne>();
@@ -179,9 +181,21 @@ export function FicheMandatFenetre({
         initialValues={VIDE}
         onFinish={enregistrer}
         // Le message du récépissé dépend de la déclaration : revu dès qu'elle change
-        onValuesChange={(changees: Partial<SaisieMandat>) => {
+        onValuesChange={(
+          changees: Partial<SaisieMandat>,
+          toutes: SaisieMandat,
+        ) => {
           if ('DateDeclaration' in changees)
             void form.validateFields(['DateRecepisse']).catch(() => undefined);
+          // Le mandat commence le jour de l'AG qui l'élit : début repris tant qu'il suit l'AG
+          if (
+            'DateAG' in changees &&
+            changees.DateAG &&
+            (!toutes.DateDebut || toutes.DateDebut === agPrecedente.current)
+          )
+            form.setFieldValue('DateDebut', changees.DateAG);
+          if ('DateAG' in changees)
+            agPrecedente.current = changees.DateAG ?? null;
         }}
         disabled={!!id && !fiche}
       >
@@ -191,6 +205,11 @@ export function FicheMandatFenetre({
               name="DateDebut"
               label="Début du mandat"
               futurPermis
+              extra={
+                fiche
+                  ? undefined
+                  : 'Le mandat précédent sans date de fin se terminera ce jour-là (passation de pouvoir).'
+              }
               rules={[{ required: true, message: 'Indiquez la date de début' }]}
             />
           </Col>
@@ -218,9 +237,9 @@ export function FicheMandatFenetre({
           <Col xs={24} sm={8}>
             <ChampDate
               name="DateAG"
-              label="Assemblée générale"
+              label="AG qui a élu ce bureau"
               futurPermis
-              extra="AG qui a élu ce bureau, ou prochaine AG."
+              extra="En principe, le jour du début du mandat."
             />
           </Col>
         </Row>

@@ -545,13 +545,18 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Aucune colonne ajoutée : tables `CA` (mandat) et `CA_Membres` (personne) de 4D. Rubrique « Bureau » (option `BureauActif`, déjà présente).
 - Routes : `GET /bureau` (du plus récent au plus ancien), `GET /bureau/fonctions`, `POST /bureau/nouveau` (`DateDebut`, `ClorePrecedent`), `GET`, `PUT`, `DELETE /bureau/:id`, `POST /bureau`,
   `GET /bureau/:id/candidats`, `POST /bureau/:id/personnes` (`MembreUUID`, `Fonction`), `PUT`, `DELETE /bureau/:id/personnes/:idPersonne`. Écritures et ajouts : renvoient la fiche.
-- **Dates** (décision F) : début obligatoire, fin future permise, fin avant début refusée ; `Chevauchements` (mandats qui ont un jour en commun) signalé, jamais bloqué ; `EnCours` d'après la date du jour.
+- **Dates** (décision F) : début obligatoire, fin future permise, fin avant début refusée ; `Chevauchements` signalé, jamais bloqué ; `EnCours` d'après la date du jour.
+  **Passation de pouvoir** (demandée le 24/12/2026) : fin d'un mandat le jour du début du suivant = passation le jour de l'AG, **pas un chevauchement** (seuls comptent un jour
+  en commun au-delà, ou le même début). **Date d'AG** d'un mandat = l'AG qui l'**élit** (décision du 24/12/2026 ; dans 4D, `CA_DupliquerCA` la traitait comme l'AG qui le
+  **termine** : à la reprise 4D, décaler d'un mandat, la date d'AG du mandat N venant de celle du mandat N-1). Création d'un mandat (`POST /bureau`) : le mandat au début
+  antérieur le plus proche, s'il n'a pas de fin, se termine le jour de ce début (dans la même transaction). Écran : le début suit la date d'AG saisie tant qu'il lui est égal.
 - **Fonctions** (décision A, `fonctions.ts`) : liste proposée et classée (Président … Administrateur), variantes ramenées à son nom (« présidente » → « Président »), accord féminin à l'affichage
   (`Libelle`, d'après la civilité « Madame ») ; fonction libre acceptée, rangée après, orthographe d'une fonction libre déjà utilisée reprise. Personnes triées par rang, puis nom.
 - **Personnes** : membres sans entreprise (comme 4D), non supprimés, une fois par mandat. Civilité (« Monsieur »/« Madame »), nom et prénom recopiés à l'ajout ; affichés **depuis la fiche membre**
   tant qu'elle existe (décision G) ; à la suppression du membre, la copie est mise à jour ce jour-là (`suppression-membre.service.ts`) et marquée « Membre supprimé ».
-- **Nouveau mandat** : recopie le mandat au début le plus récent (4D : plus grande date d'AG) : description et personnes (noms à jour), fin et AG vides ; début proposé = AG du précédent, sinon aujourd'hui ;
-  doit suivre le début du précédent. `ClorePrecedent` : fin du précédent, s'il n'en a pas, fixée à la veille.
+- **Nouveau mandat** : recopie le mandat au début le plus récent (4D : plus grande date d'AG) : description et personnes (noms à jour), fin vide. `POST /bureau/nouveau`
+  (`DateAG`, `ClorePrecedent`) : début **et** date d'AG = jour de l'AG qui élit le nouveau bureau (aujourd'hui proposé) ; doit suivre le début du précédent.
+  `ClorePrecedent` : fin du précédent, s'il n'en a pas, fixée **au même jour** (passation ; c'était la veille avant le 24/12/2026).
 - Suppression d'un mandat : avec ses personnes, confirmée par l'interface ; refusée (409) s'il a des documents (`Documents`, `RefTable` 21, étape 4).
 - Écran : `frontend/src/bureau` (liste, fiche avec dates et personnes, ajout, fonction, nouveau mandat). Tests : `fonctions.spec.ts`, `test/bureau.e2e-spec.ts` ; parcours navigateur essayé (ordinateur et téléphone).
 - **Feuille d'émargement** (étape 2, `frontend/src/bureau/Emargement.ts`, `CA_Emargement` de 4D) : bouton de la fiche du mandat, imprimée par le navigateur (`impression.ts` : logo, nom de l'association).
