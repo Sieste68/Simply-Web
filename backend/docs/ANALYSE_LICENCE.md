@@ -1,0 +1,108 @@
+# Analyse : licence et numéro de série (24/12/2026)
+
+But : vendre Simply Asso Web sous licence, comme Simply Asso (4D). Ce document décrit ce que fait 4D, ce qui ne
+peut pas être repris tel quel dans une application installée chez chaque association, et les décisions à prendre
+avant d'écrire du code.
+
+## 1. Ce que fait 4D (lu en lecture seule)
+
+Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet), composant QualiSoft :
+`QS_SoftDemo`, `QS_Demonstration`, `QS_VerifieNumSerie`, `QS_Disclaimer`, `QS_FinirEnBeaute`, formulaire
+`DLG_Demonstration`, impression `DLG_LettreAchat` ; envoi au support : formulaire `messageQualiSoft` (projet).
+
+### Au démarrage (`ZProcessDemarre` → `QS_SoftDemo`)
+- Réglages passés au composant : nom du programme, **durée d'évaluation 60 jours**, **tarif 250 €** (et en lettres),
+  table XData.
+- **Premier lancement** : pas de fiche XData « Disclaimer » → affichage des conditions d'utilisation
+  (`Resources/divers/disclaimer.txt` : licence, droits de QualiSoft, limitation de responsabilité au prix payé).
+  Refus = 4D quitte. Proposition de créer un raccourci sur le bureau.
+- **Fiche XData « Démonstration »** créée une fois : `XDate` = premier jour, `XHeure`, `XEntier` = nombre
+  d'ouvertures, `XBool` = **en règle**, `XObjet` = coordonnées saisies et état de la licence.
+- **Tant que `XBool` est faux** : compteur + 1 ; jours écoulés depuis `XDate` :
+  - de 0 à 60 jours : fenêtre « Reste N jours d'évaluation » (`DLG_Demonstration`) ; on peut continuer ;
+  - au-delà (ou date du poste reculée avant le premier jour) : « Veuillez saisir votre numéro de série… », même fenêtre ;
+    sans numéro valide : message « Ce logiciel n'est pas gratuit… info@association-qualisoft.eu » puis **4D se ferme**.
+- **Fenêtre** : page 1, coordonnées obligatoires (nom, adresse, code postal, ville, e-mail) ; page 2, saisie de la
+  clé ; bouton « Bon de commande » (impression de `DLG_LettreAchat`, avec le tarif).
+- **En règle** : « Licence accordée à <nom> » affiché dans la fenêtre principale ; `XBool` passe à vrai **pour
+  toujours** (plus aucun contrôle ensuite, même si la fiche est copiée dans une autre base).
+
+### Vérification du numéro (`QS_VerifieNumSerie`)
+- Total = somme des codes des caractères de **nom + ville** saisis.
+- Clé acceptée si : **15 caractères**, valeur numérique non nulle **multiple de 3**, et valeur ≥ total × code postal.
+
+### Points faibles
+1. **Clé très facile à fabriquer** : pour un nom, une ville et un code postal donnés, presque tout nombre de 15
+   chiffres multiple de 3 convient (≥ 10^14 dépasse toujours le seuil). Une clé valable pour une association l'est
+   pour toutes, ou presque. Aucun secret : la règle est dans le code.
+2. **État gardé dans la base** (`XBool`) : une base « en règle » copiée ou restaurée ailleurs l'est aussi.
+3. **Essai lié à la base** : une base neuve relance 60 jours d'essai.
+4. **Date du poste** : reculer l'horloge prolonge l'essai (seul le recul avant le premier jour est rattrapé).
+5. Détails : la durée 60 est écrite en dur dans le test (`dureeDemonstration` n'y sert pas) ; faute de frappe
+   `numeroTabl` (sans effet : la table 1 est prise par défaut).
+
+## 2. Ce qui change avec la version web
+
+- **Installée chez l'association** (Docker), jamais hébergée par l'éditeur ; **aucun envoi vers l'extérieur** n'est
+  permis sans action de l'utilisateur (décision déjà prise : pas de télémétrie). Donc **pas de serveur de licences**
+  à interroger : la clé doit se vérifier **hors ligne**.
+- **Le code est lisible** : l'image Docker est publique et contient le JavaScript compilé. Une personne compétente
+  peut toujours retirer le contrôle en modifiant l'image. **La licence est un frein et un cadre légal, pas un verrou.**
+  Le but réaliste : qu'aucune clé ne puisse être **fabriquée** sans QualiSoft, et que le partage d'une clé se voie.
+- **Plusieurs utilisateurs** se connectent à la même installation : la licence vaut pour une installation (une
+  association), pas pour un poste.
+- **Données à garder** : factures (10 ans), reçus fiscaux (6 ans), caisse. Bloquer tout accès à la fin de l'essai
+  empêcherait l'association de respecter ces obligations : il faut au moins garder la consultation, l'export et les
+  sauvegardes.
+
+## 3. Proposition technique : clé signée
+
+- QualiSoft garde une **clé privée Ed25519**, **hors du dépôt et de l'image** (gestionnaire de mots de passe,
+  plus une copie hors ligne). L'application ne contient que la **clé publique**.
+- **Clé de licence** = contenu + signature, en un texte à copier-coller (reçu par e-mail), par exemple
+  `SAW1.<contenu en base64url>.<signature en base64url>` (environ 200 caractères). Contenu (JSON) :
+  numéro de licence, nom de l'association (tel que sur la commande), date d'émission, type (perpétuelle ou
+  jusqu'au …), séries couvertes (par exemple jusqu'à la version 1.x), éventuellement SIREN ou n° RNA.
+- **Vérification** : signature contrôlée avec la clé publique (module `crypto` de Node, sans dépendance) ;
+  une clé modifiée d'un seul caractère est refusée ; **impossible d'en fabriquer une sans la clé privée**.
+- **Rangement** : fiche XData « Licence » (`XType` « Sécurité »), comme les autres réglages ; revient avec une
+  sauvegarde (normal : même association). Fiche « Démonstration » reprise pour la date de début d'essai.
+- **Affichage** : Paramètres, onglet « Licence » (administrateurs : saisie de la clé ; tous : état), bandeau
+  « Version d'évaluation : N jours restants » ; « Licence accordée à … » dans l'onglet Version.
+- **Fabrication des clés** : un petit script pour le Mac de l'éditeur (`outils/licence/`, **exclu de l'image**),
+  qui lit la clé privée depuis un fichier choisi et écrit la clé de licence. Registre des licences émises
+  (numéro, association, date) tenu par l'éditeur.
+- **Perte de la clé privée** : plus aucune clé ne peut être émise ; il faudrait une nouvelle clé publique dans une
+  nouvelle version (les clés déjà émises resteraient valables si l'ancienne clé publique est gardée).
+- **Horloge reculée** : la date la plus récente vue est retenue (comme `derniereUtilisation` de 4D) ; l'essai ne
+  repart pas en arrière.
+
+## 4. Décisions à prendre
+
+| | Question | Choix possibles | Recommandation |
+|---|---|---|---|
+| A | Durée de l'essai | 60 jours (comme 4D) ; autre | 60 jours |
+| B | Après l'essai, sans licence | **lecture seule** (consultation, impression, export, sauvegardes, restauration, réglages, saisie de la clé) ; blocage total sauf la saisie de la clé (comme 4D) ; simple rappel | Lecture seule : aucune association privée de ses données ni de ses obligations légales |
+| C | Ce que couvre une licence | perpétuelle, toutes versions ; **perpétuelle pour une série majeure** (0.x puis 1.x…) ; annuelle (abonnement) | Perpétuelle par série majeure : proche de 4D, permet de faire payer une évolution majeure |
+| D | Lien avec l'association | nom seul ; nom + SIREN ou RNA ; aucun | Nom affiché dans le logiciel (et en petit sur les PDF ?) ; écart avec le nom des Paramètres signalé, jamais bloquant |
+| E | Associations déjà en règle dans 4D | clé web offerte à la reprise des données ; clé à racheter ; reprise automatique de `XBool` | Clé web offerte sur demande (la clé 4D n'est pas vérifiable) |
+| F | Fabrication des clés | script sur le Mac de l'éditeur ; page web privée | Script (la clé privée ne quitte pas le Mac) |
+| G | Commande | bon de commande imprimable (comme `DLG_LettreAchat`) ; e-mail à QualiSoft envoyé par la messagerie de l'association, sur action de l'administrateur ; lien vers une page de commande | Bon de commande + e-mail sur action explicite |
+| H | Conditions d'utilisation (« Disclaimer ») | à accepter à la création du premier utilisateur ; non | À accepter au premier utilisateur (assistant de première ouverture, déjà prévu) ; texte à relire par un juriste |
+
+## 5. Étapes (après les décisions)
+
+1. Clés de l'éditeur et script de fabrication (`outils/licence/`), clé publique dans l'application ; tests de la
+   vérification (clé valable, modifiée, d'une autre clé privée, expirée, série dépassée).
+2. Serveur : fiche « Licence », date d'essai, `GET /licence` (état), `PUT /licence` (administrateur : saisie) ;
+   selon B, garde qui refuse les écritures après l'essai (liste des routes toujours permises).
+3. Écran : onglet Licence, bandeau d'essai, bon de commande, e-mail de commande.
+4. Conditions d'utilisation au premier utilisateur (avec l'assistant de première ouverture).
+5. Guide d'installation et passation.
+
+## 6. Limites à accepter
+
+- Contrôle contournable par qui modifie l'image Docker (le code est lisible) ; l'obscurcir coûterait cher pour peu
+  de gain.
+- Une installation neuve relance l'essai (comme 4D).
+- Une clé partagée entre associations reste utilisable, mais elle affiche le nom de l'association acheteuse.

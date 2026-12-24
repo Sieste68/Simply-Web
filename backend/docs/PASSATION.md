@@ -679,7 +679,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Essayé le 23/12/2026 : `compose.yaml` seul dans un dossier vide (sans `.env`, étiquette `0`) ; relais HTTPS nginx à certificat auto-signé devant l'application,
   dans le pire cas (nom d'hôte d'origine non transmis) : premier utilisateur, connexion (cookie Secure), écriture acceptée par la protection CSRF.
 - Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
-- Reste à faire : licence, assistant de première ouverture, découpage de l'interface (1,6 Mo).
+- Reste à faire : licence (**analyse faite le 24/12/2026 : `docs/ANALYSE_LICENCE.md`, décisions A à H à prendre**), assistant de première ouverture, découpage de l'interface (1,6 Mo).
 - **En-têtes de sécurité** (faits le 23/12/2026, `src/securite/en-tetes.ts`, posés par `configurerApplication`) : sur toute réponse `nosniff`,
   `X-Frame-Options: SAMEORIGIN` (les aperçus PDF sont dans des cadres du site), `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy` ;
   données (`/api` en Docker, tout en développement) : `Cache-Control: no-store` (une route peut le remplacer) et CSP `frame-ancestors 'self'` ; interface : CSP
