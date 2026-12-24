@@ -671,6 +671,13 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   `networks.default.ipam.config.subnet: ${RESEAU_DOCKER:-172.31.250.0/24}` ; une seule règle « Autoriser » 172.31.250.0 / 255.255.255.0 en
   haut de liste (guide, étape 4). Essayé : réseau 172.31.250.0/24 gardé après recréation, sortie HTTPS (ghcr.io 401), trois conteneurs sains,
   `RESEAU_DOCKER` du `.env` pris en compte, plage déjà prise → « invalid pool request: Pool overlaps » (message cité dans le guide).
+  **Confirmé sur le NAS (24/12/2026, 0.4.1)** : e-mails, recherche de version, convocation, dossier chiffré. **Redémarrage du NAS** : le dossier
+  chiffré n'était pas monté (cadenas ; l'utilisateur a choisi ensuite l'ouverture automatique par le Gestionnaire de clés), et même monté
+  automatiquement, Docker peut démarrer avant : « Bind mount failed: '/volume1/simplyasso/config' does not exist », sans nouvelle tentative.
+  **Cause réelle** : « Monter au démarrage » non coché dans le Gestionnaire de clés ; coché, le redémarrage fonctionne **sans tâche** (essayé par
+  l'utilisateur). Guide, étape 3 : la case mise en avant ; en **secours** seulement, tâche planifiée DSM (root, événement Démarrage) qui attend
+  `config` (720 × 5 s) puis `docker compose -p simplyasso up -d` dans le dossier. Tâche **non essayée sur un Synology** (boucle et syntaxe `sh`
+  vérifiées ; sur Docker Desktop, `up -d` relance les mêmes conteneurs d'un projet arrêté, sans second projet).
   **Garde-fous** de `preparation` : données présentes dans `donnees` mais clé ou mot de passe de la base absents = arrêt (« ARRÊT : il manque… »), rien de créé
   (sinon nouvelle clé : données chiffrées illisibles en silence). `.env.exemple` : version, port, adresse, sauvegardes.
 - Guide pour les associations : `installation/INSTALLATION.md`, réécrit le 23/12/2026 pas à pas par appareil (Synology détaillé : Container Manager, dossier,

@@ -54,14 +54,46 @@ Après chaque redémarrage du NAS, un dossier chiffré est fermé tant qu'on ne 
 | **NAS volé en entier** | **Données lisibles** (la clé est dans le NAS) | Données illisibles |
 
 - **Ouverture automatique** : **Panneau de configuration**, **Dossier partagé**, **Action**, **Gestionnaire de clés** ;
-  initialisez-le si c'est demandé, ajoutez la clé du dossier `simplyasso` (type « clé machine ») et cochez
-  **« Monter au démarrage »**.
+  initialisez-le si c'est demandé, ajoutez la clé du dossier `simplyasso` (type « clé machine ») et **cochez
+  « Monter au démarrage »** : sans cette case, la clé est enregistrée mais le dossier reste fermé après un redémarrage.
 - **Ouverture à la main**, après chaque redémarrage : **Panneau de configuration**, **Dossier partagé**, sélectionnez
   `simplyasso`, **Chiffrement**, **Monter**, saisissez la clé. Puis **Container Manager**, **Projet**, `simplyasso`,
   **Action**, **Démarrer**.
 
 Tant que le dossier est fermé, Simply Asso Web ne démarre pas (les sous-dossiers sont invisibles) : c'est voulu, rien
-n'est abîmé. Après un redémarrage, vérifiez que Simply Asso Web répond ; sinon, démarrez le projet comme ci-dessus.
+n'est abîmé. Dans **Dossier partagé**, un **cadenas** à côté de `simplyasso` signale un dossier fermé ; File Station ne
+le montre pas.
+
+**Secours : si le projet ne repart pas seul après un redémarrage** alors que le dossier s'ouvre bien (pas de cadenas),
+Docker a démarré avant l'ouverture du dossier : le projet s'arrête avec « Bind mount failed: … does not exist » et ne
+repart pas seul. Démarrez-le (**Action**, **Démarrer**), puis créez cette tâche, qui attend l'ouverture du dossier (une
+heure au plus) avant de démarrer le projet :
+
+1. **Panneau de configuration**, **Planificateur de tâches**, **Créer**, **Tâche déclenchée**, **Script défini par
+   l'utilisateur**.
+2. Onglet **Général** : nom `Démarrer Simply Asso Web`, utilisateur **root**, événement **Démarrage**, **Activé** coché.
+3. Onglet **Paramètres de tâche**, zone **Script défini par l'utilisateur**, collez :
+
+   ```sh
+   # Attend l'ouverture du dossier chiffré (une heure au plus), puis démarre Simply Asso Web
+   DOSSIER=/volume1/simplyasso
+   i=0
+   while [ ! -d "$DOSSIER/config" ] && [ $i -lt 720 ]; do
+     sleep 5
+     i=$((i + 1))
+   done
+   cd "$DOSSIER" && docker compose -p simplyasso up -d
+   ```
+
+   `/volume1/simplyasso` est l'emplacement du dossier : vérifiez-le dans **Dossier partagé**, `simplyasso`,
+   **Modifier** (champ **Emplacement** : « Volume 1 » = `/volume1`, « Volume 2 » = `/volume2`). `simplyasso` après
+   `-p` est le **nom du projet** dans Container Manager : il doit être identique, sinon un second projet serait créé.
+4. **OK**, acceptez l'avertissement (la tâche tourne en root, comme Container Manager).
+5. Essai : arrêtez le projet (**Action**, **Arrêter**), puis sélectionnez la tâche et cliquez **Exécuter** : le projet
+   doit repartir en moins d'une minute.
+
+Avec l'ouverture à la main, cette tâche démarre aussi le projet dès que le dossier est ouvert, s'il l'est dans l'heure
+qui suit le redémarrage ; au-delà, démarrez le projet comme ci-dessus.
 
 ### 4. Lancer Simply Asso Web
 
@@ -256,6 +288,12 @@ mise en lieu sûr.
 - « ARRÊT : il manque la clé de chiffrement… » : le dossier `config` a disparu alors que des données existent.
   Remettez la copie mise en lieu sûr (étape 5). Rien n'a été modifié. Le conteneur `preparation` reste alors
   « malsain » et les autres ne démarrent pas.
+
+Après un redémarrage du NAS, le projet est arrêté avec « Bind mount failed: '/volume1/simplyasso/config' does not
+exist » : le dossier chiffré était encore fermé au démarrage de Docker. Ouvrez-le s'il porte un cadenas (**Dossier
+partagé**, **Chiffrement**, **Monter**), puis **Action**, **Démarrer**. Pour la suite (étape 3) : vérifiez d'abord que
+« Monter au démarrage » est coché dans le Gestionnaire de clés ; si le projet ne repart toujours pas seul, créez la
+tâche de secours.
 
 Le site ne s'ouvre pas et le journal de `…-application-1` répète « En attente de la base… » ou « Can't reach
 database server at base:5432 », ou s'arrête sur « ARRÊT : la base ne répond pas… » :
