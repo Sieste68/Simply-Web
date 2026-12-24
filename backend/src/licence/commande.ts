@@ -10,7 +10,7 @@ export interface CoordonneesCommande {
   Nom: string;
   Adresse: string[];
   Email: string;
-  /** RNA (ou référence au registre en Alsace-Moselle) des Paramètres, Reçus fiscaux ; '' si absent. */
+  /** RNA (ou référence au registre en Alsace-Moselle) des Paramètres, Association ; '' si absent. */
   RNA: string;
   /** SIREN des Paramètres, Association ; '' si absent. */
   SIREN: string;
@@ -54,7 +54,7 @@ export function preparerCommande(
       "le nom de l'association (Paramètres, Association)",
     !association.RNA &&
       !association.SIREN &&
-      'le numéro RNA (Paramètres, Reçus fiscaux) ou le SIRET (Paramètres, Association) : il figurera sur la licence',
+      'le numéro RNA ou le SIRET (Paramètres, Association) : il figurera sur la licence',
   ].filter((m): m is string => !!m);
 
   const Texte = [

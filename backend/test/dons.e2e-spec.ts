@@ -7,6 +7,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
+import { FichesXDataService } from '../src/parametres/fiches-xdata.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
@@ -416,6 +417,16 @@ describe('Dons (e2e)', () => {
     it('liste ce qui manque, efface les précisions inutiles, date la confirmation', async () => {
       const vide = (await appel('get', '/parametres/recus-fiscaux').expect(200))
         .body;
+      expect(vide.Manques).toContain(
+        'le numéro RNA ou le SIRET (Paramètres, Association)',
+      );
+      // Le RNA se saisit dans l'Association (fiche écrite seule : nom et adresse restent à saisir)
+      await app
+        .get(FichesXDataService)
+        .ecrireObjet(
+          { XNom: 'Association', XType: 'Configuration' },
+          { NumeroRNA: 'W671234567' },
+        );
       expect(vide.Manques).toContain("le type d'organisme");
       expect(vide.Manques).toContain('la confirmation du droit aux reçus');
       const lu = (

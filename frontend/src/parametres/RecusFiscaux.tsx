@@ -28,7 +28,6 @@ interface TypeOrganisme {
 }
 
 interface Saisie {
-  NumeroRNA: string;
   Pays: string;
   Objet: string;
   TypeOrganisme: string;
@@ -46,6 +45,8 @@ interface Saisie {
 }
 
 type Fiche = Saisie & {
+  /** Celui de Paramètres, Association (rappelé ici, non modifiable). */
+  NumeroRNA: string;
   Manques: string[];
   Confirmation: { Par: string; Date: string } | null;
   /** Vérification mensuelle des modèles sur impots.gouv.fr. */
@@ -134,6 +135,7 @@ export function RecusFiscaux() {
             Manques: _,
             Confirmation: __,
             Veille: ___,
+            NumeroRNA: ____,
             ...saisie
           } = reponse as Fiche;
           return saisie;
@@ -176,11 +178,10 @@ function Zones({ types, fiche }: { types: TypeOrganisme[]; fiche?: Fiche }) {
   return (
     <>
       <Form.Item
-        name="NumeroRNA"
         label="Numéro RNA"
-        extra="W suivi de 9 caractères. En Alsace-Moselle : numéro au registre des associations du tribunal. Le SIREN, tiré du SIRET, est imprimé à défaut."
+        extra="À saisir ou modifier dans Paramètres, Association. Le SIREN, tiré du SIRET, est imprimé à sa place s'il existe."
       >
-        <Input maxLength={30} style={{ width: 260 }} />
+        <Typography.Text>{fiche?.NumeroRNA || 'Non saisi'}</Typography.Text>
       </Form.Item>
       <Form.Item name="Pays" label="Pays du siège">
         <Input maxLength={30} style={{ width: 260 }} />

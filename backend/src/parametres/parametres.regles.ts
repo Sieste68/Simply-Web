@@ -154,3 +154,11 @@ export function ibanValide(iban: string): boolean {
 
   return reste === 1;
 }
+
+/** Numéro RNA (W suivi de 9 caractères), ou toute autre référence (registre d'Alsace-Moselle) ; vide permis. */
+export const RNA_REGEX = /^$|^[^W]|^W\d[\dAB]\d{7}$/;
+
+/** Mise en forme du numéro RNA saisi : sans espaces, en majuscules. */
+export function formaterRNA(valeur: string): string {
+  return valeur.replace(/\s/g, '').toUpperCase();
+}

@@ -13,6 +13,7 @@ interface Saisie {
   SIRET: string;
   APE: string;
   NumTVA: string;
+  NumeroRNA: string;
   DroitLocal: boolean;
 }
 
@@ -58,6 +59,17 @@ export function Association() {
             </Col>
           </Row>
           <NumeroTva surCalcul={signaler} />
+          <Form.Item
+            name="NumeroRNA"
+            label="Numéro RNA"
+            extra="W suivi de 9 caractères (répertoire national des associations). En Alsace-Moselle : numéro au registre des associations du tribunal. Imprimé sur les reçus fiscaux (à défaut du SIREN), la liste des dirigeants et la licence."
+          >
+            <Input
+              maxLength={30}
+              style={{ width: 260 }}
+              placeholder="W123456789"
+            />
+          </Form.Item>
           <Form.Item
             name="DroitLocal"
             label="Association inscrite de droit local (Alsace-Moselle)"

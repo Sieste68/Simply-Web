@@ -86,7 +86,7 @@ export function FenetreDirigeants({
               title={
                 liste.DroitLocal
                   ? 'Numéro au registre des associations absent : à saisir dans Paramètres, Reçus fiscaux.'
-                  : 'Numéro RNA absent : à saisir dans Paramètres, Reçus fiscaux.'
+                  : 'Numéro RNA absent : à saisir dans Paramètres, Association.'
               }
             />
           )}

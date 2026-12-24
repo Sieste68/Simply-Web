@@ -118,6 +118,11 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - La fiche 4D « Configuration » est éclatée en fiches XData (`XType` « Configuration », valeurs dans `XObjet`) :
   **Association**, **Facturation**, **Options**, et Messagerie. Écriture par `FichesXDataService` (verrou, une seule fiche).
 - Routes `GET` et `PUT` : `/parametres/association`, `/facturation`, `/options`, `/inactivite` ; `GET /parametres/moyens-paiement`.
+- **Numéro RNA** (`NumeroRNA`, déplacé des reçus fiscaux le 24/12/2026, demande de l'utilisateur) : dans la fiche Association (`PUT` : absent = inchangé, vide = effacé ;
+  RNA `W` + 9 caractères, ou n° au registre d'Alsace-Moselle). **Sans migration** (une migration rendrait les sauvegardes 0.5.0 non restaurables) : tant que la fiche
+  Association n'a pas la clé `NumeroRNA`, `lireAssociation` reprend celui de la fiche « Reçus fiscaux » ; vide mais présent, l'ancien ne revient pas.
+  `GET /parametres/recus-fiscaux` renvoie celui de l'Association (reçus, bureau) ; `PUT` l'accepte encore (interface restée ouverte) mais l'ignore et garde l'ancien.
+  Licence et bon de commande le lisent dans l'Association. Écran Reçus fiscaux : simple rappel. Reprise de cette lecture de secours possible quand toutes les installations auront enregistré leur Association.
 - Association : SIREN tiré du SIRET ; n° de TVA calculé si `NumTVA` est absent de la requête, sinon contrôlé.
 - Facturation : `ExonerationTVA` = régime de TVA `aucune`, `293B`, `261` ou `mixte` (remplace Windependant et horsChampTVA ; voir « Régimes de TVA ») ; `Penalite` vide = texte
   légal par défaut ; `MoyenPaiement` = code BT-81. `TauxTVA` : taux proposés (web, absent de 4D ; 20, 10, 5,5, 2,1 et 0 au départ),
@@ -376,7 +381,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Caisse** : don en numéraire = mouvement dès l'enregistrement (décision C ; 4D : à l'impression du CERFA), sauf `DonSansCaisse`. `ReglementUUID` = don,
   description « Don n° 00001 » **sans le nom**, TVA nulle. Corrigé depuis le don, tracé dans les corrections de la caisse. Mouvement vérifié : montant, date, nature,
   paiement et imputation figés ; nom et adresse corrigeables ; annulation par mouvement inverse (relié au don, qui devient « annulé »). Verrous : don, puis caisse.
-- **Réglages des reçus** (`recus-fiscaux.service.ts`, fiche XData « Reçus fiscaux ») : `GET`, `PUT /parametres/recus-fiscaux`, `GET .../organismes`. RNA, pays,
+- **Réglages des reçus** (`recus-fiscaux.service.ts`, fiche XData « Reçus fiscaux ») : `GET`, `PUT /parametres/recus-fiscaux`, `GET .../organismes`. RNA (rappelé : il se saisit dans l'Association depuis le 24/12/2026), pays,
   objet, type d'organisme (`organismes.ts` : textes des modèles 11580*05 et 16216*03), dates propres au type, articles 200, 978, 238 bis, signataire,
   **IFI (article 978)** réservée par la loi à une liste d'organismes (lue dans le BOFiP BOI-PAT-IFI-40-20-10 le 22/12/2026 ; Légifrance refuse la lecture
   automatique, texte de l'article non relu) : `IFI` de chaque type = `oui`, `non` (case grisée, refus 400, et `Manques` si un ancien réglage l'avait cochée)
@@ -574,7 +579,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     **effacées à la suppression du membre** (nom gardé). `PUT /bureau/:id/personnes/:idPersonne/declaration` (date de naissance jamais future).
   - Option `DroitLocal` dans la fiche Association (décision E, interrupteur dans Paramètres, Association ; absente de la requête : inchangée). Exigé, loi 1901 : prénoms, profession,
     nationalité, domicile ; droit local : prénoms, nationalité, domicile, date et lieu de naissance (profession non). Nom et fonction viennent du mandat.
-  - `GET /bureau/:id/dirigeants` : association (nom, siège, `NumeroRNA` des réglages des reçus fiscaux), mandat, dirigeants (fonction accordée, domicile sur une ligne, `Manques`).
+  - `GET /bureau/:id/dirigeants` : association (nom, siège, `NumeroRNA` de l'Association), mandat, dirigeants (fonction accordée, domicile sur une ligne, `Manques`).
     Prénoms vides : prénom de la fiche.
   - Écran : bouton « Déclaration » de chaque personne (domicile de courrier et date de naissance repris de la fiche membre **sur demande**), bouton « Liste des dirigeants » du mandat
     (informations manquantes listées, impression permise quand même, cases vides). Impression paysage (décision C : pas de Cerfa dessiné) : « Liste des personnes chargées de

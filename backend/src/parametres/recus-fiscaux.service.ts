@@ -5,11 +5,11 @@ import { CleFiche, FichesXDataService } from './fiches-xdata.service';
 import type { Precision } from './organismes';
 import { PRECISIONS, TYPES_ORGANISME } from './organismes';
 import type { Association } from './parametres.service';
-import { ParametresService } from './parametres.service';
+import { ParametresService, RECUS_FISCAUX } from './parametres.service';
 import type { Veille } from './veille-formulaires';
 import { VeilleFormulairesService } from './veille-formulaires';
 
-const FICHE: CleFiche = { XNom: 'Reçus fiscaux', XType: 'Configuration' };
+const FICHE: CleFiche = RECUS_FISCAUX;
 
 type Saisie = {
   [K in keyof ModifierRecusFiscauxDto]: ModifierRecusFiscauxDto[K];
@@ -21,7 +21,8 @@ interface Confirmation {
   Date: string;
 }
 
-type Fiche = Saisie & { Confirmation: Confirmation | null };
+/** `NumeroRNA` : celui de Paramètres, Association (lu seulement ici, pour les reçus et le bureau). */
+type Fiche = Required<Saisie> & { Confirmation: Confirmation | null };
 
 export type RecusFiscaux = Fiche & {
   /** Ce qui empêche encore de délivrer un reçu ; vide : tout est prêt. */
@@ -72,13 +73,19 @@ export class RecusFiscauxService {
       this.parametres.lireAssociation(),
       this.veille.etat(),
     ]);
-    const fiche = { ...PAR_DEFAUT, ...enregistre };
+    const fiche = {
+      ...PAR_DEFAUT,
+      ...enregistre,
+      NumeroRNA: association.NumeroRNA,
+    };
     return { ...fiche, Manques: manques(fiche, association), Veille };
   }
 
   async modifier(dto: Saisie, par: string): Promise<RecusFiscaux> {
     const type = TYPES_ORGANISME.find((t) => t.Code === dto.TypeOrganisme);
-    const saisie = { ...dto };
+    // Le RNA se saisit dans Paramètres, Association : l'ancien est gardé tel quel (lecture de secours)
+    const { NumeroRNA: _ignore, ...reste } = dto;
+    const saisie = { ...reste };
 
     for (const zone of PRECISIONS) {
       // Une précision qui ne concerne pas l'organisme ne doit pas être imprimée
@@ -127,6 +134,7 @@ export class RecusFiscauxService {
       ).every((zone) => avant[zone] === saisie[zone]);
     await this.fiches.ecrireObjet(FICHE, {
       ...saisie,
+      ...(avant?.NumeroRNA === undefined ? {} : { NumeroRNA: avant.NumeroRNA }),
       Confirmation: !dto.DroitConfirme
         ? null
         : inchange
@@ -146,7 +154,9 @@ export function manques(
   return [
     !a.Nom && "le nom de l'association",
     !(a.Adresse1 && a.CP && a.Ville) && "l'adresse de l'association",
-    !a.SIREN && !fiche.NumeroRNA && 'le numéro RNA, ou le SIRET',
+    !a.SIREN &&
+      !fiche.NumeroRNA &&
+      'le numéro RNA ou le SIRET (Paramètres, Association)',
     !fiche.Pays && 'le pays',
     !fiche.Objet && "l'objet de l'association",
     !type && "le type d'organisme",

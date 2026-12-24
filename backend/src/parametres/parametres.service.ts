@@ -18,6 +18,8 @@ const ASSOCIATION: CleFiche = { XNom: 'Association', XType };
 const FACTURATION: CleFiche = { XNom: 'Facturation', XType };
 const OPTIONS: CleFiche = { XNom: 'Options', XType };
 const LETTRES_TYPES: CleFiche = { XNom: 'Lettres types', XType };
+/** Fiche des reçus fiscaux : ancien emplacement du numéro RNA. */
+export const RECUS_FISCAUX: CleFiche = { XNom: 'Reçus fiscaux', XType };
 
 /** Objets simples, de même contenu que les DTO. */
 type Champs<T> = { [K in keyof T]: T[K] };
@@ -40,6 +42,7 @@ const ASSOCIATION_PAR_DEFAUT: FicheAssociation = {
   SIRET: '',
   APE: '',
   NumTVA: '',
+  NumeroRNA: '',
   DroitLocal: false,
 };
 
@@ -76,10 +79,20 @@ export class ParametresService {
   constructor(private readonly fiches: FichesXDataService) {}
 
   async lireAssociation(): Promise<Association> {
-    const fiche = {
-      ...ASSOCIATION_PAR_DEFAUT,
-      ...(await this.fiches.lireObjet<FicheAssociation>(ASSOCIATION)),
-    };
+    const enregistre =
+      await this.fiches.lireObjet<Partial<FicheAssociation>>(ASSOCIATION);
+    const fiche = { ...ASSOCIATION_PAR_DEFAUT, ...enregistre };
+
+    // RNA saisi avant le 24/12/2026 dans les reçus fiscaux : repris tant que l'Association n'en a jamais eu
+    // (un RNA effacé ici, donc vide mais présent, ne fait pas revenir l'ancien)
+    if (enregistre?.NumeroRNA === undefined) {
+      const recus = await this.fiches.lireObjet<{ NumeroRNA?: unknown }>(
+        RECUS_FISCAUX,
+      );
+      fiche.NumeroRNA =
+        typeof recus?.NumeroRNA === 'string' ? recus.NumeroRNA : '';
+    }
+
     return { ...fiche, SIREN: fiche.SIRET.slice(0, 9) };
   }
 
@@ -96,9 +109,15 @@ export class ParametresService {
       throw new BadRequestException(probleme);
     }
 
-    const DroitLocal =
-      dto.DroitLocal ?? (await this.lireAssociation()).DroitLocal;
-    await this.fiches.ecrireObjet(ASSOCIATION, { ...dto, NumTVA, DroitLocal });
+    const avant = await this.lireAssociation();
+    const DroitLocal = dto.DroitLocal ?? avant.DroitLocal;
+    const NumeroRNA = dto.NumeroRNA ?? avant.NumeroRNA;
+    await this.fiches.ecrireObjet(ASSOCIATION, {
+      ...dto,
+      NumTVA,
+      NumeroRNA,
+      DroitLocal,
+    });
     return this.lireAssociation();
   }
 

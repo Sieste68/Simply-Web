@@ -44,7 +44,6 @@ const FICHE = {
 };
 
 /** Réglages des reçus fiscaux, pour le numéro RNA (lu sans lancer la veille des formulaires). */
-const RECUS_FISCAUX = { XNom: 'Reçus fiscaux', XType: 'Configuration' };
 
 /** Essai, licence et lecture seule (backend/docs/ANALYSE_LICENCE.md, décisions A à D). */
 @Injectable()
@@ -141,17 +140,10 @@ export class LicenceService {
     );
   }
 
-  /** Association (Paramètres) et numéro RNA (Reçus fiscaux, lu sans lancer la veille des formulaires). */
+  /** Association et numéro RNA (Paramètres, Association). */
   private async lireParametres() {
-    const [association, recus] = await Promise.all([
-      this.parametres.lireAssociation(),
-      this.prisma.xData.findFirst({
-        where: RECUS_FISCAUX,
-        select: { XObjet: true },
-      }),
-    ]);
-    const rna = (recus?.XObjet as { NumeroRNA?: unknown } | null)?.NumeroRNA;
-    return { association, rna: typeof rna === 'string' ? rna : '' };
+    const association = await this.parametres.lireAssociation();
+    return { association, rna: association.NumeroRNA };
   }
 
   /** Vrai si les modifications sont refusées : essai fini et pas de licence valable. */

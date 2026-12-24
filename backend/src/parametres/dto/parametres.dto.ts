@@ -20,7 +20,13 @@ import {
   EMAIL_REGEX,
   nettoyer,
 } from '../../utilisateurs/utilisateurs.regles';
-import { BIC_REGEX, MOYENS_PAIEMENT, sansEspaces } from '../parametres.regles';
+import {
+  BIC_REGEX,
+  formaterRNA,
+  MOYENS_PAIEMENT,
+  RNA_REGEX,
+  sansEspaces,
+} from '../parametres.regles';
 import type { MotifExoneration, RegimeTVA } from '../tva.regles';
 import { MOTIFS_EXONERATION, REGIMES_TVA } from '../tva.regles';
 
@@ -82,6 +88,16 @@ export class ModifierAssociationDto {
   @IsString()
   @MaxLength(15)
   NumTVA?: string;
+
+  /** RNA, ou n° au registre des associations en Alsace-Moselle ; absent : inchangé. */
+  @IsOptional()
+  @Transformer(formaterRNA)
+  @IsString()
+  @MaxLength(30)
+  @Matches(RNA_REGEX, {
+    message: 'Le numéro RNA est incorrect (W suivi de 9 caractères)',
+  })
+  NumeroRNA?: string;
 
   /** Association inscrite de droit local (Alsace-Moselle) ; absent : inchangé. */
   @IsOptional()

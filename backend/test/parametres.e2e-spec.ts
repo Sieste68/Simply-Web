@@ -7,6 +7,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
+import { FichesXDataService } from '../src/parametres/fiches-xdata.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
@@ -150,7 +151,78 @@ describe('Paramètres (e2e)', () => {
       SIREN: '732829320',
       APE: '94.99Z',
       NumTVA: 'FR44732829320',
+      NumeroRNA: '',
       DroitLocal: false,
+    });
+  });
+
+  describe('numéro RNA (dans Association depuis le 24/12/2026)', () => {
+    const RECUS = { XNom: 'Reçus fiscaux', XType: 'Configuration' };
+    const rnaRecus = async () =>
+      (await lire('recus-fiscaux')).body.NumeroRNA as string;
+
+    it('le met en forme, le garde s’il est absent, l’efface s’il est vide', async () => {
+      const { body } = await ecrire('association', {
+        ...association,
+        NumeroRNA: 'w 671 234 567',
+      }).expect(200);
+      expect(body.NumeroRNA).toBe('W671234567');
+      expect(await rnaRecus()).toBe('W671234567');
+      await ecrire('association', association).expect(200);
+      expect((await lire('association')).body.NumeroRNA).toBe('W671234567');
+      await ecrire('association', { ...association, NumeroRNA: '' }).expect(
+        200,
+      );
+      expect((await lire('association')).body.NumeroRNA).toBe('');
+      await ecrire('association', { ...association, NumeroRNA: 'W12' }).expect(
+        400,
+      );
+    });
+
+    it('reprend celui saisi avant dans les reçus fiscaux, jusqu’à ce que l’Association en ait un', async () => {
+      const fiches = app.get(FichesXDataService);
+      await fiches.ecrireObjet(RECUS, {
+        NumeroRNA: 'W671234567',
+        Pays: 'France',
+      });
+      await ecrire('association', association).expect(200);
+      expect((await lire('association')).body.NumeroRNA).toBe('W671234567');
+      expect(await rnaRecus()).toBe('W671234567');
+      // Effacé dans l'Association : l'ancien ne revient pas
+      await ecrire('association', { ...association, NumeroRNA: '' }).expect(
+        200,
+      );
+      expect((await lire('association')).body.NumeroRNA).toBe('');
+      expect(await rnaRecus()).toBe('');
+    });
+
+    it('ignore le RNA envoyé aux reçus fiscaux et garde l’ancien tel quel', async () => {
+      const fiches = app.get(FichesXDataService);
+      await fiches.ecrireObjet(RECUS, { NumeroRNA: 'W671234567' });
+      const reglages = {
+        NumeroRNA: 'W999999999',
+        Pays: 'France',
+        Objet: 'Yoga',
+        TypeOrganisme: 'loi1901',
+        TypeAutre: '',
+        DateDecret: '',
+        DatePublication: '',
+        DateArrete: '',
+        DateAgrement: '',
+        Article200: true,
+        Article978: false,
+        Article238: false,
+        SignataireNom: '',
+        SignataireQualite: '',
+        DroitConfirme: false,
+      };
+      const { body } = await ecrire('recus-fiscaux', reglages).expect(200);
+      expect(body.NumeroRNA).toBe('W671234567');
+      const { NumeroRNA: _, ...sans } = reglages;
+      await ecrire('recus-fiscaux', sans).expect(200);
+      expect(
+        (await fiches.lireObjet<{ NumeroRNA: string }>(RECUS))?.NumeroRNA,
+      ).toBe('W671234567');
     });
   });
 

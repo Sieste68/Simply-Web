@@ -1,5 +1,13 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
+import { formaterRNA, RNA_REGEX } from '../parametres.regles';
 import { nettoyer } from '../../utilisateurs/utilisateurs.regles';
 import { TYPES_ORGANISME } from '../organismes';
 
@@ -15,14 +23,18 @@ const DateFacultative = () =>
 
 /** Toutes les zones sont obligatoires dans la requête, mais peuvent être vides. */
 export class ModifierRecusFiscauxDto {
-  /** RNA, ou n° au registre des associations en Alsace-Moselle. */
-  @Texte((v) => v.replace(/\s/g, '').toUpperCase())
+  /**
+   * Ancien emplacement du RNA (déplacé dans Paramètres, Association le 24/12/2026) : accepté d'une interface
+   * restée ouverte, mais ignoré.
+   */
+  @IsOptional()
+  @Texte(formaterRNA)
   @IsString()
   @MaxLength(30)
-  @Matches(/^$|^[^W]|^W\d[\dAB]\d{7}$/, {
+  @Matches(RNA_REGEX, {
     message: 'Le numéro RNA est incorrect (W suivi de 9 caractères)',
   })
-  NumeroRNA: string;
+  NumeroRNA?: string;
 
   @Texte()
   @IsString()

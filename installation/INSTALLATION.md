@@ -283,8 +283,8 @@ restaurer des sauvegardes, régler les paramètres et saisir la licence. Seules 
 caisse, dons…) sont refusées, jusqu'à la saisie de la licence.
 
 **Commander la licence** (un administrateur) :
-1. Remplissez d'abord **Paramètres**, **Association** : le nom et le SIREN (ou, dans **Paramètres**,
-   **Reçus fiscaux**, le numéro RNA). La licence est établie à ce nom et à ce numéro.
+1. Remplissez d'abord **Paramètres**, **Association** : le nom, et le numéro RNA ou le SIRET.
+   La licence est établie à ce nom et à ce numéro.
 2. **Paramètres**, **Licence**, bouton de commande : imprimez le bon de commande (à envoyer avec le règlement),
    ou envoyez-le par e-mail à l'éditeur (la messagerie de l'association doit être réglée : **Paramètres**,
    **Messagerie**). Le prix affiché est le tarif en vigueur.
