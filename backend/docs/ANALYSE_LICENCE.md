@@ -97,15 +97,16 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
 | A | **60 jours** d'essai |
 | B | **Lecture seule** après l'essai sans licence (consultation, impression, export, sauvegardes, restauration, réglages, saisie de la clé) |
 | C | **Perpétuelle par série majeure** |
-| D | **Nom + SIREN ou RNA** dans la clé, affichés ; écart avec les Paramètres signalé, jamais bloquant |
+| D | **Nom + identifiant (RNA, SIREN ou registre du tribunal)** dans la clé, affichés ; écart avec les Paramètres signalé, jamais bloquant |
 | E | **Clé web offerte** sur demande aux associations en règle dans 4D |
 | F | **Page web privée** pour fabriquer les clés (et non le script recommandé) : questions ouvertes ci-dessous |
 | G | **Bon de commande imprimable + e-mail** à QualiSoft sur action explicite de l'administrateur |
 | H | **Conditions à accepter au premier utilisateur**, et **relisibles à tout moment** dans Paramètres, Version (demande du 24/12/2026) |
 
 **Précisions (24/12/2026)** :
-- D : le **numéro RNA** est obligatoire à la commande (toutes les associations déclarées en ont un) ; le SIREN n'est
-  pas demandé.
+- D : un **identifiant** est obligatoire à la commande : **numéro RNA**, ou **SIREN**, ou, pour les associations
+  d'Alsace-Moselle (inscrites au tribunal judiciaire, souvent sans RNA), la **référence d'inscription au registre**
+  (décision du 24/12/2026).
 - F : la page web sera dans un **dépôt séparé** (hébergement à choisir plus tard). **D'abord un script** sur le Mac de
   l'éditeur (`outils/licence/`, exclu de l'image), qui partage avec la future page le même code de fabrication et de
   vérification. Risque accepté pour la page : clé privée sur un serveur relié à Internet (compte unique avec second
@@ -115,6 +116,12 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
 
 1. Clés de l'éditeur et script de fabrication (`outils/licence/`), clé publique dans l'application ; tests de la
    vérification (clé valable, modifiée, d'une autre clé privée, expirée, série dépassée).
+   **Fait le 24/12/2026** : `backend/src/licence/cle-licence.ts` (signer, vérifier hors ligne, base64url canonique
+   exigée, contenu `numero`, `nom`, `identifiant` (RNA, SIREN avec clé de Luhn, ou référence au registre du
+   tribunal), `emise`, `serie`, licence valable pour sa série et les précédentes),
+   11 tests ; `outils/licence/licence.sh` (commandes `creer-cles`, `emettre`, `publique`, dossier privé refusé
+   dans le dépôt, clé privée jamais remplacée, registre CSV), `outils` exclu de l'image. **Reste** : l'éditeur
+   crée sa paire de clés et donne la clé publique, à inscrire dans l'application (étape 2).
 2. Serveur : fiche « Licence », date d'essai, `GET /licence` (état), `PUT /licence` (administrateur : saisie) ;
    selon B, garde qui refuse les écritures après l'essai (liste des routes toujours permises).
 3. Écran : onglet Licence, bandeau d'essai, bon de commande, e-mail de commande.
