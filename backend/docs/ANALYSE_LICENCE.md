@@ -1,4 +1,4 @@
-# Analyse : licence et numéro de série (24/12/2026)
+# Analyse : licence et numéro de série (24/12/2026, décisions prises le même jour)
 
 But : vendre Simply Asso Web sous licence, comme Simply Asso (4D). Ce document décrit ce que fait 4D, ce qui ne
 peut pas être repris tel quel dans une application installée chez chaque association, et les décisions à prendre
@@ -89,6 +89,27 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
 | F | Fabrication des clés | script sur le Mac de l'éditeur ; page web privée | Script (la clé privée ne quitte pas le Mac) |
 | G | Commande | bon de commande imprimable (comme `DLG_LettreAchat`) ; e-mail à QualiSoft envoyé par la messagerie de l'association, sur action de l'administrateur ; lien vers une page de commande | Bon de commande + e-mail sur action explicite |
 | H | Conditions d'utilisation (« Disclaimer ») | à accepter à la création du premier utilisateur ; non | À accepter au premier utilisateur (assistant de première ouverture, déjà prévu) ; texte à relire par un juriste |
+
+### Décisions prises (24/12/2026)
+
+| | Décision |
+|---|---|
+| A | **60 jours** d'essai |
+| B | **Lecture seule** après l'essai sans licence (consultation, impression, export, sauvegardes, restauration, réglages, saisie de la clé) |
+| C | **Perpétuelle par série majeure** |
+| D | **Nom + SIREN ou RNA** dans la clé, affichés ; écart avec les Paramètres signalé, jamais bloquant |
+| E | **Clé web offerte** sur demande aux associations en règle dans 4D |
+| F | **Page web privée** pour fabriquer les clés (et non le script recommandé) : questions ouvertes ci-dessous |
+| G | **Bon de commande imprimable + e-mail** à QualiSoft sur action explicite de l'administrateur |
+| H | **Conditions à accepter au premier utilisateur**, et **relisibles à tout moment** dans Paramètres, Version (demande du 24/12/2026) |
+
+**Précisions (24/12/2026)** :
+- D : le **numéro RNA** est obligatoire à la commande (toutes les associations déclarées en ont un) ; le SIREN n'est
+  pas demandé.
+- F : la page web sera dans un **dépôt séparé** (hébergement à choisir plus tard). **D'abord un script** sur le Mac de
+  l'éditeur (`outils/licence/`, exclu de l'image), qui partage avec la future page le même code de fabrication et de
+  vérification. Risque accepté pour la page : clé privée sur un serveur relié à Internet (compte unique avec second
+  facteur, clé dans les secrets du serveur, registre des clés émises).
 
 ## 5. Étapes (après les décisions)
 
