@@ -32,6 +32,7 @@ import { FacturesService } from './factures.service';
 import type { TotauxFactures } from './graphique.service';
 import { GraphiqueFacturesService } from './graphique.service';
 import { Can } from '@nestjs/authorization';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 @Can.Anyone()
 @Controller('factures')
@@ -48,6 +49,7 @@ export class FacturesController {
   }
 
   /** Totaux d'une saisie en cours ; rien n'est enregistré. */
+  @PermisEnLectureSeule()
   @Post('totaux')
   @HttpCode(200)
   totaux(@Body() dto: CalculerFactureDto): Promise<TotauxEuros> {

@@ -24,6 +24,7 @@ import {
   verifierSauvegarde,
 } from './restauration';
 import { messageDisque, SauvegardesService } from './sauvegardes.service';
+import { LicenceService } from '../licence/licence.service';
 
 /** Taille maximale d'une sauvegarde envoyée depuis l'ordinateur. */
 export const DEPOT_MAX = 2 * 1024 ** 3;
@@ -78,6 +79,7 @@ export class RestaurationService {
     private readonly config: ConfigService,
     private readonly sauvegardes: SauvegardesService,
     private readonly cles: CleSauvegardeService,
+    private readonly licence: LicenceService,
   ) {}
 
   etat(): EtatRestauration {
@@ -177,6 +179,8 @@ export class RestaurationService {
         const securite = await this.sauvegardes.securite();
 
         this.etatCourant.Etape = 'restauration';
+        // Une sauvegarde ancienne ne doit pas relancer l'essai : fiche fusionnée après la restauration
+        const licenceAvant = await this.licence.lireFiche();
         const resultat = await restaurer({
           fichier: chemin,
           privee,
@@ -190,6 +194,7 @@ export class RestaurationService {
           },
         });
         baseRemplacee = true;
+        await this.licence.apresRestauration(licenceAvant);
 
         // La base restaurée n'est lisible qu'avec la clé de l'installation sauvegardée
         const cleRemplacee =

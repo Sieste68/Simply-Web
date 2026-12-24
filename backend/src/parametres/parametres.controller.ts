@@ -17,8 +17,11 @@ import type {
 import { ParametresService } from './parametres.service';
 import { Can } from '@nestjs/authorization';
 import { AdministrationPolicy } from '../securite/administration.policy';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller('parametres')
 export class ParametresController {
   constructor(

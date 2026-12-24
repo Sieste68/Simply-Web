@@ -6,9 +6,12 @@ import type { RecusFiscaux } from './recus-fiscaux.service';
 import { RecusFiscauxService } from './recus-fiscaux.service';
 import { Can } from '@nestjs/authorization';
 import { AdministrationPolicy } from '../securite/administration.policy';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 /** Réglages imprimés sur les reçus fiscaux des dons. */
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller('parametres/recus-fiscaux')
 export class RecusFiscauxController {
   constructor(private readonly recus: RecusFiscauxService) {}

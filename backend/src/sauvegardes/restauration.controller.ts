@@ -20,9 +20,12 @@ import {
   ControleRestaurationDto,
   LancerRestaurationDto,
 } from './sauvegardes.dto';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 /** Restauration depuis l'écran Paramètres, Sauvegardes (administrateurs). */
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller(ROUTE_ETAT_RESTAURATION.slice(1))
 export class RestaurationController {
   constructor(private readonly restauration: RestaurationService) {}

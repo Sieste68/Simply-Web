@@ -12,8 +12,11 @@ import { EnvoyerDocumentDto } from './dto/envois.dto';
 import type { Envoi, PreparationEnvoi, RecuAEnvoyer } from './envois.service';
 import { EnvoisService } from './envois.service';
 import { Can } from '@nestjs/authorization';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller()
 export class EnvoisController {
   constructor(private readonly service: EnvoisService) {}

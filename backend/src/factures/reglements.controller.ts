@@ -21,6 +21,7 @@ import { FacturesService } from './factures.service';
 import { RecuService } from './recu.service';
 import { ReglementsService } from './reglements.service';
 import { Can } from '@nestjs/authorization';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 /** Règlements, acomptes et reçu ; chaque changement renvoie la facture à jour. */
 @Can.Anyone()
@@ -73,6 +74,7 @@ export class ReglementsController {
   }
 
   /** Crée le reçu d'une facture payée ; sans effet s'il existe déjà. */
+  @PermisEnLectureSeule()
   @Post(':id/recu')
   @HttpCode(200)
   async creerRecu(@Param('id') id: string): Promise<FicheFacture> {

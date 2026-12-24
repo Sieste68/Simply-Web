@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -23,6 +24,8 @@ import { ParametresModule } from './parametres/parametres.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SauvegardesModule } from './sauvegardes/sauvegardes.module';
 import { BureauModule } from './bureau/bureau.module';
+import { LectureSeuleInterceptor } from './licence/lecture-seule.interceptor';
+import { LicenceModule } from './licence/licence.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 
 @Module({
@@ -63,8 +66,15 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     SauvegardesModule,
     BureauModule,
     PostItModule,
+    LicenceModule,
   ],
   controllers: [AppController, VersionController],
-  providers: [AppService, AdministrationPolicy, VersionService],
+  providers: [
+    AppService,
+    AdministrationPolicy,
+    VersionService,
+    // Après l'authentification et les droits : lecture seule après l'essai sans licence
+    { provide: APP_INTERCEPTOR, useExisting: LectureSeuleInterceptor },
+  ],
 })
 export class AppModule {}

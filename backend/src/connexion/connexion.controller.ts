@@ -11,8 +11,11 @@ import {
 import { MotDePasseOublieService } from './mot-de-passe-oublie.service';
 import { TentativesService } from './tentatives.service';
 import { Can } from '@nestjs/authorization';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller()
 export class ConnexionController {
   constructor(

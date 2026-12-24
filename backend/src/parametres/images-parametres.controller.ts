@@ -17,9 +17,12 @@ import type { NomImage } from './images-parametres.service';
 import { ImagesParametresService } from './images-parametres.service';
 import { Can } from '@nestjs/authorization';
 import { AdministrationPolicy } from '../securite/administration.policy';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 /** `nom` : « logo », « rib » ou « signature » ; champ multipart « fichier ». */
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller('parametres/images')
 export class ImagesParametresController {
   constructor(private readonly images: ImagesParametresService) {}

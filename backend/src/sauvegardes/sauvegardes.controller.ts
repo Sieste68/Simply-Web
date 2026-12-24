@@ -17,6 +17,7 @@ import type { EtatSauvegardes, ResultatAuto } from './sauvegardes.service';
 import { SauvegardesService } from './sauvegardes.service';
 import { Can } from '@nestjs/authorization';
 import { AdministrationPolicy } from '../securite/administration.policy';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 const fichier = (chemin: string, nom: string, apres?: () => void) => {
   const flux = createReadStream(chemin);
@@ -29,6 +30,8 @@ const fichier = (chemin: string, nom: string, apres?: () => void) => {
 
 /** Écran Paramètres, Sauvegardes. Restauration : `restauration.controller.ts` (ou `npm run restaurer` sur le serveur). */
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller('parametres/sauvegardes')
 export class SauvegardesController {
   constructor(

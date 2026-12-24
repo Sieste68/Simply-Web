@@ -124,6 +124,17 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
    crée sa paire de clés et donne la clé publique, à inscrire dans l'application (étape 2).
 2. Serveur : fiche « Licence », date d'essai, `GET /licence` (état), `PUT /licence` (administrateur : saisie) ;
    selon B, garde qui refuse les écritures après l'essai (liste des routes toujours permises).
+   **Fait le 24/12/2026** : clé publique de l'éditeur dans `src/licence/cle-publique.ts` ; fiche XData « Licence »
+   (identifiant fixe, `XDate` début d'essai, `XDateSup` jour le plus récent vu, `XTexte` clé, `XAlpha` qui l'a saisie),
+   créée au premier appel ; `GET /licence` (tous : statut `essai` / `licencie` / `lecture-seule`, jours restants,
+   licence, clé refusée, écarts de nom, SIREN ou RNA avec les Paramètres) ; `PUT /licence` (administrateurs).
+   Lecture seule : **intercepteur global** (après l'authentification : une personne non connectée reçoit 401) qui
+   refuse en 403 POST, PUT, PATCH, DELETE, sauf les routes `@PermisEnLectureSeule()` : connexion, réglages
+   (paramètres, images, reçus fiscaux, messagerie, clé des sceaux), utilisateurs, sauvegardes et restauration,
+   licence, envoi par e-mail de pièces existantes, reçu d'une facture payée, calcul des totaux, arrêt d'une
+   convocation. Liste figée par `routes-permises.spec.ts` (toute nouvelle route d'écriture est refusée par défaut
+   et le test oblige à décider). Restauration : fiche fusionnée (début d'essai le plus ancien, clé de la sauvegarde
+   si valable, sinon l'ancienne). Tests : 9 unitaires (règles), 1 (liste), 6 de bout en bout.
 3. Écran : onglet Licence, bandeau d'essai, bon de commande, e-mail de commande.
 4. Conditions d'utilisation au premier utilisateur (avec l'assistant de première ouverture).
 5. Guide d'installation et passation.

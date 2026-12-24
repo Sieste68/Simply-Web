@@ -20,6 +20,7 @@ import type {
   PreparationConvocation,
 } from './convocation.service';
 import { ConvocationService } from './convocation.service';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 /** Convocation par e-mail d'une réunion du bureau ou d'une assemblée générale, depuis un mandat. */
 @Can.Anyone()
@@ -65,6 +66,7 @@ export class ConvocationController {
     );
   }
 
+  @PermisEnLectureSeule()
   @Post('arret')
   @HttpCode(200)
   arreter(): EtatConvocation {

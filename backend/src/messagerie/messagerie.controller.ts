@@ -6,8 +6,11 @@ import type { MessageriePublique } from './parametres-messagerie.service';
 import { ParametresMessagerieService } from './parametres-messagerie.service';
 import { Can } from '@nestjs/authorization';
 import { AdministrationPolicy } from '../securite/administration.policy';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller('parametres/messagerie')
 export class MessagerieController {
   constructor(

@@ -21,8 +21,11 @@ import {
   AdministrationPolicy,
   utilisateurVise,
 } from '../securite/administration.policy';
+import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 
 @Can.Anyone()
+// Permis après l'essai sans licence (réglages, sauvegardes, documents déjà enregistrés)
+@PermisEnLectureSeule()
 @Controller('utilisateurs')
 export class UtilisateursController {
   constructor(private readonly service: UtilisateursService) {}
