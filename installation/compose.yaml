@@ -8,8 +8,11 @@
 #   sauvegardes : sauvegardes chiffrées automatiques
 # S'ils manquent (dossier chiffré non monté, par exemple), rien ne démarre : c'est voulu.
 
-# La base et l'application communiquent par une prise partagée (« prise »), sans passer par le réseau :
-# le pare-feu du NAS n'a besoin d'aucune règle.
+# La base et l'application communiquent par une prise partagée (« prise »), sans passer par le réseau.
+# L'application sort sur Internet (e-mails, recherche des nouvelles versions) depuis le réseau du projet,
+# d'adresse fixe 172.31.250.0/24 : si le pare-feu du NAS est activé, une seule règle « Autoriser » pour
+# cette adresse (masque 255.255.255.0), en haut de la liste, suffit pour toujours. Adresse modifiable dans .env
+# (RESEAU_DOCKER) si elle est déjà prise.
 
 # Pas de « name: » : le nom du projet vient de Container Manager (ou du dossier), pour ne jamais
 # reprendre les conteneurs d'une autre installation.
@@ -78,6 +81,14 @@ services:
     # Sur un PC : http://localhost:8080
     ports:
       - "${ADRESSE_ECOUTE:-127.0.0.1}:${PORT:-8080}:3000"
+
+networks:
+  # Adresse fixe : sans elle, Docker en choisit une nouvelle à chaque recréation du projet et la règle du
+  # pare-feu ne correspond plus
+  default:
+    ipam:
+      config:
+        - subnet: ${RESEAU_DOCKER:-172.31.250.0/24}
 
 volumes:
   # Prise de la base, en mémoire seulement : ne contient aucune donnée

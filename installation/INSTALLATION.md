@@ -78,6 +78,17 @@ Le premier démarrage télécharge le logiciel (quelques minutes). Les trois con
 les dossiers), c'est normal. Avec un fichier compose antérieur à la version 0.3.3, `preparation` s'arrête au bout de
 quelques secondes et le projet affiche un avertissement : c'est normal aussi.
 
+**Si le pare-feu du NAS est activé** (**Panneau de configuration**, **Sécurité**, **Pare-feu**), il bloque l'envoi des
+e-mails et la recherche des nouvelles versions. Ajoutez une fois pour toutes cette règle :
+
+1. **Pare-feu**, **Modifier les règles**, **Créer** : ports **Tous** ; adresse IP source **IP spécifique**,
+   **Sous-réseau** : adresse `172.31.250.0`, masque `255.255.255.0` ; action **Autoriser**.
+2. **Placez cette règle tout en haut de la liste**, au-dessus de toute règle « Refuser » : le pare-feu applique la
+   première règle qui correspond, une règle placée plus bas ne sert à rien. Puis **Enregistrer**.
+
+Cette adresse est celle du réseau interne du projet (fixée dans `compose.yaml`) : elle n'existe qu'à l'intérieur du
+NAS et ne laisse passer aucun appareil de votre réseau local.
+
 ### 5. Mettre la clé de chiffrement en lieu sûr (indispensable)
 
 Dans **File Station**, dossier `simplyasso/config/app`, sélectionnez le fichier **`simplyasso.env`**
@@ -168,8 +179,11 @@ Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque ad
    La nouvelle version est téléchargée et la base mise à jour au démarrage.
    **Une seule fois, en passant à la version 0.3.3 ou plus** : remplacez plutôt le contenu du fichier
    docker-compose.yml par le nouveau `compose.yaml` (même dossier, mêmes données). La base et l'application
-   communiquent alors sans passer par le réseau : plus aucune règle de pare-feu à créer. L'ancien fichier
-   fonctionne encore, mais garde ce besoin. (Ne concerne pas une installation d'avant la 0.2 : voir plus haut.)
+   communiquent alors sans passer par le réseau. L'ancien fichier fonctionne encore, mais garde ce besoin.
+   (Ne concerne pas une installation d'avant la 0.2 : voir plus haut.)
+   **Une seule fois aussi, pour un fichier compose d'avant le 24 décembre 2026** (sans bloc `networks:` à la fin) :
+   remplacez son contenu par le nouveau `compose.yaml`. Le réseau du projet prend alors l'adresse fixe
+   `172.31.250.0/24` : remplacez la règle du pare-feu par celle de l'étape 4 (et supprimez l'ancienne).
 4. Vérifiez le numéro dans **Paramètres**, **Version**.
 
 ---
@@ -218,7 +232,7 @@ Comme pour Windows ou Mac, avec Docker Engine et `docker compose`. Pour l'accès
 
 ## Réglages facultatifs
 
-Pour changer le port (8080) ou mettre les sauvegardes dans un autre dossier partagé, copiez `.env.exemple` en
+Pour changer le port (8080), l'adresse du réseau du projet ou mettre les sauvegardes dans un autre dossier partagé, copiez `.env.exemple` en
 `.env` à côté de `compose.yaml` et modifiez-le. Sans ce fichier, les valeurs par défaut s'appliquent.
 
 Recherche des nouvelles versions : une fois par jour au plus, à la connexion d'un administrateur, Simply Asso Web lit
@@ -263,6 +277,15 @@ N'élargissez pas la règle à tout `192.168.0.0` : elle laisserait aussi passer
 Ces adresses Docker n'existent qu'à l'intérieur du NAS. Si vous supprimez puis recréez le projet, vérifiez que son
 réseau a gardé la même adresse ; sinon, corrigez la règle. Au premier démarrage, quelques « En attente de la base… »
 sont normaux : la base se crée.
+
+Les e-mails ne partent pas et **Paramètres**, **Version** affiche « Inconnue (pas de réponse du site de publication) » :
+le pare-feu du NAS bloque les sorties vers Internet. Ajoutez la règle de l'étape 4 (« Si le pare-feu du NAS est
+activé »). Avec un fichier compose sans bloc `networks:` à la fin, l'adresse du réseau change à chaque recréation du
+projet : remplacez d'abord le fichier (voir « Mettre à jour »).
+
+Le projet refuse de démarrer avec « Pool overlaps » ou « invalid pool request » : l'adresse `172.31.250.0/24` est déjà
+prise par un autre réseau Docker du NAS. Ajoutez la ligne `RESEAU_DOCKER=172.31.251.0/24` dans un fichier `.env` à
+côté du fichier compose (voir « Réglages facultatifs »), et mettez la même adresse dans la règle du pare-feu.
 
 ## Restaurer une sauvegarde
 

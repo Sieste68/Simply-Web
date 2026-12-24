@@ -550,6 +550,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   en commun au-delà, ou le même début). **Date d'AG** d'un mandat = l'AG qui l'**élit** (décision du 24/12/2026 ; dans 4D, `CA_DupliquerCA` la traitait comme l'AG qui le
   **termine** : à la reprise 4D, décaler d'un mandat, la date d'AG du mandat N venant de celle du mandat N-1). Création d'un mandat (`POST /bureau`) : le mandat au début
   antérieur le plus proche, s'il n'a pas de fin, se termine le jour de ce début (dans la même transaction). Écran : le début suit la date d'AG saisie tant qu'il lui est égal.
+  **Date effacée au clavier (bug corrigé le 24/12/2026, signalé sur la fin de mandat)** : le `DatePicker` d'Ant Design vidé au clavier paraissait vide mais gardait
+  l'ancienne valeur dans le formulaire (seule la croix effaçait). `ChampDate` (`frontend/src/dates.tsx`, commun à toutes les dates) passe par `SelecteurDate` :
+  zone vide à la sortie du champ ou sur Entrée = `null`. Les propriétés de `Form.Item` (dont `id`, qui relie le libellé) sont transmises.
 - **Fonctions** (décision A, `fonctions.ts`) : liste proposée et classée (Président … Administrateur), variantes ramenées à son nom (« présidente » → « Président »), accord féminin à l'affichage
   (`Libelle`, d'après la civilité « Madame ») ; fonction libre acceptée, rangée après, orthographe d'une fonction libre déjà utilisée reprise. Personnes triées par rang, puis nom.
 - **Personnes** : membres sans entreprise (comme 4D), non supprimés, une fois par mandat. Civilité (« Monsieur »/« Madame »), nom et prénom recopiés à l'ajout ; affichés **depuis la fiche membre**
@@ -662,6 +665,12 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   TCP ouvert, sauvegarde puis restauration complète par l'API, base arrêtée puis relancée (prise périmée reprise), arrêt et relance de
   `preparation`, ancien compose avec la nouvelle image. Non vérifié : volume tmpfs dans Container Manager.
   Leçon aussi (23/12/2026) : avec l'ancien compose, supprimer le projet et les dossiers n'efface pas les volumes Docker ; le garde-fou a alors (à raison) refusé de créer une nouvelle clé.
+  **Réseau à adresse fixe (24/12/2026, compose seul, image inchangée)** : la prise ne suffit pas, l'application sort sur Internet (SMTP,
+  recherche de version sur ghcr.io) et le pare-feu DSM le bloque aussi (confirmé sur le NAS : e-mails et version « Inconnue » revenus avec une
+  règle pour 192.168.96.0/20). Erreur de ma part : j'avais dit que les règles Docker pouvaient être supprimées après la 0.3.3. Le compose fixe
+  `networks.default.ipam.config.subnet: ${RESEAU_DOCKER:-172.31.250.0/24}` ; une seule règle « Autoriser » 172.31.250.0 / 255.255.255.0 en
+  haut de liste (guide, étape 4). Essayé : réseau 172.31.250.0/24 gardé après recréation, sortie HTTPS (ghcr.io 401), trois conteneurs sains,
+  `RESEAU_DOCKER` du `.env` pris en compte, plage déjà prise → « invalid pool request: Pool overlaps » (message cité dans le guide).
   **Garde-fous** de `preparation` : données présentes dans `donnees` mais clé ou mot de passe de la base absents = arrêt (« ARRÊT : il manque… »), rien de créé
   (sinon nouvelle clé : données chiffrées illisibles en silence). `.env.exemple` : version, port, adresse, sauvegardes.
 - Guide pour les associations : `installation/INSTALLATION.md`, réécrit le 23/12/2026 pas à pas par appareil (Synology détaillé : Container Manager, dossier,
