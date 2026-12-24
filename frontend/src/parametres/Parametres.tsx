@@ -7,6 +7,7 @@ import { Facturation } from './Facturation';
 import { ZoneAdministrateur } from './Formulaire';
 import { Images } from './Images';
 import { LettresTypes } from './LettresTypes';
+import { Licence } from './Licence';
 import { Messagerie } from './Messagerie';
 import { Options } from './Options';
 import { RecusFiscaux } from './RecusFiscaux';
@@ -100,6 +101,12 @@ export function Parametres({
                 <Sauvegardes />
               </ZoneAdministrateur>
             ),
+          },
+          {
+            key: 'licence',
+            label: 'Licence',
+            icon: ICONES.licence,
+            children: <Licence />,
           },
           {
             key: 'version',

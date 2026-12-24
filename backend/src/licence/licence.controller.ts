@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { AdministrationPolicy } from '../securite/administration.policy';
+import type { Commande } from './commande';
+import { CommandeLicenceDto } from './dto/commande-licence.dto';
 import { SaisieLicenceDto } from './dto/saisie-licence.dto';
 import type { EtatLicence } from './licence.regles';
 import { LicenceService } from './licence.service';
@@ -26,5 +28,19 @@ export class LicenceController {
     @CurrentUser('Initiales') par: string,
   ): Promise<EtatLicence> {
     return this.licence.enregistrer(dto.Cle, par);
+  }
+
+  /** Bon de commande à imprimer, ou à vérifier avant l'envoi. */
+  @Get('commande')
+  commande(): Promise<Commande> {
+    return this.licence.commande();
+  }
+
+  /** Envoi de la commande à l'éditeur par la messagerie de l'association (administrateurs). */
+  @Can(AdministrationPolicy, 'administrer')
+  @Post('commande')
+  @HttpCode(204)
+  commander(@Body() dto: CommandeLicenceDto): Promise<void> {
+    return this.licence.commander(dto.Evolutions, dto.Informee);
   }
 }

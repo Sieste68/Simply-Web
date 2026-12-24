@@ -21,6 +21,8 @@ import { useOptions } from '../options';
 import { Parametres } from '../parametres/Parametres';
 import { PostIt } from '../postit/PostIt';
 import { useAvisVersion } from '../parametres/Version';
+import { BandeauLicence } from '../licence/BandeauLicence';
+import { useLicence } from '../licence/licence';
 import { Connecte } from '../connecte';
 import type { Utilisateur } from '../types';
 import { ListeMembres } from './ListeMembres';
@@ -64,6 +66,11 @@ export function Cadre({
   );
   // Relu à chaque rubrique : l'option a pu changer dans les paramètres
   const options = useOptions(rubrique);
+  const licence = useLicence(rubrique);
+  const ouvrirLicence = useCallback(() => {
+    setOnglet({ cle: 'licence', ouverture: Date.now() });
+    setRubrique('parametres');
+  }, []);
   const menu = MENU.filter(
     ({ key }) =>
       (key !== 'devis' || options?.DevisActif) &&
@@ -157,6 +164,7 @@ export function Cadre({
         </Flex>
       </Layout.Header>
       <Layout.Content style={{ padding: 24 }}>
+        <BandeauLicence etat={licence} ouvrir={ouvrirLicence} />
         <Connecte.Provider value={utilisateur}>
           {rubrique === 'membres' && <ListeMembres />}
           {rubrique === 'activites' && <ListeActivites />}

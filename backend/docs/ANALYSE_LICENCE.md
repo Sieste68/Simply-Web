@@ -136,6 +136,14 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
    et le test oblige à décider). Restauration : fiche fusionnée (début d'essai le plus ancien, clé de la sauvegarde
    si valable, sinon l'ancienne). Tests : 9 unitaires (règles), 1 (liste), 6 de bout en bout.
 3. Écran : onglet Licence, bandeau d'essai, bon de commande, e-mail de commande.
+   **Fait le 24/12/2026** : `GET /licence/commande` (bon de commande : éditeur, association, texte, manques) et
+   `POST /licence/commande` (administrateurs, permis en lecture seule : envoi à l'éditeur par la messagerie de
+   l'association, refusé sans messagerie ou sans nom et identifiant). Éditeur et tarif dans
+   `backend/src/licence/editeur.ts`, **repris de 4D** (QualiSoft, 75 bis rue de Cuire, 69004 Lyon ; 250 € TTC) :
+   **à confirmer par l'éditeur**. Lettre de 4D adaptée (série, identifiant, sans Mac/Windows). Écran : onglet
+   Paramètres, Licence (état, écarts, saisie de la clé, commande imprimable ou par e-mail après relecture),
+   bandeau en haut de chaque écran (essai : masquable jusqu'à la connexion suivante, avertissement à 10 jours ;
+   lecture seule : rouge, non masquable), ligne Licence dans Paramètres, Version.
 4. Conditions d'utilisation au premier utilisateur (avec l'assistant de première ouverture).
 5. Guide d'installation et passation.
 

@@ -33,6 +33,7 @@ const PERMISES = [
   'POST parametres/sauvegardes/maintenant',
   'POST premier-utilisateur',
   'POST utilisateurs',
+  'POST licence/commande',
   'PUT licence',
   'PUT parametres/association',
   'PUT parametres/facturation',

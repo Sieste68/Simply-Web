@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { useAdministrateur } from '../connecte';
 import { ICONES } from '../icones';
+import { libelleIdentifiant, useLicence } from '../licence/licence';
 
 export interface EtatVersion {
   Installee: string;
@@ -60,6 +61,7 @@ export function Version() {
   const [etat, setEtat] = useState<EtatVersion>();
   const [recherche, setRecherche] = useState(false);
   const [erreur, setErreur] = useState<string>();
+  const licence = useLicence();
 
   const lire = async (forcer: boolean) => {
     setErreur(undefined);
@@ -104,6 +106,19 @@ export function Version() {
               </Typography.Text>
             ),
           },
+          ...(licence
+            ? [
+                {
+                  key: 'licence',
+                  label: 'Licence',
+                  children: licence.Licence
+                    ? `Accordée à ${licence.Licence.nom} (${libelleIdentifiant(licence.Licence)})`
+                    : licence.Statut === 'essai'
+                      ? `Version d'évaluation (encore ${licence.JoursRestants} jour${licence.JoursRestants > 1 ? 's' : ''})`
+                      : "Période d'essai terminée : lecture seule",
+                },
+              ]
+            : []),
           ...(administrateur
             ? [
                 {

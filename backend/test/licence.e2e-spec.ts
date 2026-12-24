@@ -17,6 +17,7 @@ import {
 } from '../src/licence/licence.regles';
 import { aujourdhui, lireDate } from '../src/membres/membres.regles';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { FauxSmtp } from './faux-smtp';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
 const url = process.env.DATABASE_URL_TEST ?? '';
@@ -43,6 +44,8 @@ describe('Licence (e2e)', () => {
   let prisma: PrismaService;
   let admin: string;
   let simple: string;
+  let smtp: FauxSmtp;
+  let port: number;
   const ancienneUrl = process.env.DATABASE_URL;
 
   const http = () => request(app.getHttpServer());
@@ -80,6 +83,8 @@ describe('Licence (e2e)', () => {
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
+    smtp = new FauxSmtp();
+    port = await smtp.demarrer();
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(JETON_CLE_PUBLIQUE)
       .useValue(textePublic(editeur.privateKey))
@@ -113,6 +118,7 @@ describe('Licence (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
+    await smtp?.arreter();
     process.env.DATABASE_URL = ancienneUrl;
   });
 
@@ -262,5 +268,89 @@ describe('Licence (e2e)', () => {
     expect(body.Ecarts).toEqual([
       'La licence est au nom de « Les Amis du Moulin », les Paramètres indiquent « Club du Lavoir ».',
     ]);
+  });
+
+  it("prépare le bon de commande et l'envoie à l'éditeur sur demande d'un administrateur", async () => {
+    const association = {
+      Nom: 'Les Amis du Moulin',
+      Adresse1: '1 rue du Moulin',
+      Adresse2: '',
+      CP: '69001',
+      Ville: 'Lyon',
+      Email: 'contact@amis-du-moulin.fr',
+      SIRET: '',
+      APE: '',
+    };
+    await http()
+      .put('/parametres/association')
+      .set('Cookie', admin)
+      .send(association)
+      .expect(200);
+
+    // Sans identifiant : la commande le signale
+    let { body } = await http()
+      .get('/licence/commande')
+      .set('Cookie', simple)
+      .expect(200);
+    expect(body.Manques).toHaveLength(1);
+    expect(body.Editeur.Email).toBe('info@association-qualisoft.eu');
+
+    // Sans messagerie réglée : envoi refusé
+    await http()
+      .post('/licence/commande')
+      .set('Cookie', admin)
+      .send({ Evolutions: '', Informee: true })
+      .expect(409);
+
+    await http()
+      .put('/parametres/messagerie')
+      .set('Cookie', admin)
+      .send({
+        Hote: '127.0.0.1',
+        Port: port,
+        Utilisateur: 'asso',
+        MotDePasse: 'mdp-smtp',
+        Expediteur: 'club@exemple.fr',
+        NomExpediteur: 'Club Test',
+      })
+      .expect(200);
+    await http()
+      .post('/licence/commande')
+      .set('Cookie', admin)
+      .send({ Evolutions: '', Informee: true })
+      .expect(400);
+
+    await http()
+      .put('/parametres/association')
+      .set('Cookie', admin)
+      .send({ ...association, SIRET: '73282932000009' })
+      .expect(200);
+    ({ body } = await http()
+      .get('/licence/commande')
+      .set('Cookie', simple)
+      .expect(200));
+    expect(body.Manques).toEqual([]);
+    expect(body.Texte).toContain('SIREN 732829320');
+
+    // Pas un administrateur
+    await http()
+      .post('/licence/commande')
+      .set('Cookie', simple)
+      .send({ Evolutions: '', Informee: true })
+      .expect(403);
+
+    // Permis même en lecture seule : c'est la façon d'en sortir
+    await essaiDepuis(80);
+    smtp.messages.length = 0;
+    await http()
+      .post('/licence/commande')
+      .set('Cookie', admin)
+      .send({ Evolutions: 'Export comptable', Informee: false })
+      .expect(204);
+    expect(smtp.messages).toHaveLength(1);
+    expect(smtp.messages[0].destinataires).toEqual([
+      'info@association-qualisoft.eu',
+    ]);
+    expect(smtp.messages[0].contenu).toContain('Export comptable');
   });
 });

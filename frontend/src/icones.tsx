@@ -41,6 +41,8 @@ export const ICONES = {
   masquer: <Icones.EyeInvisibleOutlined aria-hidden />,
   membres: <Icones.TeamOutlined aria-hidden />,
   menu: <Icones.MenuOutlined aria-hidden />,
+  licence: <Icones.SafetyCertificateOutlined aria-hidden />,
+  commande: <Icones.ShoppingCartOutlined aria-hidden />,
   messagerie: <Icones.MailOutlined aria-hidden />,
   modifier: <Icones.EditOutlined aria-hidden />,
   motDePasse: <Icones.KeyOutlined aria-hidden />,

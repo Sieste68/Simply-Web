@@ -1,7 +1,13 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import type { KeyObject } from 'node:crypto';
 import type { Prisma } from '../generated/prisma/client';
 import { aujourdhui, ecrireDate, lireDate } from '../membres/membres.regles';
+import { MessagerieService } from '../messagerie/messagerie.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { versionInstallee } from '../version/version.regles';
@@ -10,6 +16,8 @@ import {
   typeIdentifiant,
   verifierLicence,
 } from './cle-licence';
+import { messageCommande, preparerCommande, type Commande } from './commande';
+import { EDITEUR } from './editeur';
 import {
   ecarts,
   etatEssai,
@@ -45,6 +53,7 @@ export class LicenceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parametres: ParametresService,
+    private readonly messagerie: MessagerieService,
     @Inject(JETON_CLE_PUBLIQUE) clePublique: string,
   ) {
     this.clePublique = lireClePublique(clePublique);
@@ -67,14 +76,7 @@ export class LicenceService {
 
     const licence = verification.licence;
     const type = typeIdentifiant(licence.identifiant);
-    const [association, recus] = await Promise.all([
-      this.parametres.lireAssociation(),
-      this.prisma.xData.findFirst({
-        where: RECUS_FISCAUX,
-        select: { XObjet: true },
-      }),
-    ]);
-    const rna = (recus?.XObjet as { NumeroRNA?: unknown } | null)?.NumeroRNA;
+    const { association, rna } = await this.lireParametres();
 
     return {
       ...essai,
@@ -84,9 +86,69 @@ export class LicenceService {
       Ecarts: ecarts(licence, type, {
         Nom: association.Nom,
         SIREN: association.SIREN,
-        RNA: typeof rna === 'string' ? rna : '',
+        RNA: rna,
       }),
     };
+  }
+
+  /** Bon de commande : coordonnées de l'éditeur et de l'association, texte de la lettre. */
+  async commande(): Promise<Commande> {
+    const { association, rna } = await this.lireParametres();
+    const version = versionInstallee();
+    return preparerCommande(
+      {
+        Nom: association.Nom,
+        Adresse: [
+          association.Adresse1,
+          association.Adresse2,
+          `${association.CP} ${association.Ville}`.trim(),
+        ].filter((ligne) => ligne.trim()),
+        Email: association.Email,
+        RNA: rna.trim().toUpperCase(),
+        SIREN: association.SIREN,
+      },
+      version,
+      serieInstallee(version),
+    );
+  }
+
+  /**
+   * Envoie la commande à l'éditeur par la messagerie de l'association (décision G) : seulement sur action d'un
+   * administrateur, jamais en arrière-plan.
+   */
+  async commander(evolutions: string, informee: boolean): Promise<void> {
+    if (!(await this.messagerie.estReglee())) {
+      throw new ConflictException(
+        "La messagerie n'est pas réglée (Paramètres, Messagerie) : imprimez plutôt le bon de commande.",
+      );
+    }
+
+    const commande = await this.commande();
+
+    if (commande.Manques.length) {
+      throw new BadRequestException(
+        `Avant de commander, indiquez ${commande.Manques.join(' et ')}.`,
+      );
+    }
+
+    await this.messagerie.envoyerUneFois(
+      EDITEUR.Email,
+      commande.Objet,
+      messageCommande(commande, evolutions, informee),
+    );
+  }
+
+  /** Association (Paramètres) et numéro RNA (Reçus fiscaux, lu sans lancer la veille des formulaires). */
+  private async lireParametres() {
+    const [association, recus] = await Promise.all([
+      this.parametres.lireAssociation(),
+      this.prisma.xData.findFirst({
+        where: RECUS_FISCAUX,
+        select: { XObjet: true },
+      }),
+    ]);
+    const rna = (recus?.XObjet as { NumeroRNA?: unknown } | null)?.NumeroRNA;
+    return { association, rna: typeof rna === 'string' ? rna : '' };
   }
 
   /** Vrai si les modifications sont refusées : essai fini et pas de licence valable. */

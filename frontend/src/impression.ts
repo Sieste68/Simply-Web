@@ -61,6 +61,11 @@ ${avant}<table>${tableau}</table>${apres}
 </td></tr></tbody></table>
 </body></html>`;
 
+  imprimerHtml(page);
+}
+
+/** Imprime une page HTML complète, dans un cadre invisible. */
+export function imprimerHtml(page: string): void {
   document.getElementById('impression')?.remove();
   const cadre = document.createElement('iframe');
   cadre.id = 'impression';
