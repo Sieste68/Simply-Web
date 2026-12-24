@@ -161,7 +161,11 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
    utilisateur ; bouton « Conditions d'utilisation » dans Paramètres, Version (texte, acceptation, avis si le texte a
    changé depuis). Pas de nouvelle acceptation demandée quand le texte change (à décider le cas échéant). Installation
    existante : aucune acceptation enregistrée (premier utilisateur déjà créé).
-5. Guide d'installation et passation.
+5. **Fait le 24/12/2026** : guide `installation/INSTALLATION.md`, section « Licence et période d'essai » (conditions,
+   essai de 60 jours, lecture seule, commande, saisie de la clé, série, restauration et réinstallation), conditions
+   rappelées à la création du premier utilisateur, essai qui démarre à la mise à jour, lecture du tarif coupée avec
+   `VERIFICATION_MISES_A_JOUR=non`. Fiche de l'éditeur `outils/licence/LISEZMOI.md` (dossier privé, émission,
+   tarif, clé publique) ; commandes essayées avec une clé jetable.
 
 ## 6. Limites à accepter
 

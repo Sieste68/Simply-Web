@@ -160,7 +160,8 @@ une autorité publique. La connexion est bien chiffrée. Cliquez sur **Paramètr
 puis **Continuer vers le site** (ou **Accepter le risque et poursuivre**). Ce n'est demandé qu'une fois par
 navigateur.
 
-Ajoutez la page aux favoris, puis **créez le premier utilisateur**.
+Ajoutez la page aux favoris, puis **créez le premier utilisateur**. Lisez les conditions d'utilisation affichées
+sous le formulaire et cochez la case pour les accepter au nom de l'association (voir « Licence et période d'essai »).
 
 > **Sans avertissement, et depuis l'extérieur** : il faut un nom (par exemple fourni gratuitement par
 > Synology : Panneau de configuration, Accès externe, DDNS) et un certificat Let's Encrypt (Panneau de
@@ -218,6 +219,9 @@ Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque ad
    `172.31.250.0/24` : remplacez la règle du pare-feu par celle de l'étape 4 (et supprimez l'ancienne).
 4. Vérifiez le numéro dans **Paramètres**, **Version**.
 
+En passant à la première version qui gère la licence, la période d'essai de 60 jours commence à la mise à jour
+(voir « Licence et période d'essai ») : commandez la licence pendant ce délai.
+
 ---
 
 ## Sur un NAS QNAP
@@ -262,14 +266,53 @@ Comme pour Windows ou Mac, avec Docker Engine et `docker compose`. Pour l'accès
 
 ---
 
+## Licence et période d'essai
+
+**Conditions d'utilisation.** Elles s'affichent à la création du premier utilisateur et doivent être acceptées
+au nom de l'association. On peut les relire à tout moment : **Paramètres**, **Version**, bouton
+« Conditions d'utilisation » (avec la date et le nom de la personne qui les a acceptées).
+
+**Période d'essai.** Simply Asso Web fonctionne complètement pendant **60 jours** après sa première utilisation.
+Un bandeau en haut de l'écran indique les jours restants (il devient orange 10 jours avant la fin).
+Reculer l'horloge de l'ordinateur ou du NAS ne prolonge pas l'essai.
+
+**Après l'essai, sans licence : lecture seule.** Rien n'est perdu ni effacé. On peut toujours se connecter,
+consulter les fiches, imprimer et télécharger les PDF, envoyer par e-mail les documents déjà émis, faire et
+restaurer des sauvegardes, régler les paramètres et saisir la licence. Seules les saisies (membres, factures,
+caisse, dons…) sont refusées, jusqu'à la saisie de la licence.
+
+**Commander la licence** (un administrateur) :
+1. Remplissez d'abord **Paramètres**, **Association** : le nom et le SIREN (ou, dans **Paramètres**,
+   **Reçus fiscaux**, le numéro RNA). La licence est établie à ce nom et à ce numéro.
+2. **Paramètres**, **Licence**, bouton de commande : imprimez le bon de commande (à envoyer avec le règlement),
+   ou envoyez-le par e-mail à l'éditeur (la messagerie de l'association doit être réglée : **Paramètres**,
+   **Messagerie**). Le prix affiché est le tarif en vigueur.
+3. L'éditeur vous renvoie une **clé de licence** : un long texte qui commence par `SAW1.`.
+
+**Saisir la clé** : **Paramètres**, **Licence**, collez la clé entière et enregistrez. Le bandeau disparaît.
+Si le nom ou le numéro de la clé ne correspond pas aux paramètres de l'association, un avertissement s'affiche,
+mais la clé reste valable. Gardez la clé avec la clé de chiffrement (étape 5) : elle resservira en cas de
+réinstallation.
+
+**Une licence par série de versions.** Une licence achetée pour les versions 0.x vaut pour toutes les mises à
+jour 0.x, sans limite de durée. Le passage à une nouvelle série (1.x) demandera une nouvelle licence ; la
+version installée continue de fonctionner tant qu'on ne la change pas.
+
+**Sauvegardes et déménagement.** La licence et la date de début d'essai suivent la base : une restauration les
+garde (l'essai ne recommence jamais en arrière). Une installation entièrement neuve, sans restauration,
+recommence un essai de 60 jours ; saisissez-y la même clé.
+
+---
+
 ## Réglages facultatifs
 
 Pour changer le port (8080), l'adresse du réseau du projet ou mettre les sauvegardes dans un autre dossier partagé, copiez `.env.exemple` en
 `.env` à côté de `compose.yaml` et modifiez-le. Sans ce fichier, les valeurs par défaut s'appliquent.
 
 Recherche des nouvelles versions : une fois par jour au plus, à la connexion d'un administrateur, Simply Asso Web lit
-la liste publique des versions sur GitHub (rien n'est envoyé). Pour la couper, ajoutez la ligne
-`VERIFICATION_MISES_A_JOUR=non` dans `config/app/simplyasso.env`.
+la liste publique des versions sur GitHub (rien n'est envoyé). Il lit aussi, une fois par jour au plus, le tarif
+publié de la licence (rien n'est envoyé non plus). Pour couper les deux, ajoutez la ligne
+`VERIFICATION_MISES_A_JOUR=non` dans `config/app/simplyasso.env` : le tarif affiché est alors celui de la version installée.
 
 Tout est rangé dans le dossier de l'installation : `config` (réglages, clé), `donnees` (base dans `donnees/base`,
 photos et PDF dans `donnees/fichiers`), `sauvegardes`. Ne modifiez rien dans `donnees` à la main.
