@@ -123,6 +123,7 @@ describe('Bureau (e2e)', () => {
         Email: 'jd@exemple.fr',
         MotDePasse: 'secret',
         Confirmation: 'secret',
+        ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()

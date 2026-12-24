@@ -21,6 +21,11 @@ if (!url || !new URL(url).pathname.endsWith('_test')) {
 describe('Paramètres (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  /** Fiches XData, hors acceptation des conditions d'utilisation (créée avec le premier utilisateur). */
+  const fichesHorsConditions = () =>
+    prisma.xData.count({
+      where: { NOT: { XNom: "Conditions d'utilisation" } },
+    });
   let cookie: string;
   let dossier: string;
 
@@ -81,6 +86,7 @@ describe('Paramètres (e2e)', () => {
         Email: 'jd@exemple.fr',
         MotDePasse: 'secret',
         Confirmation: 'secret',
+        ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()
@@ -128,7 +134,7 @@ describe('Paramètres (e2e)', () => {
     });
     expect((await lire('inactivite')).body).toEqual({ Minutes: 15 });
     expect((await lire('moyens-paiement')).body).toHaveLength(12);
-    expect(await prisma.xData.count()).toBe(0);
+    expect(await fichesHorsConditions()).toBe(0);
   });
 
   it("met en forme l'association et calcule SIREN et n° de TVA", async () => {
@@ -170,7 +176,7 @@ describe('Paramètres (e2e)', () => {
     { Inconnu: 1 },
   ])('refuse une association avec %j', async (erreur) => {
     await ecrire('association', { ...association, ...erreur }).expect(400);
-    expect(await prisma.xData.count()).toBe(0);
+    expect(await fichesHorsConditions()).toBe(0);
   });
 
   it('enregistre la facturation, IBAN français compris', async () => {
@@ -278,9 +284,17 @@ describe('Paramètres (e2e)', () => {
         .expect(200);
       expect(lu.headers['content-type']).toBe('image/png');
       expect(lu.body).toEqual(PNG);
-      expect((await lire('images')).body).toEqual({ logo: true, rib: true, signature: false });
+      expect((await lire('images')).body).toEqual({
+        logo: true,
+        rib: true,
+        signature: false,
+      });
       await http().delete(url('logo')).set('Cookie', cookie).expect(204);
-      expect((await lire('images')).body).toEqual({ logo: false, rib: true, signature: false });
+      expect((await lire('images')).body).toEqual({
+        logo: false,
+        rib: true,
+        signature: false,
+      });
       expect(await fichiers()).toBe(avant + 1);
     });
 
@@ -300,6 +314,6 @@ describe('Paramètres (e2e)', () => {
       Array.from({ length: 5 }, () => ecrire('association', association)),
     );
     expect(reponses.every((r) => r.status === 200)).toBe(true);
-    expect(await prisma.xData.count()).toBe(1);
+    expect(await fichesHorsConditions()).toBe(1);
   });
 });

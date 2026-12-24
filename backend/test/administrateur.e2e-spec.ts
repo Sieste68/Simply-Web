@@ -44,7 +44,10 @@ describe('Administrateur (e2e)', () => {
 
   /** Premier utilisateur (administrateur) et un utilisateur simple, connectés. */
   const deuxUtilisateurs = async () => {
-    await http().post('/premier-utilisateur').send(fiche('AD')).expect(201);
+    await http()
+      .post('/premier-utilisateur')
+      .send({ ...fiche('AD'), ConditionsAcceptees: true })
+      .expect(201);
     const admin = await connecter('AD');
     await http()
       .post('/utilisateurs')
@@ -94,7 +97,7 @@ describe('Administrateur (e2e)', () => {
     await prisma.xUtilisateurs.deleteMany();
     const premier = await http()
       .post('/premier-utilisateur')
-      .send(fiche('P1', false))
+      .send({ ...fiche('P1', false), ConditionsAcceptees: true })
       .expect(201);
     expect(premier.body.Administrateur).toBe(true);
   });

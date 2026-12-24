@@ -101,7 +101,10 @@ describe('Restauration par l’écran (e2e)', () => {
       data: { Regroupement: null, Famille: null },
     });
     await prisma.membres.deleteMany();
-    await http().post('/premier-utilisateur').send(fiche('AD')).expect(201);
+    await http()
+      .post('/premier-utilisateur')
+      .send({ ...fiche('AD'), ConditionsAcceptees: true })
+      .expect(201);
     admin = await connecter('AD');
     await http()
       .post('/utilisateurs')

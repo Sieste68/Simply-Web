@@ -42,7 +42,7 @@ describe('Post-it (e2e)', () => {
   const troisUtilisateurs = async () => {
     await http()
       .post('/premier-utilisateur')
-      .send(fiche('AD', 'Anne'))
+      .send({ ...fiche('AD', 'Anne'), ConditionsAcceptees: true })
       .expect(201);
     const ad = await connecter('AD');
     for (const [i, p] of [

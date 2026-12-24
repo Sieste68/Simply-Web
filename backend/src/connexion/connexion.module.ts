@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MessagerieModule } from '../messagerie/messagerie.module';
 import { FichesXDataService } from '../parametres/fiches-xdata.service';
+import { ConditionsModule } from '../licence/conditions.module';
 import { UtilisateursModule } from '../utilisateurs/utilisateurs.module';
 import { ConnexionController } from './connexion.controller';
 import { DelaiInactiviteService } from './delai-inactivite.service';
@@ -10,7 +11,7 @@ import { SessionsStore } from './sessions.store';
 import { TentativesService } from './tentatives.service';
 
 @Module({
-  imports: [UtilisateursModule, MessagerieModule],
+  imports: [UtilisateursModule, MessagerieModule, ConditionsModule],
   controllers: [ConnexionController],
   providers: [
     FichesXDataService,

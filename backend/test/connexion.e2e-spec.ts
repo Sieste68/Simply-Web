@@ -104,17 +104,22 @@ describe('Connexion (e2e)', () => {
     expect((await etat()).body).toEqual({ necessaire: true });
     const { body } = await http()
       .post('/premier-utilisateur')
-      .send(fiche('JD'))
+      .send({ ...fiche('JD'), ConditionsAcceptees: true })
       .expect(201);
     expect(body.Passoire).toBeUndefined();
     expect((await etat()).body).toEqual({ necessaire: false });
-    await http().post('/premier-utilisateur').send(fiche('AB')).expect(409);
+    await http()
+      .post('/premier-utilisateur')
+      .send({ ...fiche('AB'), ConditionsAcceptees: true })
+      .expect(409);
   });
 
   it("n'en crée qu'un sur des demandes simultanées", async () => {
     const reponses = await Promise.all(
       ['A', 'B', 'C', 'D', 'E'].map((i) =>
-        http().post('/premier-utilisateur').send(fiche(i)),
+        http()
+          .post('/premier-utilisateur')
+          .send({ ...fiche(i), ConditionsAcceptees: true }),
       ),
     );
     expect(reponses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
@@ -125,7 +130,10 @@ describe('Connexion (e2e)', () => {
 
   describe('avec un utilisateur', () => {
     beforeEach(async () => {
-      await http().post('/premier-utilisateur').send(fiche('JD')).expect(201);
+      await http()
+        .post('/premier-utilisateur')
+        .send({ ...fiche('JD'), ConditionsAcceptees: true })
+        .expect(201);
     });
 
     it('connecte, sans distinction de casse, avec un cookie protégé', async () => {

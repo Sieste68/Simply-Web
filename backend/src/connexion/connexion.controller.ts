@@ -1,9 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
-import { CreerUtilisateurDto } from '../utilisateurs/dto/creer-utilisateur.dto';
 import type { UtilisateurPublic } from '../utilisateurs/utilisateurs.service';
 import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
+import { ConditionsService } from '../licence/conditions.service';
 import { ConnexionDto } from './dto/connexion.dto';
+import { PremierUtilisateurDto } from './dto/premier-utilisateur.dto';
 import {
   DemanderCodeDto,
   ReinitialiserMotDePasseDto,
@@ -23,6 +24,7 @@ export class ConnexionController {
     private readonly signIn: SignInService,
     private readonly tentatives: TentativesService,
     private readonly motDePasseOublie: MotDePasseOublieService,
+    private readonly conditions: ConditionsService,
   ) {}
 
   /** Indique à l'interface si elle doit imposer la création du premier utilisateur. */
@@ -37,8 +39,12 @@ export class ConnexionController {
   /** Refusé (409) dès qu'un utilisateur existe. */
   @Public()
   @Post('premier-utilisateur')
-  creerPremier(@Body() dto: CreerUtilisateurDto): Promise<UtilisateurPublic> {
-    return this.utilisateurs.creerPremier(dto);
+  creerPremier(@Body() dto: PremierUtilisateurDto): Promise<UtilisateurPublic> {
+    // Acceptation des conditions enregistrée avec l'utilisateur, dans la même transaction
+    const { ConditionsAcceptees: _acceptees, ...fiche } = dto;
+    return this.utilisateurs.creerPremier(fiche, (tx) =>
+      this.conditions.accepter(tx, fiche),
+    );
   }
 
   /** 401 avec le nombre d'essais restants, puis 429 pendant le blocage. */

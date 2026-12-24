@@ -25,8 +25,7 @@ describe('Activités (e2e)', () => {
     methode: 'get' | 'post' | 'put' | 'delete',
     chemin = '',
     corps?: object,
-  ) =>
-    http()[methode](`/activites${chemin}`).set('Cookie', cookie).send(corps);
+  ) => http()[methode](`/activites${chemin}`).set('Cookie', cookie).send(corps);
   const codes = async (requete = '') =>
     ((await agir('get', requete).expect(200)).body as { Code: string }[]).map(
       (a) => a.Code,
@@ -77,6 +76,7 @@ describe('Activités (e2e)', () => {
         Email: 'jd@exemple.fr',
         MotDePasse: 'secret',
         Confirmation: 'secret',
+        ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()

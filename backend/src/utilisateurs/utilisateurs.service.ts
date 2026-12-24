@@ -44,7 +44,11 @@ export class UtilisateursService {
   }
 
   /** Crée le premier utilisateur ; refusé dès qu'il en existe un. */
-  async creerPremier(dto: CreerUtilisateurDto): Promise<UtilisateurPublic> {
+  async creerPremier(
+    dto: CreerUtilisateurDto,
+    /** Écrit dans la même transaction (acceptation des conditions d'utilisation). */
+    apresCreation?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<UtilisateurPublic> {
     // Route publique : contrôle préalable pour ne pas calculer un hash coûteux inutilement
     if (!(await this.premierUtilisateurNecessaire())) {
       throw new ConflictException('Le premier utilisateur existe déjà');
@@ -60,10 +64,12 @@ export class UtilisateursService {
       }
 
       // Le premier utilisateur est toujours administrateur
-      return tx.xUtilisateurs.create({
+      const utilisateur = await tx.xUtilisateurs.create({
         data: { ...data, Administrateur: true },
         select: CHAMPS_PUBLICS,
       });
+      await apresCreation?.(tx);
+      return utilisateur;
     });
   }
 

@@ -93,6 +93,7 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
         Email: 'jd@exemple.fr',
         MotDePasse: 'secret',
         Confirmation: 'secret',
+        ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await connexion('secret').expect(200);
@@ -118,7 +119,9 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
       const { body } = await regler(reglages()).expect(200);
       expect(body.MotDePasse).toBeUndefined();
       expect(body.MotDePasseDefini).toBe(true);
-      const fiches = await prisma.xData.findMany();
+      const fiches = await prisma.xData.findMany({
+        where: { NOT: { XNom: "Conditions d'utilisation" } },
+      });
       expect(fiches).toHaveLength(1);
       expect(fiches[0]).toMatchObject({
         XNom: 'Messagerie',
@@ -133,7 +136,11 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
       await regler({ ...sans, NomExpediteur: 'Autre' }).expect(200);
       await regler({ ...sans, Hote: 'pirate.example' }).expect(400);
       await regler({ ...sans, Port: 2525 }).expect(400);
-      expect(await prisma.xData.count()).toBe(1);
+      expect(
+        await prisma.xData.count({
+          where: { NOT: { XNom: "Conditions d'utilisation" } },
+        }),
+      ).toBe(1);
     });
 
     it("envoie un test à l'utilisateur connecté", async () => {
@@ -163,7 +170,9 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
       await demander('jd');
       expect(smtp.messages[0].destinataires).toEqual(['jd@exemple.fr']);
       const code = codeRecu();
-      expect(JSON.stringify(await prisma.xCodes.findMany())).not.toContain(code);
+      expect(JSON.stringify(await prisma.xCodes.findMany())).not.toContain(
+        code,
+      );
       await valider(code).expect(204);
       await http().get('/utilisateurs').set('Cookie', cookie).expect(401);
       await connexion('secret').expect(401);

@@ -150,7 +150,17 @@ Sources : `Simply Assov20/Project/Sources/Methods/ZProcessDemarre.4dm` (projet),
    --lettres "…" --sortie tarif.json`. `TarifService` le lit au plus une fois par jour (une heure après un échec),
    attend 5 s au plus, rien n'est envoyé ; coupé par `VERIFICATION_MISES_A_JOUR=non`. Fichier faux, modifié ou plus
    ancien que `TARIF_INTEGRE` (`editeur.ts`, 250 €, 24/12/2026) : ignoré, tarif de l'application utilisé.
-4. Conditions d'utilisation au premier utilisateur (avec l'assistant de première ouverture).
+4. **Fait le 24/12/2026** : conditions d'utilisation. Texte dans `backend/src/licence/conditions.ts` (`VERSION_CONDITIONS`
+   = date du texte, à changer à chaque modification), adapté du `disclaimer.txt` de 4D : **à faire relire par un juriste**
+   (responsabilité limitée au prix payé pour la licence). `GET /conditions-utilisation` (public : affiché avant tout
+   compte), `GET /conditions-utilisation/acceptation` (connecté : version, date, nom). `POST /premier-utilisateur` exige
+   `ConditionsAcceptees: true` (400 sinon, rien de créé) ; l'acceptation est une fiche XData « Conditions
+   d'utilisation » (`XType` « Sécurité », `XAlpha` initiales, `XObjet` `{Version, Le, Par}`), créée dans la même
+   transaction que l'utilisateur. Module à part (`ConditionsModule`, sans dépendance : le module Licence dépend des
+   paramètres, qui dépendent de la connexion). Écran : texte défilant et case obligatoire sous le formulaire du premier
+   utilisateur ; bouton « Conditions d'utilisation » dans Paramètres, Version (texte, acceptation, avis si le texte a
+   changé depuis). Pas de nouvelle acceptation demandée quand le texte change (à décider le cas échéant). Installation
+   existante : aucune acceptation enregistrée (premier utilisateur déjà créé).
 5. Guide d'installation et passation.
 
 ## 6. Limites à accepter

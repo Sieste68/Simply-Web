@@ -4,6 +4,7 @@ import { appeler, messageErreur } from '../api';
 import { useAdministrateur } from '../connecte';
 import { ICONES } from '../icones';
 import { libelleIdentifiant, useLicence } from '../licence/licence';
+import { BoutonConditions } from '../licence/Conditions';
 
 export interface EtatVersion {
   Installee: string;
@@ -169,6 +170,9 @@ export function Version() {
           </Button>
         </div>
       )}
+      <div>
+        <BoutonConditions />
+      </div>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
         La recherche lit seulement la liste publique des versions sur le site de
         publication (GitHub), une fois par jour au plus : rien n’est envoyé.

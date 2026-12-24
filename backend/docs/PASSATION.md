@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 23/12/2026)
+# Simply Asso Web — passation (état au 24/12/2026)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -86,7 +86,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Toutes les routes exigent une connexion, sauf celles marquées `@Public()`.
 - Routes : `GET` et `POST /premier-utilisateur` (publiques), `POST /connexion`, `POST /deconnexion` (204),
   `GET /utilisateur-courant`.
-- **Premier utilisateur** : `GET` renvoie `necessaire` ; si vrai, l'interface impose la création.
+- **Premier utilisateur** : `GET` renvoie `necessaire` ; si vrai, l'interface impose la création. `POST` exige `ConditionsAcceptees: true` (conditions d'utilisation, voir licence).
   `POST` refusé (409) dès qu'un utilisateur existe ; table verrouillée contre les demandes simultanées.
 - **Inactivité** : fiche XData « Temps max identification » (type « Temps », `XEntier` en minutes), lue à chaque
   requête ; 15 minutes si la fiche est absente (5 dans 4D) ; 0 = pas de déconnexion. Contrôle dans `SessionsStore`.
@@ -700,7 +700,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Essayé le 23/12/2026 : `compose.yaml` seul dans un dossier vide (sans `.env`, étiquette `0`) ; relais HTTPS nginx à certificat auto-signé devant l'application,
   dans le pire cas (nom d'hôte d'origine non transmis) : premier utilisateur, connexion (cookie Secure), écriture acceptée par la protection CSRF.
 - Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
-- Reste à faire : licence (**`docs/ANALYSE_LICENCE.md` : décisions A à H prises le 24/12/2026 ; étapes 1 et 2 faites (clé signée Ed25519 `backend/src/licence/cle-licence.ts`, script de l'éditeur `outils/licence/licence.sh` exclu de l'image ; essai, `GET`/`PUT /licence`, lecture seule par intercepteur global et liste figée des routes permises) ; étape 3 faite (onglet Licence, bandeau, bon de commande, e-mail de commande ; éditeur confirmé ; tarif publié signé dans le dépôt public `Sieste68/simply-asso-web-tarif`, lu une fois par jour, sinon 250 € intégré) ; suite : étape 4, conditions d'utilisation au premier utilisateur et relisibles dans Paramètres, Version**), assistant de première ouverture, découpage de l'interface (1,6 Mo).
+- Reste à faire : licence (**`docs/ANALYSE_LICENCE.md` : décisions A à H prises le 24/12/2026 ; étapes 1 et 2 faites (clé signée Ed25519 `backend/src/licence/cle-licence.ts`, script de l'éditeur `outils/licence/licence.sh` exclu de l'image ; essai, `GET`/`PUT /licence`, lecture seule par intercepteur global et liste figée des routes permises) ; étape 3 faite (onglet Licence, bandeau, bon de commande, e-mail de commande ; éditeur confirmé ; tarif publié signé dans le dépôt public `Sieste68/simply-asso-web-tarif`, lu une fois par jour, sinon 250 € intégré) ; étape 4 faite (conditions d'utilisation acceptées au premier utilisateur, fiche XData « Conditions d'utilisation », relisibles dans Paramètres, Version ; texte à faire relire par un juriste) ; suite : étape 5, guide et image**), assistant de première ouverture, découpage de l'interface (1,6 Mo).
 - **En-têtes de sécurité** (faits le 23/12/2026, `src/securite/en-tetes.ts`, posés par `configurerApplication`) : sur toute réponse `nosniff`,
   `X-Frame-Options: SAMEORIGIN` (les aperçus PDF sont dans des cadres du site), `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy` ;
   données (`/api` en Docker, tout en développement) : `Cache-Control: no-store` (une route peut le remplacer) et CSP `frame-ancestors 'self'` ; interface : CSP

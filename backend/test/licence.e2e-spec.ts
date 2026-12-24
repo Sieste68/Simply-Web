@@ -130,7 +130,10 @@ describe('Licence (e2e)', () => {
     });
     await prisma.membres.deleteMany();
     await prisma.xData.deleteMany();
-    await http().post('/premier-utilisateur').send(fiche('AD')).expect(201);
+    await http()
+      .post('/premier-utilisateur')
+      .send({ ...fiche('AD'), ConditionsAcceptees: true })
+      .expect(201);
     admin = await connecter('AD');
     await http()
       .post('/utilisateurs')
@@ -382,5 +385,47 @@ describe('Licence (e2e)', () => {
       'info@association-qualisoft.eu',
     ]);
     expect(smtp.messages[0].contenu).toContain('Export comptable');
+  });
+
+  it("fait accepter les conditions d'utilisation au premier utilisateur, et les garde relisibles", async () => {
+    // Le texte se lit sans être connecté (écran du premier utilisateur)
+    const texte = await http().get('/conditions-utilisation').expect(200);
+    expect(texte.body.Version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(texte.body.Sections[0].Titre).toBe('Important');
+    expect(JSON.stringify(texte.body)).toContain(
+      'limités au prix payé pour la licence',
+    );
+
+    // Acceptation enregistrée avec le premier utilisateur (beforeEach)
+    const { body } = await http()
+      .get('/conditions-utilisation/acceptation')
+      .set('Cookie', simple)
+      .expect(200);
+    expect(body).toMatchObject({
+      Version: texte.body.Version,
+      Par: 'Jean Dupont',
+    });
+    expect(Date.now() - Date.parse(body.Le)).toBeLessThan(60_000);
+    await http().get('/conditions-utilisation/acceptation').expect(401);
+
+    // Sans acceptation : refusé, rien n'est créé
+    await prisma.xSessions.deleteMany();
+    await prisma.xUtilisateurs.deleteMany();
+    await prisma.xData.deleteMany();
+    const { ConditionsAcceptees: _oui, ...sans } = {
+      ...fiche('AD'),
+      ConditionsAcceptees: true,
+    };
+    for (const corps of [sans, { ...sans, ConditionsAcceptees: false }]) {
+      const refus = await http()
+        .post('/premier-utilisateur')
+        .send(corps)
+        .expect(400);
+      expect(JSON.stringify(refus.body)).toContain(
+        "Acceptez les conditions d'utilisation",
+      );
+    }
+    expect(await prisma.xUtilisateurs.count()).toBe(0);
+    expect(await prisma.xData.count()).toBe(0);
   });
 });
