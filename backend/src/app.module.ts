@@ -24,6 +24,7 @@ import { MembresModule } from './membres/membres.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
 import { PlateformeModule } from './plateforme/plateforme.module';
 import { GroupesModule } from './groupes/groupes.module';
+import { PreferencesModule } from './preferences/preferences.module';
 import { TransportMessagerie } from './messagerie/transport-messagerie';
 import { ParametresModule } from './parametres/parametres.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -71,6 +72,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     RepriseModule,
     PlateformeModule,
     GroupesModule,
+    PreferencesModule,
     EnvoisModule,
     SauvegardesModule,
     BureauModule,

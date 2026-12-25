@@ -7,6 +7,7 @@ import {
 import * as argon2 from 'argon2';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { fichePreferences } from '../preferences/preferences';
 import { ChangerMotDePasseDto } from './dto/changer-mot-de-passe.dto';
 import { CreerUtilisateurDto } from './dto/creer-utilisateur.dto';
 import { ModifierUtilisateurDto } from './dto/modifier-utilisateur.dto';
@@ -228,6 +229,8 @@ export class UtilisateursService {
         await tx.xUtilisateurs.delete({ where: { PK_UUID: id } });
         await tx.xSessions.deleteMany({ where: { UtilisateurUUID: id } });
         await tx.xCodes.deleteMany({ where: { UtilisateurUUID: id } });
+        // Colonnes choisies pour les impressions de listes
+        await tx.xData.deleteMany({ where: fichePreferences(id) });
       });
     } catch (erreur) {
       // Relation Restrict : l'utilisateur a encore des localisations (XLocalisations)

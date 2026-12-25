@@ -238,6 +238,12 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   `PhotoEnregistree`. Écran (`membre/sortiesMembres.ts`) : bouton « Imprimer » (liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à
   l'image ; ou annuaire avec photos, deux cartes par ligne) et « Exporter » (CSV, toutes les informations). Photos imprimées telles qu'enregistrées (non réduites : une longue liste
   peut être lourde). Tests : `test/membres.e2e-spec.ts` ; parcours `impression-membres.mjs`.
+  **Colonnes au choix** (25/12/2026, inventaire 4D n° 9 ; `LBImpressionListe`, `ZLBColonnes*` de 4D) : « Imprimer », « Liste avec colonnes au choix… » (`membre/ChoixColonnes.tsx`) :
+  27 colonnes (`COLONNES_MEMBRES` de `sortiesMembres.ts` : nom, état, photo, dates, adresse ou ses parties, contacts, pièces du dossier, rattachements, signature…), cochées
+  et ordonnées par flèches, puis Imprimer (paysage au-delà de 6 colonnes) ou Exporter (CSV des mêmes colonnes, sans la signature). Par défaut : celles de la « Liste des membres ».
+  Choix gardé **par utilisateur** (`src/preferences` : `GET`, `PUT /preferences/colonnes/:liste`, seule liste `membres` ; 60 clés au plus ; permis en lecture seule de la licence ;
+  fiche XData « Préférences de listes <id> », `XType` « Préférences », effacée avec l'utilisateur ; aucune migration). Clé inconnue d'une version à l'autre : ignorée.
+  Tableau à l'écran inchangé. Tests : `test/preferences.e2e-spec.ts` ; parcours `impression-membres.mjs`.
 - **Groupes** (25/12/2026, inventaire 4D n° 1 ; bouton « Groupes » de 4D, tables `Groupes` et `Associations` sans migration, `src/groupes`) : `GET`, `POST /groupes`,
   `PUT`, `DELETE /groupes/:id` (membres non touchés), `POST /groupes/:id/duplication` (`Nom` ; mêmes membres), `GET /groupes/:id/membres`, `POST /groupes/:id/membres` (`Membres` ;
   déjà présents, supprimés et inconnus ignorés ; `Ajoutes`), `POST /groupes/:id/membres/retrait` (`Retires`). Ouvert à tous. Nom obligatoire et unique (casse et accents ignorés,

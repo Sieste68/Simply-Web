@@ -57,6 +57,30 @@ try {
   await pdf('vues/membres-liste.pdf');
   ok('liste imprimée : titre avec le filtre, 2 lignes');
 
+  // Colonnes au choix : Ville remplace Adresse et passe en 2e, Signature ajoutée ; choix retenu ; export des mêmes colonnes
+  await page.getByRole('button', { name: 'Imprimer' }).click();
+  await page.getByRole('menuitem', { name: 'Liste avec colonnes au choix…' }).click();
+  const choix = page.getByRole('dialog', { name: 'Colonnes à imprimer ou exporter' });
+  await choix.getByText('7 colonnes retenues (paysage)').waitFor();
+  await choix.getByRole('checkbox', { name: /Adresse$/ }).uncheck();
+  await choix.getByRole('checkbox', { name: /^Ville$/ }).check();
+  await choix.getByRole('checkbox', { name: /^Signature$/ }).check();
+  for (let i = 0; i < 5; i++) await choix.getByRole('button', { name: 'Monter Ville' }).click();
+  await choix.getByText('2. Ville').waitFor();
+  await choix.getByRole('button', { name: 'Imprimer' }).click();
+  await f.locator('thead th', { hasText: 'Signature' }).waitFor({ state: 'attached' });
+  assert.deepEqual(await f.locator('thead th').allInnerTexts(), ['Nom', 'Ville', 'Téléphone / e-mail', 'Licence', 'Certificat médical', 'Assurance', "Droit à l'image", 'Signature']);
+  await pdf('vues/membres-colonnes.pdf');
+  await choix.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Imprimer' }).click();
+  await page.getByRole('menuitem', { name: 'Liste avec colonnes au choix…' }).click();
+  await choix.getByText('2. Ville').waitFor();
+  const [d2] = await Promise.all([page.waitForEvent('download'), choix.getByRole('button', { name: 'Exporter' }).click()]);
+  const entetes = readFileSync(await d2.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n')[0];
+  assert.equal(entetes, '"Nom";"Ville";"Téléphone / e-mail";"Licence";"Certificat médical";"Assurance";"Droit à l\'image"');
+  await choix.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  ok('colonnes au choix : ordre, impression, choix retenu, export des mêmes colonnes (sans la signature)');
+
   // Annuaire avec photos, après une recherche
   await page.getByLabel('Rechercher un membre').fill('mart');
   await page.locator('tbody').getByRole('button', { name: 'PETIT Tom' }).waitFor({ state: 'hidden' });

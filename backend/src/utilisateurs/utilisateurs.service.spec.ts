@@ -17,6 +17,7 @@ function prismaSimule() {
     $transaction: jest.fn(),
     xSessions: { deleteMany: jest.fn() },
     xCodes: { deleteMany: jest.fn() },
+    xData: { deleteMany: jest.fn() },
     xUtilisateurs: {
       findMany: jest.fn(),
       findUnique: jest.fn(),
@@ -112,6 +113,10 @@ describe('UtilisateursService', () => {
     await service.supprimer('A', 'B');
     expect(prisma.xUtilisateurs.delete).toHaveBeenCalledWith({
       where: { PK_UUID: 'A' },
+    });
+    // Préférences de listes effacées avec l'utilisateur
+    expect(prisma.xData.deleteMany).toHaveBeenCalledWith({
+      where: { XNom: 'Préférences de listes A', XType: 'Préférences' },
     });
   });
 

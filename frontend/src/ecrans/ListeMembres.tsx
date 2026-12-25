@@ -23,7 +23,9 @@ import { ImportMembres } from '../membre/ImportMembres';
 import { BandeauAnniversaires } from '../membre/Anniversaires';
 import { FenetreGroupes, type Groupe } from '../membre/Groupes';
 import { FenetrePublipostage } from '../membre/Publipostage';
+import { ChoixColonnes } from '../membre/ChoixColonnes';
 import {
+  exporterColonnes,
   exporterMembres,
   imprimerAnnuaire,
   imprimerListe,
@@ -65,6 +67,7 @@ export function ListeMembres() {
   const [groupes, setGroupes] = useState<Groupe[]>([]);
   const [fenetreGroupes, setFenetreGroupes] = useState(false);
   const [publipostage, setPublipostage] = useState(false);
+  const [choixColonnes, setChoixColonnes] = useState(false);
   const { message } = App.useApp();
 
   /** Filtre, recherche et groupe de la liste affichée, tels que le serveur les attend. */
@@ -99,7 +102,10 @@ export function ListeMembres() {
   }, []);
 
   /** Impression ou export de la liste affichée (filtre et recherche), toutes pages. */
-  const sortir = async (action: 'liste' | 'annuaire' | 'export') => {
+  const sortir = async (
+    action: 'liste' | 'annuaire' | 'export',
+    colonnes?: string[],
+  ) => {
     setSortie(true);
     try {
       const details = await lireDetails(selection);
@@ -108,8 +114,12 @@ export function ListeMembres() {
         return;
       }
       const titre = `${action === 'annuaire' ? 'Annuaire' : 'Liste'} des membres : ${description}`;
-      if (action === 'export') exporterMembres(details);
-      else if (action === 'liste') await imprimerListe(details, titre);
+      if (action === 'export')
+        colonnes
+          ? exporterColonnes(details, colonnes)
+          : exporterMembres(details);
+      else if (action === 'liste')
+        await imprimerListe(details, titre, colonnes);
       else await imprimerAnnuaire(details, titre);
     } catch (e) {
       message.error(messageErreur(e));
@@ -180,9 +190,13 @@ export function ListeMembres() {
             menu={{
               items: [
                 { key: 'liste', label: 'Liste des membres' },
+                { key: 'colonnes', label: 'Liste avec colonnes au choix…' },
                 { key: 'annuaire', label: 'Annuaire avec photos' },
               ],
-              onClick: ({ key }) => void sortir(key as 'liste' | 'annuaire'),
+              onClick: ({ key }) =>
+                key === 'colonnes'
+                  ? setChoixColonnes(true)
+                  : void sortir(key as 'liste' | 'annuaire'),
             }}
           >
             <Button icon={ICONES.imprimer} loading={sortie}>
@@ -325,6 +339,13 @@ export function ListeMembres() {
             void chargerGroupes();
             setVersion((v) => v + 1);
           }}
+        />
+      )}
+      {choixColonnes && (
+        <ChoixColonnes
+          surFermeture={() => setChoixColonnes(false)}
+          surImprimer={(cles) => sortir('liste', cles)}
+          surExporter={(cles) => sortir('export', cles)}
         />
       )}
       {publipostage && (
