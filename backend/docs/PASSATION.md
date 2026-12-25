@@ -716,7 +716,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 ## Assistant de première ouverture (fait le 25/12/2026, `src/assistant`, `frontend/src/assistant`)
 - Lire `docs/ANALYSE_ASSISTANT.md` (4D : formulaire `wizard`, 6 pages ; décisions A à D du 25/12/2026, toutes selon la recommandation).
 - Ouvert après la création du premier utilisateur, puis à chaque connexion d'un administrateur tant qu'il n'est ni terminé ni écarté ; jamais pour les
-  autres. Installation existante (association déjà nommée, pas de fiche « Assistant ») : rien ne s'ouvre. Aucune étape obligatoire. Relance : Paramètres, Version.
+  autres. Installation existante (association déjà nommée, pas de fiche « Assistant ») : rien ne s'ouvre. Seul le **nom de l'association est obligatoire**
+  (demande du 25/12/2026) : pas d'étape au-delà d'Association sans lui, `PUT /assistant` `termine` ou `ecarte` refusé (409) ; la croix reste permise. Relance : Paramètres, Version.
 - Étapes : Bienvenue, Association, Logo, Facturation, Modules, Messagerie, Sauvegardes, Fin (manques, phrase des sauvegardes, clé de chiffrement, essai).
   Écrans des Paramètres réutilisés tels quels ; **un nouvel écran construit sur `Formulaire` signale aussi sa saisie à l'assistant** (contexte `SuiviSaisie`).
 

@@ -1,7 +1,7 @@
 import { Alert, App, Button, Flex, Modal, Spin, Steps, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { appeler, messageErreur } from '../api';
+import { appeler, ErreurApi, messageErreur } from '../api';
 import { ICONES } from '../icones';
 import { Association } from '../parametres/Association';
 import { Facturation } from '../parametres/Facturation';
@@ -18,6 +18,15 @@ interface EtatPublic {
   AOuvrir: boolean;
   Etat: EtatAssistant | null;
 }
+
+/** Rang de l'étape Association : le nom de l'association est obligatoire pour aller au-delà. */
+const ETAPE_ASSOCIATION = 1;
+
+/** Nom enregistré (pas celui en cours de saisie) ; vide si la lecture échoue. */
+const nomEnregistre = () =>
+  appeler<{ Nom: string }>('GET', '/parametres/association')
+    .then((a) => a.Nom.trim())
+    .catch(() => '');
 
 interface Etape {
   titre: string;
@@ -88,7 +97,22 @@ export function Assistant({
   const aller = (numero: number) =>
     quitterEtape(() => {
       setModifie(false);
-      setEtape(numero);
+
+      if (numero <= ETAPE_ASSOCIATION) {
+        setEtape(numero);
+        return;
+      }
+
+      void nomEnregistre().then((nom) => {
+        if (nom) {
+          setEtape(numero);
+        } else {
+          message.warning(
+            'Le nom de l’association est obligatoire : saisissez-le et enregistrez-le.',
+          );
+          setEtape(ETAPE_ASSOCIATION);
+        }
+      });
     });
 
   const changerEtat = (Etat: EtatAssistant, avis: string) =>
@@ -99,7 +123,13 @@ export function Assistant({
           message.success(avis);
           fermer();
         })
-        .catch((e: unknown) => message.error(messageErreur(e)))
+        .catch((e: unknown) => {
+          message.error(messageErreur(e));
+          // Nom de l'association absent : retour à son étape
+          if (e instanceof ErreurApi && e.statut === 409) {
+            setEtape(ETAPE_ASSOCIATION);
+          }
+        })
         .finally(() => setEnvoi(false));
     });
 
@@ -108,7 +138,7 @@ export function Assistant({
     {
       titre: 'Association',
       contenu: (
-        <Section texte="Nom, adresse et identifiants de l'association : ils figurent sur les factures, les devis et les reçus fiscaux.">
+        <Section texte="Le nom de l'association est obligatoire. Adresse et identifiants : ils figurent sur les factures, les devis et les reçus fiscaux.">
           <Association />
         </Section>
       ),
@@ -241,14 +271,15 @@ function Bienvenue() {
         messagerie et les sauvegardes.
       </Typography.Paragraph>
       <Typography.Paragraph>
-        Chaque étape s’enregistre avec son bouton <b>Enregistrer</b>. Aucune
-        n’est obligatoire : passez celles qui ne vous concernent pas encore.
-        Tout reste modifiable à tout moment dans <b>Paramètres</b>.
+        Chaque étape s’enregistre avec son bouton <b>Enregistrer</b>. Seul le
+        nom de l’association est obligatoire : passez les étapes qui ne vous
+        concernent pas encore. Tout reste modifiable à tout moment dans{' '}
+        <b>Paramètres</b>.
       </Typography.Paragraph>
       <Typography.Paragraph type="secondary">
         Fermé par la croix, l’assistant revient à votre prochaine connexion. «
-        Ne plus afficher » le ferme pour de bon ; il se relance depuis
-        Paramètres, Version.
+        Ne plus afficher » le ferme pour de bon, une fois le nom de
+        l’association enregistré ; il se relance depuis Paramètres, Version.
       </Typography.Paragraph>
     </Flex>
   );

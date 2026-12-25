@@ -118,9 +118,21 @@ describe('Assistant de première ouverture (e2e)', () => {
     expect((await etat(us)).AOuvrir).toBe(false);
   });
 
+  it('exige le nom de l’association pour terminer ou écarter', async () => {
+    const { ad } = await deuxUtilisateurs();
+    await etat(ad);
+    for (const Etat of ['termine', 'ecarte']) {
+      const { body } = await changer(ad, Etat).expect(409);
+      expect(body.message).toContain('nom de l');
+    }
+    expect((await etat(ad)).Etat).toBe('en-cours');
+    await changer(ad, 'en-cours').expect(200);
+  });
+
   it('ne s’ouvre plus une fois terminé ou écarté ; se relance', async () => {
     const { ad, us } = await deuxUtilisateurs();
     await etat(ad);
+    await nommer(ad, 'Club du Lavoir');
     expect((await changer(ad, 'termine').expect(200)).body).toMatchObject({
       AOuvrir: false,
       Etat: 'termine',

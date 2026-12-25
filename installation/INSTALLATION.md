@@ -163,7 +163,8 @@ navigateur.
 Ajoutez la page aux favoris, puis **créez le premier utilisateur**. Lisez les conditions d'utilisation affichées
 sous le formulaire et cochez la case pour les accepter au nom de l'association (voir « Licence et période d'essai »).
 Un assistant s'ouvre ensuite pour les premiers réglages (association, logo, facturation, rubriques, messagerie,
-sauvegardes) ; chaque étape peut être passée et tout reste modifiable dans **Paramètres**.
+sauvegardes) : seul le nom de l'association est obligatoire, les autres étapes peuvent être passées, et tout reste
+modifiable dans **Paramètres**.
 
 > **Sans avertissement, et depuis l'extérieur** : il faut un nom (par exemple fourni gratuitement par
 > Synology : Panneau de configuration, Accès externe, DDNS) et un certificat Let's Encrypt (Panneau de

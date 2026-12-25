@@ -59,7 +59,9 @@ Aucune migration.
 - A : ouvert après la création du premier utilisateur, puis à chaque connexion d'un administrateur tant qu'il n'est ni
   terminé ni écarté.
 - B : pas ouvert sur une installation dont l'association a déjà un nom.
-- C : aucune étape obligatoire, l'étape Fin liste ce qui manque.
+- C : aucune étape obligatoire, l'étape Fin liste ce qui manque. **Changé le 25/12/2026 (demande de l'utilisateur) : le nom de
+  l'association est obligatoire** : pas d'étape au-delà d'Association sans nom enregistré ; « Terminer » et « Ne plus afficher »
+  refusés sans lui (409 du serveur, retour à l'étape Association) ; la croix reste permise (l'assistant revient à la connexion suivante).
 - D : bouton « Relancer l'assistant » dans Paramètres, Version (administrateurs).
 
 A et B ensemble : à la première ouverture, la fiche `Assistant` est créée « en cours ». Ensuite, seul son état compte

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   CleFiche,
   FichesXDataService,
@@ -53,6 +53,16 @@ export class AssistantService {
     Etat: EtatAssistant,
     connecte: UtilisateurPublic,
   ): Promise<EtatPublic> {
+    // Nom de l'association obligatoire (demande du 25/12/2026) : l'assistant ne se ferme pas pour de bon sans lui
+    if (
+      Etat !== 'en-cours' &&
+      !(await this.parametres.lireAssociation()).Nom.trim()
+    ) {
+      throw new ConflictException(
+        "Le nom de l'association est obligatoire : saisissez-le et enregistrez-le à l'étape Association.",
+      );
+    }
+
     await this.ecrire(Etat, connecte);
     return this.etat(connecte);
   }
