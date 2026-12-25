@@ -12,6 +12,8 @@ export const TYPES: Record<number, string> = {
 };
 
 export const TYPE_AVOIR = 381;
+/** Facture ordinaire (ni avoir, ni facture d'acompte). */
+export const TYPE_FACTURE = 380;
 
 export const STATUT_PAYEE = 4;
 export const STATUT_ANNULEE = 5;

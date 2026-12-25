@@ -22,6 +22,7 @@ import { EnvoisModule } from './envois/envois.module';
 import { FacturesModule } from './factures/factures.module';
 import { MembresModule } from './membres/membres.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
+import { PlateformeModule } from './plateforme/plateforme.module';
 import { TransportMessagerie } from './messagerie/transport-messagerie';
 import { ParametresModule } from './parametres/parametres.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -67,6 +68,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     DonsModule,
     ClotureModule,
     RepriseModule,
+    PlateformeModule,
     EnvoisModule,
     SauvegardesModule,
     BureauModule,

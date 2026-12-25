@@ -61,6 +61,46 @@ const nature = (m: Mouvement) =>
         ? 'Remboursement'
         : 'Recette';
 
+interface SoldeCaisse {
+  DateDepart: string;
+  SoldeDepart: number;
+  Recettes: number;
+  Depenses: number;
+  Solde: number;
+  Au: string;
+}
+
+/**
+ * Argent disponible : solde de départ (Paramètres, Facturation) + recettes − dépenses depuis, quels que soient
+ * les filtres. Rien sans solde de départ. Relu à chaque rechargement de la liste.
+ */
+function SoldeDisponible({ lignes }: { lignes: Mouvement[] }) {
+  const [solde, setSolde] = useState<SoldeCaisse | null>(null);
+
+  useEffect(() => {
+    appeler<{ Solde: SoldeCaisse | null }>('GET', '/caisse/solde')
+      .then(({ Solde }) => setSolde(Solde))
+      .catch(() => setSolde(null));
+  }, [lignes]);
+
+  if (!solde) return null;
+  return (
+    <Statistic
+      title={
+        <span
+          title={`Solde de départ au ${dateFr(solde.DateDepart)} : ${formaterEuros(solde.SoldeDepart)} ; depuis : recettes ${formaterEuros(solde.Recettes)}, dépenses ${formaterEuros(solde.Depenses)}. Tous les mouvements, quels que soient les filtres.`}
+        >
+          Solde au {dateFr(solde.Au)}
+        </span>
+      }
+      value={solde.Solde}
+      formatter={() => formaterEuros(solde.Solde)}
+      styles={{ content: { fontSize: 20 } }}
+      style={{ borderInlineStart: '1px solid #d9d9d9', paddingInlineStart: 24 }}
+    />
+  );
+}
+
 type Fenetre =
   | { genre: 'saisie'; mouvement?: Partial<Mouvement> }
   | {
@@ -225,6 +265,7 @@ export function ListeCaisse() {
             styles={{ content: { fontSize: 20 } }}
           />
         ))}
+        <SoldeDisponible lignes={lignes} />
       </Flex>
       <Table<Mouvement>
         rowKey="PK_UUID"

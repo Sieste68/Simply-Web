@@ -24,6 +24,7 @@ import type {
   CorrectionCaisse,
   Mouvement,
   MouvementListe,
+  SoldeCaisse,
 } from './caisse.service';
 import { CaisseService } from './caisse.service';
 import {
@@ -58,6 +59,12 @@ export class CaisseController {
   @Get()
   lister(@Query() dto: ListerCaisseDto): Promise<MouvementListe[]> {
     return this.service.lister(dto);
+  }
+
+  /** Solde au jour, depuis le solde de départ ; null s'il n'est pas saisi. */
+  @Get('solde')
+  async solde(): Promise<{ Solde: SoldeCaisse | null }> {
+    return { Solde: await this.service.solde() };
   }
 
   /** Mouvements modifiés ou retirés, du plus récent au plus ancien. */

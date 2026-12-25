@@ -1,4 +1,13 @@
-import { Col, Form, Input, InputNumber, Radio, Row } from 'antd';
+import {
+  Alert,
+  Checkbox,
+  Col,
+  Form,
+  Input,
+  InputNumber,
+  Radio,
+  Row,
+} from 'antd';
 import { useEffect } from 'react';
 import { appeler } from '../api';
 import { ChampDate } from '../dates';
@@ -21,6 +30,7 @@ const PAR_DEFAUT: Saisie = {
   DateDebut: null,
   DateFin: null,
   Duree: 1,
+  CotisationRecu: false,
 };
 
 export function FenetreActivite({
@@ -138,6 +148,22 @@ export function FenetreActivite({
           <Nombre name="Duree" label="Quantité" max={1_000_000} decimales={0} />
         </Col>
       </Row>
+      <Form.Item name="CotisationRecu" valuePropName="checked">
+        <Checkbox>Cotisation ouvrant droit à reçu fiscal</Checkbox>
+      </Form.Item>
+      <Form.Item noStyle dependencies={['CotisationRecu']}>
+        {({ getFieldValue }) =>
+          getFieldValue('CotisationRecu') && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              title="Seulement si la cotisation ne donne aucune contrepartie réelle"
+              description="Cours, accès aux activités, licence sportive ou séjour sont des contreparties : pas de reçu fiscal. Un titre honorifique (membre bienfaiteur) n'en est pas une. Un reçu délivré à tort expose l'association à une amende : en cas de doute, demandez à un comptable. La facture payée de cette cotisation pourra alors donner un reçu fiscal."
+            />
+          )
+        }
+      </Form.Item>
     </FenetreSaisie>
   );
 }

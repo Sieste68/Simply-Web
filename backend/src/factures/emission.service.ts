@@ -1,4 +1,5 @@
 import { CleSceauxService } from '../sceaux/cle-sceaux.service';
+import { exigerSansDonCotisation } from './cotisation-verrou';
 import {
   ConflictException,
   Injectable,
@@ -308,6 +309,7 @@ export class EmissionService {
     await this.toutOuRien(async (tx, publier) => {
       const facture = await this.verrouiller(tx, id);
       exigerAnnulable(facture);
+      await exigerSansDonCotisation(tx, id);
 
       if (recuCentimes(facture) !== enCentimes(dto.ARembourser)) {
         throw new ConflictException(

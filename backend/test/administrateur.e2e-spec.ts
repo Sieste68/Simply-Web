@@ -114,6 +114,8 @@ describe('Administrateur (e2e)', () => {
       ['put', '/parametres/inactivite', { Minutes: 15 }],
       ['put', '/parametres/messagerie', {}],
       ['post', '/parametres/messagerie/test', {}],
+      ['put', '/parametres/plateforme', {}],
+      ['post', '/parametres/plateforme/test', {}],
       ['put', '/parametres/recus-fiscaux', {}],
       ['delete', '/parametres/images/logo', undefined],
       ['post', '/parametres/sauvegardes/maintenant', {}],

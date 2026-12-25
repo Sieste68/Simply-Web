@@ -30,6 +30,8 @@ export interface Activite {
   /** Motif d'exonération ; vide si le taux s'applique. */
   MotifTVA: string;
   Prestation: boolean;
+  /** Cotisation ouvrant droit à reçu fiscal (choix de l'association : aucune contrepartie réelle). */
+  CotisationRecu: boolean;
   DateDebut: string | null;
   DateFin: string | null;
   Duree: number;
@@ -44,10 +46,7 @@ export class ActivitesService {
     private readonly parametres: ParametresService,
   ) {}
 
-  async lister({
-    filtre,
-    recherche,
-  }: ListerActivitesDto): Promise<Activite[]> {
+  async lister({ filtre, recherche }: ListerActivitesDto): Promise<Activite[]> {
     const conditions: Prisma.ActivitesWhereInput[] = [];
 
     if (filtre === 'avenir') {
@@ -208,6 +207,9 @@ function preparer(dto: ActiviteDto) {
     DateDebut,
     DateFin,
     Prestation: !DateDebut && !DateFin,
+    ...(dto.CotisationRecu !== undefined && {
+      CotisationRecu: dto.CotisationRecu,
+    }),
   };
 }
 

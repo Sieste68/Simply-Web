@@ -6,19 +6,13 @@ import {
   Grid,
   Layout,
   Menu,
+  Spin,
   Typography,
 } from 'antd';
-import { useCallback, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { ICONES } from '../icones';
-import { ListeActivites } from '../activites/ListeActivites';
-import { ListeBureau } from '../bureau/ListeBureau';
-import { ListeCaisse } from '../caisse/ListeCaisse';
-import { ListeDons } from '../dons/ListeDons';
-import { ListeDevis } from '../devis/ListeDevis';
-import { ListeFactures } from '../factures/ListeFactures';
 import { useInactivite } from '../inactivite';
 import { useOptions } from '../options';
-import { Parametres } from '../parametres/Parametres';
 import { PostIt } from '../postit/PostIt';
 import { useAvisVersion } from '../parametres/Version';
 import { Assistant } from '../assistant/Assistant';
@@ -26,8 +20,36 @@ import { BandeauLicence } from '../licence/BandeauLicence';
 import { useLicence } from '../licence/licence';
 import { Connecte } from '../connecte';
 import type { Utilisateur } from '../types';
-import { ListeMembres } from './ListeMembres';
-import { ListeUtilisateurs } from './ListeUtilisateurs';
+import { differe } from '../differe';
+
+// Rubriques chargées à leur première ouverture : la page d'accueil se charge plus vite
+const ListeActivites = differe(() =>
+  import('../activites/ListeActivites').then((m) => m.ListeActivites),
+);
+const ListeBureau = differe(() =>
+  import('../bureau/ListeBureau').then((m) => m.ListeBureau),
+);
+const ListeCaisse = differe(() =>
+  import('../caisse/ListeCaisse').then((m) => m.ListeCaisse),
+);
+const ListeDons = differe(() =>
+  import('../dons/ListeDons').then((m) => m.ListeDons),
+);
+const ListeDevis = differe(() =>
+  import('../devis/ListeDevis').then((m) => m.ListeDevis),
+);
+const ListeFactures = differe(() =>
+  import('../factures/ListeFactures').then((m) => m.ListeFactures),
+);
+const Parametres = differe(() =>
+  import('../parametres/Parametres').then((m) => m.Parametres),
+);
+const ListeMembres = differe(() =>
+  import('./ListeMembres').then((m) => m.ListeMembres),
+);
+const ListeUtilisateurs = differe(() =>
+  import('./ListeUtilisateurs').then((m) => m.ListeUtilisateurs),
+);
 
 const MENU = [
   { key: 'membres', label: 'Membres', icon: ICONES.membres },
@@ -170,26 +192,34 @@ export function Cadre({
         <BandeauLicence etat={licence} ouvrir={ouvrirLicence} />
         <Connecte.Provider value={utilisateur}>
           <Assistant utilisateur={utilisateur} surFermeture={relireOptions} />
-          {rubrique === 'membres' && <ListeMembres />}
-          {rubrique === 'activites' && <ListeActivites />}
-          {rubrique === 'devis' && <ListeDevis />}
-          {rubrique === 'factures' && <ListeFactures />}
-          {rubrique === 'caisse' && <ListeCaisse />}
-          {rubrique === 'dons' && <ListeDons />}
-          {rubrique === 'bureau' && <ListeBureau />}
-          {rubrique === 'utilisateurs' && (
-            <ListeUtilisateurs
-              connecte={utilisateur}
-              surModification={surModification}
-            />
-          )}
-          {rubrique === 'parametres' && (
-            <Parametres
-              key={onglet?.ouverture}
-              utilisateur={utilisateur}
-              onglet={onglet?.cle}
-            />
-          )}
+          <Suspense
+            fallback={
+              <Flex justify="center" style={{ padding: 48 }}>
+                <Spin />
+              </Flex>
+            }
+          >
+            {rubrique === 'membres' && <ListeMembres />}
+            {rubrique === 'activites' && <ListeActivites />}
+            {rubrique === 'devis' && <ListeDevis />}
+            {rubrique === 'factures' && <ListeFactures />}
+            {rubrique === 'caisse' && <ListeCaisse />}
+            {rubrique === 'dons' && <ListeDons />}
+            {rubrique === 'bureau' && <ListeBureau />}
+            {rubrique === 'utilisateurs' && (
+              <ListeUtilisateurs
+                connecte={utilisateur}
+                surModification={surModification}
+              />
+            )}
+            {rubrique === 'parametres' && (
+              <Parametres
+                key={onglet?.ouverture}
+                utilisateur={utilisateur}
+                onglet={onglet?.cle}
+              />
+            )}
+          </Suspense>
         </Connecte.Provider>
       </Layout.Content>
     </Layout>

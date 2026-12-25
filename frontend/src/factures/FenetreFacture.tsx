@@ -7,6 +7,8 @@ import { cheminPdf, confirmerEmission } from './emission';
 import { AcomptesDeduits } from './AcomptesDeduits';
 import { AnnulerFacture, LiensAvoir } from './Avoir';
 import { BoutonEnvoi } from './Envoi';
+import { RecuCotisation } from './RecuCotisation';
+import { useOptions } from '../options';
 import { FenetreReglement, nommer, Reglements } from './Reglements';
 import { LignesFacture } from './LignesFacture';
 import {
@@ -24,6 +26,7 @@ import {
   STATUT_EMISE,
   STATUT_PAYEE,
   TYPE_AVOIR,
+  TYPE_FACTURE,
   TYPES,
 } from './statuts';
 
@@ -96,6 +99,7 @@ export function FenetreFacture({
   };
 
   const emise = facture !== undefined && facture.Statut >= STATUT_EMISE;
+  const options = useOptions();
 
   /** Sans changer `version` : une saisie en cours dans le formulaire est gardée. */
   const changerReglements = (aJour: FicheFacture) => {
@@ -167,6 +171,9 @@ export function FenetreFacture({
                 titre={titre}
               />
             )}
+            {facture.Type === TYPE_FACTURE &&
+              facture.Statut === STATUT_PAYEE &&
+              options?.DonActif && <RecuCotisation facture={facture.PK_UUID} />}
             {facture.Type !== TYPE_AVOIR && facture.Statut < STATUT_ANNULEE && (
               <AnnulerFacture
                 facture={facture}

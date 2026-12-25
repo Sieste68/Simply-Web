@@ -25,6 +25,7 @@ const PERMISES = [
   'POST mot-de-passe-oublie/valider',
   'POST parametres/cle-sceaux',
   'POST parametres/messagerie/test',
+  'POST parametres/plateforme/test',
   'POST parametres/sauvegardes/restauration',
   'POST parametres/sauvegardes/restauration/controle',
   'POST parametres/sauvegardes/restauration/depot',
@@ -42,6 +43,7 @@ const PERMISES = [
   'PUT parametres/inactivite',
   'PUT parametres/lettres-types',
   'PUT parametres/messagerie',
+  'PUT parametres/plateforme',
   'PUT parametres/options',
   'PUT parametres/recus-fiscaux',
 ];

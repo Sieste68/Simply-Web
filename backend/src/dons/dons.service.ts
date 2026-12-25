@@ -51,6 +51,8 @@ export interface Don extends Details {
   /** Numéro du don, différent de celui du reçu fiscal. */
   ID_Don: string;
   MembreUUID: string | null;
+  /** Don venu de la cotisation de cette facture (reçu fiscal d'une cotisation) ; il ne se modifie pas. */
+  FactureUUID: string | null;
   Entreprise: boolean;
   Civilite: string;
   Nom: string;
@@ -181,6 +183,12 @@ export class DonsService {
 
     return this.prisma.$transaction(async (tx) => {
       const { avant, ligne, lie } = await verrouiller(tx, id);
+
+      if (ligne.FactureUUID) {
+        throw new ConflictException(
+          "Ce don vient de la cotisation d'une facture : le retirer, puis le préparer de nouveau depuis la facture",
+        );
+      }
 
       // Un membre supprimé depuis a perdu son lien : rien à exiger s'il ne change pas
       if (dto.MembreUUID !== ligne.MembreUUID) {
@@ -373,7 +381,10 @@ async function exigerMembre(
   }
 }
 
-async function numeroSuivant(tx: Prisma.TransactionClient): Promise<string> {
+/** Numéro du prochain don ; à appeler sous le verrou « Dons/numero ». */
+export async function numeroSuivant(
+  tx: Prisma.TransactionClient,
+): Promise<string> {
   const [{ dernier }] = await tx.$queryRaw<{ dernier: number }[]>`
     SELECT GREATEST(
       (SELECT MAX("ID_Don"::int) FROM "Donateurs" WHERE "ID_Don" COLLATE "C" ~ '^[0-9]{1,9}$'),
@@ -494,6 +505,7 @@ function publier(
     PK_UUID: l.PK_UUID,
     ID_Don: l.ID_Don,
     MembreUUID: l.MembreUUID,
+    FactureUUID: l.FactureUUID,
     Entreprise: l.Entreprise,
     Civilite: l.Civilite,
     Nom: l.Nom,

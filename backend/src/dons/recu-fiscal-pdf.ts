@@ -60,6 +60,11 @@ export interface ContenuRecuParticulier extends Commun {
   Detail: string;
   /** Vide si aucun don n'est en numéraire. */
   Paiements: Exclude<FormeVersement, 'autre'>[];
+  /**
+   * Paiements sans case sur le modèle (chèques-vacances, coupons sport… d'une cotisation), écrits en clair ;
+   * absent sinon (reçus émis avant le 25/12/2026 compris).
+   */
+  PaiementsAutres?: string;
 }
 
 export type FormeVersement = 'especes' | 'cheque' | 'virement' | 'autre';
@@ -170,6 +175,9 @@ function particulier(d: Dessin, r: ContenuRecuParticulier): void {
     [r.Paiements.includes('cheque'), 'Chèque'],
     [r.Paiements.includes('virement'), 'Virement, prélèvement, carte bancaire'],
   ]);
+  if (r.PaiementsAutres) {
+    d.champ('Autre mode de versement', r.PaiementsAutres);
+  }
   d.signature(r);
   d.renvois([
     '(5) Pour les dons de titres de sociétés cotées et les dons en nature, mentionnez la valeur du don.',

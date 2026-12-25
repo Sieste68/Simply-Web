@@ -163,6 +163,23 @@ export class ModifierFacturationDto {
   /** Taux d'une nouvelle activité ; doit faire partie de TauxTVA. */
   @IsNumber({ maxDecimalPlaces: 2 })
   TauxTVADefaut: number;
+
+  /** Argent disponible au début du jour DateSoldeDepart (négatif permis : découvert). Absent : inchangé. */
+  @IsOptional()
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Le solde de départ a plus de 2 décimales' },
+  )
+  @Min(-999999999.99)
+  @Max(999999999.99)
+  SoldeDepart?: number;
+
+  /** AAAA-MM-JJ ; vide : pas de solde de départ. Absent : inchangé. */
+  @IsOptional()
+  @Matches(/^(\d{4}-\d{2}-\d{2})?$/, {
+    message: 'La date du solde de départ est incorrecte',
+  })
+  DateSoldeDepart?: string;
 }
 
 export class ModifierOptionsDto {

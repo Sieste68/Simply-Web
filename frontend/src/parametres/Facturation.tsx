@@ -10,9 +10,11 @@ import {
   Radio,
   Row,
   Select,
+  Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { ChampDate } from '../dates';
 import { ICONES } from '../icones';
 import { formaterTaux, MOTIFS_EXONERATION } from '../taux';
 import { Formulaire } from './Formulaire';
@@ -29,6 +31,8 @@ interface Saisie {
   MotifExoneration: string;
   TauxTVA: number[];
   TauxTVADefaut: number;
+  SoldeDepart: number;
+  DateSoldeDepart: string | null;
 }
 
 /** Codes des virements : l'IBAN sera exigé à l'émission d'une facture. */
@@ -59,8 +63,17 @@ export function Facturation() {
       surEnregistrement={() => setVersion((v) => v + 1)}
       lire={(reponse) => {
         const fiche = reponse as Saisie;
-        return { ...fiche, IBAN: fiche.IBAN.replace(/(.{4})(?=.)/g, '$1 ') };
+        return {
+          ...fiche,
+          IBAN: fiche.IBAN.replace(/(.{4})(?=.)/g, '$1 '),
+          DateSoldeDepart: fiche.DateSoldeDepart || null,
+        };
       }}
+      preparer={(saisie) => ({
+        ...saisie,
+        SoldeDepart: saisie.SoldeDepart ?? 0,
+        DateSoldeDepart: saisie.DateSoldeDepart ?? '',
+      })}
     >
       {() => (
         <>
@@ -145,6 +158,36 @@ export function Facturation() {
                 label="Couverture de l'assurance"
               >
                 <Input maxLength={255} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Typography.Title level={2} style={{ fontSize: 16 }}>
+            Solde de départ de la caisse
+          </Typography.Title>
+          <Typography.Paragraph type="secondary">
+            Argent disponible (banque et espèces réunies) au début d'un jour
+            choisi. La caisse affiche alors le solde du jour : ce montant, plus
+            les recettes, moins les dépenses enregistrées depuis ce jour-là
+            (compris). Laissez la date vide pour ne pas afficher de solde.
+          </Typography.Paragraph>
+          <Row gutter={16}>
+            <Col xs={24} sm={12}>
+              <ChampDate name="DateSoldeDepart" label="Au début du" />
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="SoldeDepart"
+                label="Solde de départ"
+                extra="Négatif en cas de découvert."
+              >
+                <InputNumber<number>
+                  precision={2}
+                  decimalSeparator=","
+                  min={-999999999.99}
+                  max={999999999.99}
+                  suffix="€"
+                  style={{ width: '100%' }}
+                />
               </Form.Item>
             </Col>
           </Row>

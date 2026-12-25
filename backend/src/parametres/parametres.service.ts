@@ -5,6 +5,7 @@ import {
   ModifierLettresTypesDto,
   ModifierOptionsDto,
 } from './dto/parametres.dto';
+import { aujourdhui, lireDate } from '../membres/membres.regles';
 import { CleFiche, FichesXDataService } from './fiches-xdata.service';
 import {
   calculerNumTVA,
@@ -59,6 +60,9 @@ export const FACTURATION_PAR_DEFAUT: Facturation = {
   // Taux français en vigueur (absents de 4D, où le taux se saisit sur chaque activité)
   TauxTVA: [20, 10, 5.5, 2.1, 0],
   TauxTVADefaut: 20,
+  // Solde de départ de la caisse (absent de 4D) : aucun tant que la date est vide
+  SoldeDepart: 0,
+  DateSoldeDepart: '',
 };
 
 export const OPTIONS_PAR_DEFAUT: Options = {
@@ -143,7 +147,31 @@ export class ParametresService {
       );
     }
 
-    await this.fiches.ecrireObjet(FACTURATION, { ...dto, TauxTVA });
+    // Solde de départ : absent de la requête = inchangé
+    const avant = await this.lireFacturation();
+    const DateSoldeDepart = dto.DateSoldeDepart ?? avant.DateSoldeDepart;
+    const SoldeDepart = dto.SoldeDepart ?? avant.SoldeDepart;
+
+    if (DateSoldeDepart) {
+      if (!lireDate(DateSoldeDepart)) {
+        throw new BadRequestException(
+          "La date du solde de départ n'existe pas",
+        );
+      }
+
+      if (DateSoldeDepart > aujourdhui()) {
+        throw new BadRequestException(
+          'La date du solde de départ ne peut pas être dans le futur',
+        );
+      }
+    }
+
+    await this.fiches.ecrireObjet(FACTURATION, {
+      ...dto,
+      TauxTVA,
+      SoldeDepart,
+      DateSoldeDepart,
+    });
     return this.lireFacturation();
   }
 

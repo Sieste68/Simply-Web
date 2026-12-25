@@ -206,6 +206,7 @@ model Activites {
   DateDebut DateTime? @db.Date // date nulle 4D -> NULL
   DateFin DateTime? @db.Date // date nulle 4D -> NULL
   Duree Int @default(0)
+  CotisationRecu Boolean @default(false) // propre à Simply Web : cotisation sans contrepartie, ouvrant droit à reçu fiscal (à conserver si le schéma est régénéré)
   allParticipations Participations[] @relation("Participations_ActiviteUUID")
 }
 
@@ -314,9 +315,11 @@ model Donateurs {
   Entreprise Boolean @default(false) // propre à Simply Web : `Nom` est alors la dénomination (à conserver si le schéma est régénéré)
   MembreUUID String? @db.Char(32) // propre à Simply Web : membre donateur, vidé s'il est supprimé (à conserver si le schéma est régénéré)
   RecuUUID String? @db.Char(32) // propre à Simply Web : reçu fiscal en vigueur, vidé s'il est annulé (à conserver si le schéma est régénéré)
+  FactureUUID String? @db.Char(32) // propre à Simply Web : facture dont la cotisation a donné ce don (reçu fiscal d'une cotisation) (à conserver si le schéma est régénéré)
 
   @@index([MembreUUID])
   @@index([RecuUUID])
+  @@index([FactureUUID])
 }
 
 // Table propre à Simply Web (absente de 4D) : reçus fiscaux des dons, à conserver si le schéma est régénéré

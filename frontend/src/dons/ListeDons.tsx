@@ -309,7 +309,18 @@ export function ListeDons() {
             title: 'Nature',
             render: (_, d) => (
               <>
-                <div>{libelleNature(d.Nature)}</div>
+                <div>
+                  {libelleNature(d.Nature)}
+                  {d.FactureUUID && (
+                    <Tag
+                      color="purple"
+                      style={{ marginInlineStart: 8 }}
+                      title={d.Detail}
+                    >
+                      Cotisation
+                    </Tag>
+                  )}
+                </div>
                 <Typography.Text type="secondary">
                   {[d.TypePaiement, d.NumeroCheque].filter(Boolean).join(' ')}
                 </Typography.Text>
@@ -336,7 +347,16 @@ export function ListeDons() {
               d.Annule ? (
                 <Tag color="red">Annulé</Tag>
               ) : !d.Mouvement ? (
-                <Typography.Text type="secondary">-</Typography.Text>
+                <Typography.Text
+                  type="secondary"
+                  title={
+                    d.FactureUUID
+                      ? 'Encaissé par les règlements de la facture'
+                      : undefined
+                  }
+                >
+                  {d.FactureUUID ? 'Par la facture' : '-'}
+                </Typography.Text>
               ) : d.Mouvement.Verifie ? (
                 <Tag color="green">Vérifié</Tag>
               ) : (

@@ -240,6 +240,61 @@ describe('Caisse (e2e)', () => {
     expect((await lister())[0].Verifie).toBe(true);
   });
 
+  it('calcule le solde depuis le solde de départ', async () => {
+    expect((await appel('get', '/caisse/solde').expect(200)).body).toEqual({
+      Solde: null,
+    });
+    const { body } = await appel('get', '/parametres/facturation').expect(200);
+    expect(body).toMatchObject({ SoldeDepart: 0, DateSoldeDepart: '' });
+    const modifier = (corps: object) =>
+      appel('put', '/parametres/facturation', { ...body, ...corps });
+    await modifier({ SoldeDepart: 1, DateSoldeDepart: '2999-01-01' }).expect(
+      400,
+    );
+    await modifier({ SoldeDepart: 1, DateSoldeDepart: '2026-02-30' }).expect(
+      400,
+    );
+    await modifier({ SoldeDepart: 1.001, DateSoldeDepart: '' }).expect(400);
+    await modifier({
+      SoldeDepart: 500.5,
+      DateSoldeDepart: '2026-01-01',
+    }).expect(200);
+    // Absents de la requête : gardés
+    const { SoldeDepart, DateSoldeDepart, ...sansSolde } = body as Record<
+      string,
+      unknown
+    >;
+    void SoldeDepart;
+    void DateSoldeDepart;
+    const garde = await appel(
+      'put',
+      '/parametres/facturation',
+      sansSolde,
+    ).expect(200);
+    expect(garde.body).toMatchObject({
+      SoldeDepart: 500.5,
+      DateSoldeDepart: '2026-01-01',
+    });
+
+    await creer({ DateEmission: '2025-12-31', MontantTTC: 1000 }); // avant : ignoré
+    await creer({ DateEmission: '2026-01-01', MontantTTC: 120 }); // dépense du jour : comptée
+    await creer({ Recette: true, MontantTTC: 80.25, MontantTVA: 0 });
+    expect(
+      (await appel('get', '/caisse/solde').expect(200)).body.Solde,
+    ).toMatchObject({
+      DateDepart: '2026-01-01',
+      SoldeDepart: 500.5,
+      Recettes: 80.25,
+      Depenses: 120,
+      Solde: 460.75,
+    });
+    // Date effacée : plus de solde
+    await modifier({ DateSoldeDepart: '' }).expect(200);
+    expect((await appel('get', '/caisse/solde').expect(200)).body).toEqual({
+      Solde: null,
+    });
+  });
+
   it("refuse la TVA d'une recette si l'association est exonérée", async () => {
     const avant = await creer({ Recette: true });
     const { body } = await appel('get', '/parametres/facturation').expect(200);

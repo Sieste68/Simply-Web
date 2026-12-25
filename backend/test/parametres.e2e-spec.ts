@@ -258,6 +258,9 @@ describe('Paramètres (e2e)', () => {
       Banque: 'BNP Paribas',
       IBAN: 'FR7630006000011234567890189',
       BIC: 'BNPAFRPP',
+      // Solde de départ de la caisse : absent de la requête, valeurs par défaut
+      SoldeDepart: 0,
+      DateSoldeDepart: '',
     });
   });
 

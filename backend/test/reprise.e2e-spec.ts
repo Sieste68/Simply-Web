@@ -490,6 +490,12 @@ describe('Reprise complète de 4D (e2e)', () => {
     const autre = await connecter('NA');
     await http().post('/reprise/depot').set('Cookie', autre).expect(403);
     await http().get('/reprise/etat').set('Cookie', autre).expect(403);
+    // L'onglet est montré à tous sur une base neuve
+    const { body } = await http()
+      .get('/reprise/possible')
+      .set('Cookie', autre)
+      .expect(200);
+    expect(body).toEqual({ Possible: true });
   });
 
   it('montre l’aperçu sans rien écrire ; dossier incomplet ou autre fichier refusé', async () => {
@@ -642,6 +648,11 @@ describe('Reprise complète de 4D (e2e)', () => {
       .send({ Depot: encore })
       .expect(409);
     expect(refus.body.message).toContain('déjà été faite');
+    const possible = await http()
+      .get('/reprise/possible')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(possible.body).toEqual({ Possible: false });
   });
 
   it('refusée dans une base déjà utilisée', async () => {
@@ -657,6 +668,11 @@ describe('Reprise complète de 4D (e2e)', () => {
       .send({ Depot: depot })
       .expect(200);
     expect(body.Obstacles.join(' ')).toContain("n'est pas neuve (1 membres)");
+    const possible = await http()
+      .get('/reprise/possible')
+      .set('Cookie', cookie)
+      .expect(200);
+    expect(possible.body).toEqual({ Possible: false });
     await http()
       .post('/reprise')
       .set('Cookie', cookie)

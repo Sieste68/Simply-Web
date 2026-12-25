@@ -90,6 +90,7 @@ sceaux chaînés, justificatifs, envoi par e-mail, export CSV, impression, graph
 - **G. Signature** : nom et qualité du signataire, avec image de signature facultative dans les réglages (conseillé), ou signature à la main sur papier.
 
 Plus tard, si besoin : reçu pour une cotisation sans contrepartie réelle (permis dans certains cas).
+**Fait le 25/12/2026** (voir PASSATION, « Reçu fiscal d'une cotisation »).
 
 ## Suivi des formulaires officiels (demandé le 21/12/2026, à faire avec l'étape 2)
 Les reçus sont dessinés par le logiciel (décision A) : un nouveau modèle demande une mise à jour du logiciel, pas un simple téléchargement.

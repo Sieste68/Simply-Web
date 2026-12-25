@@ -1,4 +1,5 @@
 import { CleSceauxService } from '../sceaux/cle-sceaux.service';
+import { exigerSansDonCotisation } from '../factures/cotisation-verrou';
 import { cleDuSceau, estSceauWeb } from '../sceaux/empreinte';
 import {
   ConflictException,
@@ -107,6 +108,10 @@ export class VerificationService {
         // Mouvement inverse daté du jour : jamais dans un exercice clos
         await exigerExerciceOuvert(tx, [aujourdhui()], 'un mouvement inverse');
         const facture = await verrouillerFactures(tx, [id]);
+
+        if (facture) {
+          await exigerSansDonCotisation(tx, facture);
+        }
         // Don d'où vient le mouvement : verrouillé avant la caisse, comme dans DonsService
         await tx.$queryRaw`
           SELECT 1 FROM "Donateurs" WHERE "PK_UUID" =

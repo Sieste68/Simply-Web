@@ -72,4 +72,5 @@ Conseils acceptés : A, B et C oui ; D pas maintenant (recettes, dépenses et r�
   Pour un règlement de facture (chèque rejeté), la facture redevient à payer.
 - **C. Justificatif** : joindre un fichier (PDF, photo) à un mouvement. Absent de 4D.
 - **D. Solde de départ** : absent de 4D. Sans lui, on voit le résultat d'une période, pas l'argent disponible.
+  **Fait le 25/12/2026** (décision de l'utilisateur : un seul solde, saisi dans Paramètres, Facturation ; voir PASSATION, Module Caisse).
 - **E. Clôture d'exercice** : absente de 4D. Bloquerait toute saisie à une date d'un exercice clos.

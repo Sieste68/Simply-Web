@@ -23,7 +23,13 @@ import { FORMES, NATURES, NATURES_ENTREPRISE, PAIEMENTS } from './libelles';
 
 type Saisie = Omit<
   Don,
-  'PK_UUID' | 'ID_Don' | 'Mouvement' | 'Annule' | 'Recu' | 'RecusAnnules'
+  | 'PK_UUID'
+  | 'ID_Don'
+  | 'Mouvement'
+  | 'Annule'
+  | 'Recu'
+  | 'RecusAnnules'
+  | 'FactureUUID'
 > & {
   CodeImputation: string;
 };
@@ -138,6 +144,15 @@ export function FenetreDon({
           type="warning"
           showIcon
           title="Ce don est annulé : il ne se modifie plus."
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {don?.FactureUUID && (
+        <Alert
+          type="info"
+          showIcon
+          title="Don venu de la cotisation d'une facture"
+          description="Montant, date et paiement viennent des règlements de la facture : ce don ne se modifie pas. Pour le refaire : annuler son reçu s'il en a un, retirer le don, puis le préparer de nouveau depuis la facture."
           style={{ marginBottom: 16 }}
         />
       )}

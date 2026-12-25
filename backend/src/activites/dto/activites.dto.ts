@@ -83,6 +83,11 @@ export class ActiviteDto {
   @IsBoolean()
   Prestation: boolean;
 
+  /** Cotisation sans contrepartie réelle, ouvrant droit à reçu fiscal ; absent : faux à la création, inchangé sinon. */
+  @IsOptional()
+  @IsBoolean()
+  CotisationRecu?: boolean;
+
   @IsOptional()
   @DateJour()
   DateDebut?: string | null;

@@ -88,6 +88,12 @@ export class RepriseController {
     return this.service.lancer(Depot, par);
   }
 
+  /** Ouvert à tous : l'interface n'affiche l'onglet Reprise 4D que sur une base neuve. */
+  @Get('possible')
+  async possible(): Promise<{ Possible: boolean }> {
+    return { Possible: await this.service.possible() };
+  }
+
   @Get('etat')
   @Can(AdministrationPolicy, 'administrer')
   etat(): EtatReprise {

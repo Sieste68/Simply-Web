@@ -55,6 +55,17 @@ export interface Valeurs {
   CotisationSociale: boolean;
 }
 
+export interface SoldeCaisse {
+  /** Jour du solde de départ (AAAA-MM-JJ) : les mouvements de ce jour-là sont comptés. */
+  DateDepart: string;
+  SoldeDepart: number;
+  Recettes: number;
+  Depenses: number;
+  Solde: number;
+  /** Jour du calcul. */
+  Au: string;
+}
+
 export interface FactureLiee {
   PK_UUID: string;
   /** Vide pour un brouillon (acompte). */
@@ -184,6 +195,44 @@ export class CaisseService {
       ...(annules.has(l.PK_UUID) && { Annulation: 'annule' as const }),
       NbJustificatifs: nombres.get(l.PK_UUID) ?? 0,
     }));
+  }
+
+  /**
+   * Argent disponible aujourd'hui : solde de départ (Paramètres, Facturation) + recettes − dépenses datées
+   * de ce jour-là à aujourd'hui, filtres de la liste ignorés. Null sans solde de départ.
+   * Les mouvements inverses (montants négatifs) compensent ceux qu'ils annulent.
+   */
+  async solde(): Promise<SoldeCaisse | null> {
+    const { SoldeDepart = 0, DateSoldeDepart } =
+      await this.parametres.lireFacturation();
+    const depuis = DateSoldeDepart ? lireDate(DateSoldeDepart) : null;
+
+    if (!depuis) {
+      return null;
+    }
+
+    const Au = aujourdhui();
+    const sommes = await this.prisma.caisse.groupBy({
+      by: ['Recette'],
+      where: { DateEmission: { gte: depuis, lte: lireDate(Au)! } },
+      _sum: { MontantTTC: true },
+    });
+    const total = (recette: boolean) =>
+      sommes.find((g) => g.Recette === recette)?._sum.MontantTTC ??
+      new Prisma.Decimal(0);
+    const Recettes = total(true);
+    const Depenses = total(false);
+    return {
+      DateDepart: DateSoldeDepart!,
+      SoldeDepart,
+      Recettes: Recettes.toNumber(),
+      Depenses: Depenses.toNumber(),
+      Solde: new Prisma.Decimal(SoldeDepart)
+        .plus(Recettes)
+        .minus(Depenses)
+        .toNumber(),
+      Au,
+    };
   }
 
   /**

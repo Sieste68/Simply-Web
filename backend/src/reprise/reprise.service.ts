@@ -106,6 +106,15 @@ export class RepriseService {
     return { ...this.etatCourant };
   }
 
+  /**
+   * Faux dès que la reprise a été faite ou que la base contient des données : l'onglet Reprise 4D disparaît alors.
+   * Vrai pendant une reprise ; l'onglet déjà ouvert garde le compte rendu jusqu'au rechargement de la page.
+   */
+  async possible(): Promise<boolean> {
+    if (this.enCours()) return true;
+    return (await obstaclesBase(this.prisma)).length === 0;
+  }
+
   private enCours(): boolean {
     return !['aucune', 'terminee', 'erreur'].includes(this.etatCourant.Etape);
   }

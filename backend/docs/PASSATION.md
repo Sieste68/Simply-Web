@@ -162,6 +162,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Utilisateurs : modification, mot de passe, suppression (son propre compte exclu).
 - Activités (`src/activites`) : liste, filtre, recherche, création, modification, duplication, suppression.
 - Sur téléphone, les rubriques sont sous un bouton « Menu ».
+- **Découpage** (25/12/2026) : les 9 rubriques sont chargées à leur première ouverture (`differe.ts`, `React.lazy` dans `ecrans/Cadre.tsx`) ; React, Ant Design et
+  les icônes dans des fichiers à part (`vite.config.ts`, `codeSplitting`), gardés en cache d'une version à l'autre. Premier chargement : 1,47 Mo au lieu de 1,72
+  (Ant Design seul : 1,08 Mo ; code du logiciel au démarrage : 80 ko). Morceau introuvable (onglet ouvert pendant une mise à jour) : page rechargée **une fois**
+  (`sessionStorage`). Parcours `morceau-perime.mjs` ; essayé aussi sur l'interface compilée (`vite preview`).
 - **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité), contrôle des sceaux, sauvegardes.
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
 - Fiche membre : onglets Activités (participations), Devis et Factures.
@@ -389,6 +393,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - **Imputations** (`imputations.service.ts`) : `GET /caisse/imputations` (codes utilisés, renommages faits), `POST /caisse/imputations/renommage` (`Ancien`, `Nouveau`, `Fusion`).
   Mouvements vérifiés et règlements compris ; variantes de casse et d'accents réunies ; code d'arrivée déjà utilisé : 409 sans `Fusion`. Trace XData « Renommage imputation »,
   avec l'ancien code de chaque ligne. Les mouvements vérifiés dans 4D et renommés ici ne seraient plus contrôlables dans 4D (son sceau contient l'imputation).
+- **Solde de départ** (décision D, faite le 25/12/2026 ; un seul solde, banque et espèces réunies) : `SoldeDepart` et `DateSoldeDepart` dans la fiche Facturation
+  (`PUT /parametres/facturation` : absents = inchangés ; date vide = pas de solde ; jamais future ; négatif permis). `GET /caisse/solde` : solde de départ + recettes
+  − dépenses datées du jour de départ (compris) à aujourd'hui, filtres ignorés ; `Solde` null sans date. Écran : Paramètres, Facturation (section « Solde de départ
+  de la caisse ») ; caisse : « Solde au JJ/MM/AAAA » à droite des totaux (infobulle : détail). Tests : `test/caisse.e2e-spec.ts` ; parcours `solde.mjs`.
 - **Graphique** (`GET /caisse/totaux`) : recettes, dépenses et résultat TTC par **saison de gestion**, ou par imputation ;
   5 dernières saisons au départ (4D : 2 années civiles), tableau des montants dessous, impression. Dessin commun avec les factures : `frontend/src/graphiques`, SVG sans bibliothèque. Mouvements sans date exclus. Graphiques des dons et des membres : faits (voir Dons et Membres). Fenêtre commune : `unite` `nombre` (sinon euros) et `sansTotal` par série. Mouvement d'un don : bouton vers le don, annulation permise (le don est annulé).
 
@@ -461,6 +469,26 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
     avancement « n sur N » et compte à rebours de la pause ; arrêt à la première erreur ou à la demande. Essayé avec 31 messages (faux serveur) : 89 s pour 30, 30 s de pause.
     **Compteur** dans la liste des dons : « N reçus fiscaux pas encore envoyés par e-mail » (12 derniers mois, adresse présente, jamais partis), avec un bouton d'envoi ;
     la fenêtre s'ouvre sur la même période. Pas de file d'attente côté serveur : fenêtre fermée ou page quittée = envoi interrompu (les partis restent notés).
+- **Reçu fiscal d'une cotisation** (25/12/2026, décisions de l'utilisateur 1 à 6, toutes selon la recommandation, point 3 corrigé ; `cotisations.*` du module dons,
+  `src/factures/cotisation-verrou.ts`, `frontend/src/factures/RecuCotisation.tsx`) :
+  - Migration `recu_cotisation` (ajout seul, dans `MIGRATIONS_AJOUT_SEUL`) : `Activites.CotisationRecu` (case « Cotisation ouvrant droit à reçu fiscal », avertissement sur
+    les contreparties ; absente de `PUT` : inchangée) et `Donateurs.FactureUUID`, **à conserver si le schéma est régénéré**.
+  - `GET /factures/:id/cotisation` (analyse) et `POST` (préparation, 409 si un problème bloque) : facture 380 entièrement payée, sans facture d'acompte déduite, client non
+    supprimé, règlements **vérifiés en caisse**. Montant : part TTC des lignes dont le code est une activité cochée (remise et TVA au prorata du TTC brut des lignes).
+    **Une part par année civile de versement** (article 200 du CGI : sommes versées pendant l'année ; mouvements de caisse de la facture, annulations retirées), datée du
+    dernier versement de l'année, paiement le plus fort. **Seule la « Participation CE » est écartée** (`Exclu` : le CE verse à la place du membre) ; chèques-vacances
+    (ANCV), coupons et chèques sport, « Autre » comptent comme versés par le membre (décision du 25/12/2026 : ils lui appartiennent et sont remis en son nom ;
+    aucun texte officiel trouvé dans un sens ou dans l'autre). Reçu des particuliers : ces paiements n'ont pas de case sur le modèle 11580, aucune case n'est
+    cochée pour eux et ils sont écrits en clair (« Autre mode de versement », `Contenu.PaiementsAutres`, clé absente sinon) ; entreprises : case « Autre ».
+    **À confirmer par un comptable.**
+  - Chaque part = un **don** en numéraire (`FactureUUID`, membre « Facturation à », adresse de facturation, e-mail principal ; entreprise : dénomination et SIREN, reçu 16216),
+    forme « autres » (**à confirmer par un comptable**), `Detail` « Cotisation, facture … », **sans mouvement de caisse** (l'argent y est par les règlements). Le reçu se délivre,
+    s'envoie, s'annule et entre dans le récapitulatif et le registre comme celui de tout don. Pas de contrôle de l'exercice clos (aucune écriture d'argent).
+  - Don de cotisation : non modifiable (409), retirable (puis à préparer de nouveau). Tant qu'il existe, **avoir, correction ou retrait de règlement et mouvement inverse
+    de la caisse refusés** (`exigerSansDonCotisation`).
+  - Écran : bouton « Reçu fiscal de la cotisation » d'une facture payée (option `DonActif`) : part, années, problèmes, « Enregistrer le don », puis « Délivrer le reçu »
+    (fenêtre des reçus). Liste des dons : étiquette « Cotisation », caisse « Par la facture ». Tests : `cotisations.regles.spec.ts`, `test/cotisations.e2e-spec.ts` ;
+    parcours `cotisation.mjs`.
 - **Graphique** (22/12/2026, `graphique-dons.service.ts`, `GET /dons/totaux-saisons` ; 4D : par année civile) : bouton « Graphique » de la liste des dons, fenêtre commune
   `frontend/src/graphiques`. Par saison de gestion (date du don) : particuliers et entreprises, total dans le tableau ; par nature. Avec ou sans reçu ; dons annulés
   exclus (mouvement de caisse compensé) ; `Nombre` renvoyé mais non affiché (les tableaux sont en euros).
@@ -518,7 +546,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   - Routes (administrateur) : `POST /reprise/depot` (nouveau dépôt ; dépôts de plus de 12 h effacés), `POST /reprise/depot/:depot/fichiers` (multipart « fichiers » + `chemins`
     = liste JSON des `webkitRelativePath` ; 100 fichiers de 50 Mo par paquet ; `cheminDepot` ne garde que manifeste, tables, `fichiers/`, `export-xdata/xdata.json` et ses images,
     jamais un chemin qui sort du dépôt), `DELETE /reprise/depot/:depot`, `POST /reprise/analyse` (`Depot` ; aperçu, obstacles : base non neuve, fichier manquant, reprise en cours),
-    `POST /reprise` (`Depot` ; 202), `GET /reprise/etat` (`Etape` : preparation, fichiers, base, pdf, sceaux, terminee, erreur ; `Fait`/`Total` ; `Rapport` ; `RienModifie`).
+    `POST /reprise` (`Depot` ; 202), `GET /reprise/possible` (tous ; faux dès que la reprise est faite ou que la base a des données : **onglet Reprise 4D masqué**,
+    demandé le 25/12/2026 ; l'onglet ouvert garde le compte rendu jusqu'au rechargement), `GET /reprise/etat` (`Etape` : preparation, fichiers, base, pdf, sceaux, terminee, erreur ; `Fait`/`Total` ; `Rapport` ; `RienModifie`).
   - Dépôt dans `<tmp>/simplyasso-reprise/<id>` (700/600), **effacé après la reprise** (mots de passe et IBAN en clair). État en mémoire (perdu au redémarrage, comme la restauration).
   - Déroulement : mots de passe 4D hachés (argon2) et RIB chiffrés hors transaction ; photos, documents et logo enregistrés (effacés en cas d'échec) ; **une transaction**
     (verrou « Reprise 4D », base neuve recontrôlée, délai 1 h) : fiches XData, 21 tables par lots de 1 000, RIB, **PDF reconstitués** (`EmissionService.reconstituer` :
@@ -568,6 +597,18 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Trace comme dans 4D : `Messages` et `Destinataires`, mais PDF non recopié. Colonnes web, **à conserver si le schéma est régénéré** :
   `Messages.RefUUID` (facture ou devis) et `Destinataires.Adresse`. Suppression du membre : destinataires et texte effacés, date et objet gardés.
 - Ne remplace pas l'envoi par une plateforme agréée, quand la facture électronique sera obligatoire pour l'association.
+
+## Plateforme agréée (réglages faits le 25/12/2026, `src/plateforme`, `frontend/src/parametres/Plateforme.tsx`)
+- Demandé par l'utilisateur : préparer le raccordement à une plateforme agréée (facture électronique). **Envoi des factures non fait** (plus tard, avec une plateforme précise).
+- Norme : **AFNOR XP Z12-013** (API entre logiciel et plateforme agréée ; 84 % des plateformes l'ont mise en œuvre d'après la DGFiP, mai 2026 ; texte payant, **non lu**).
+  Connexion par jeton OAuth 2 « client credentials » (d'après des exemples publics, à confirmer avec la plateforme choisie). Lien vers la norme et vers
+  les spécifications de la DGFiP dans l'écran.
+- Fiche XData « Plateforme agréée » (`XType` « Configuration », aucune migration) : `Nom`, `AdresseApi`, `AdresseJeton`, `IdentifiantClient`, `Secret` (chiffré avec
+  `CLE_CHIFFREMENT`, jamais renvoyé : `SecretDefini`), `Mode` (`essai` | `production`). Adresses vides ou en `https://` (HTTP seulement avec
+  `PLATEFORME_HTTP_PERMIS=oui`, pour les tests). Secret absent = inchangé, sauf si l'adresse du jeton ou l'identifiant change (à ressaisir) ; identifiant vidé : secret effacé.
+- Routes : `GET /parametres/plateforme` (tous), `PUT` et `POST .../test` (administrateur ; permis en lecture seule de la licence). L'essai demande seulement un jeton
+  (identifiants en HTTP Basic, 15 s, pas de redirection) ; jeton ni gardé ni renvoyé ; échec : 502 avec le code, `error`/`error_description` et une explication.
+- Écran : Paramètres, onglet « Plateforme agréée ». Tests : `test/plateforme.e2e-spec.ts` (faux serveur de jetons) ; parcours `plateforme.mjs` (`PLATEFORME_HTTP_PERMIS=oui`).
 
 ## Sauvegardes chiffrées (faites le 22/12/2026, `src/sauvegardes`)
 - Demandées le 20/12/2026 : compressées, **chiffrées** (vol de données), avec `CLE_CHIFFREMENT`. Décisions du 22/12/2026 : phrase secrète + paire de clés ;
@@ -798,7 +839,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   Essayé le 23/12/2026 : `compose.yaml` seul dans un dossier vide (sans `.env`, étiquette `0`) ; relais HTTPS nginx à certificat auto-signé devant l'application,
   dans le pire cas (nom d'hôte d'origine non transmis) : premier utilisateur, connexion (cookie Secure), écriture acceptée par la protection CSRF.
 - Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
-- Reste à faire : licence (**`docs/ANALYSE_LICENCE.md` : décisions A à H prises le 24/12/2026 ; étapes 1 et 2 faites (clé signée Ed25519 `backend/src/licence/cle-licence.ts`, script de l'éditeur `outils/licence/licence.sh` exclu de l'image ; essai, `GET`/`PUT /licence`, lecture seule par intercepteur global et liste figée des routes permises) ; étape 3 faite (onglet Licence, bandeau, bon de commande, e-mail de commande ; éditeur confirmé ; tarif publié signé dans le dépôt public `Sieste68/simply-asso-web-tarif`, lu une fois par jour, sinon 250 € intégré) ; étape 4 faite (conditions d'utilisation acceptées au premier utilisateur, fiche XData « Conditions d'utilisation », relisibles dans Paramètres, Version ; texte à faire relire par un juriste) ; étape 5 faite (guide, section « Licence et période d'essai » ; fiche de l'éditeur `outils/licence/LISEZMOI.md`) ; **licence terminée, publiée en 0.5.0 le 24/12/2026, licence saisie sur le NAS de l'utilisateur**), découpage de l'interface (1,6 Mo).
+- Reste à faire : licence (**`docs/ANALYSE_LICENCE.md` : décisions A à H prises le 24/12/2026 ; étapes 1 et 2 faites (clé signée Ed25519 `backend/src/licence/cle-licence.ts`, script de l'éditeur `outils/licence/licence.sh` exclu de l'image ; essai, `GET`/`PUT /licence`, lecture seule par intercepteur global et liste figée des routes permises) ; étape 3 faite (onglet Licence, bandeau, bon de commande, e-mail de commande ; éditeur confirmé ; tarif publié signé dans le dépôt public `Sieste68/simply-asso-web-tarif`, lu une fois par jour, sinon 250 € intégré) ; étape 4 faite (conditions d'utilisation acceptées au premier utilisateur, fiche XData « Conditions d'utilisation », relisibles dans Paramètres, Version ; texte à faire relire par un juriste) ; étape 5 faite (guide, section « Licence et période d'essai » ; fiche de l'éditeur `outils/licence/LISEZMOI.md`) ; **licence terminée, publiée en 0.5.0 le 24/12/2026, licence saisie sur le NAS de l'utilisateur**), ~~découpage de l'interface~~ (fait le 25/12/2026, voir ci-dessous).
 - **En-têtes de sécurité** (faits le 23/12/2026, `src/securite/en-tetes.ts`, posés par `configurerApplication`) : sur toute réponse `nosniff`,
   `X-Frame-Options: SAMEORIGIN` (les aperçus PDF sont dans des cadres du site), `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy` ;
   données (`/api` en Docker, tout en développement) : `Cache-Control: no-store` (une route peut le remplacer) et CSP `frame-ancestors 'self'` ; interface : CSP

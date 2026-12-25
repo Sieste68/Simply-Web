@@ -1,4 +1,6 @@
 import { Card, Grid, Tabs, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { appeler } from '../api';
 import { ICONES } from '../icones';
 import type { Utilisateur } from '../types';
 import { Association } from './Association';
@@ -11,6 +13,7 @@ import { LettresTypes } from './LettresTypes';
 import { Licence } from './Licence';
 import { Messagerie } from './Messagerie';
 import { Options } from './Options';
+import { Plateforme } from './Plateforme';
 import { RecusFiscaux } from './RecusFiscaux';
 import { Reprise4D } from './Reprise4D';
 import { Sauvegardes } from './Sauvegardes';
@@ -26,6 +29,13 @@ export function Parametres({
   onglet?: string;
 }) {
   const large = Grid.useBreakpoint().md;
+  // Onglet Reprise 4D : seulement sur une base neuve (masqué aussi tant que la réponse n'est pas venue).
+  const [reprisePossible, setReprisePossible] = useState(false);
+  useEffect(() => {
+    appeler<{ Possible: boolean }>('GET', '/reprise/possible')
+      .then(({ Possible }) => setReprisePossible(Possible))
+      .catch(() => setReprisePossible(false));
+  }, []);
 
   return (
     <Card>
@@ -71,6 +81,12 @@ export function Parametres({
             children: <Messagerie email={utilisateur.Email} />,
           },
           {
+            key: 'plateforme',
+            label: 'Plateforme agréée',
+            icon: ICONES.envoyer,
+            children: <Plateforme />,
+          },
+          {
             key: 'recus',
             label: 'Reçus fiscaux',
             icon: ICONES.organisme,
@@ -110,7 +126,7 @@ export function Parametres({
               </ZoneAdministrateur>
             ),
           },
-          {
+          reprisePossible && {
             key: 'reprise',
             label: 'Reprise 4D',
             icon: ICONES.importer,
@@ -132,7 +148,7 @@ export function Parametres({
             icon: ICONES.version,
             children: <Version />,
           },
-        ]}
+        ].filter((onglet) => !!onglet)}
       />
     </Card>
   );

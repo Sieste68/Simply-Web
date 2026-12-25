@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { exigerSansDonCotisation } from './cotisation-verrou';
 import { Prisma } from '../generated/prisma/client';
 import { aujourdhui, ecrireDate, lireDate } from '../membres/membres.regles';
 import { PrismaService } from '../prisma/prisma.service';
@@ -401,6 +402,7 @@ export class ReglementsService {
       );
     }
 
+    await exigerSansDonCotisation(tx, id);
     return facture;
   }
 

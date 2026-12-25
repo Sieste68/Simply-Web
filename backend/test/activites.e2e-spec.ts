@@ -97,6 +97,8 @@ describe('Activités (e2e)', () => {
       ...activite,
       PK_UUID: expect.stringMatching(/^[0-9A-F]{32}$/),
       Description: 'Cours De Yoga',
+      // Absente de la requête : faux à la création
+      CotisationRecu: false,
       NbParticipations: 0,
     });
     const chemin = `/${body.PK_UUID}`;

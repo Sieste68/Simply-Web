@@ -93,6 +93,8 @@ export interface Activite {
   DateFin: string | null;
   /** « Quantité » à l'écran. */
   Duree: number;
+  /** Cotisation sans contrepartie réelle : la facture payée peut donner un reçu fiscal. */
+  CotisationRecu: boolean;
   NbParticipations: number;
 }
 
@@ -398,6 +400,8 @@ export interface Don {
   /** Numéro du don, différent de celui du reçu fiscal. */
   ID_Don: string;
   MembreUUID: string | null;
+  /** Don venu de la cotisation de cette facture : il ne se modifie pas (le retirer, puis le refaire depuis la facture). */
+  FactureUUID: string | null;
   /** Vrai : `Nom` est la dénomination. */
   Entreprise: boolean;
   Civilite: string;

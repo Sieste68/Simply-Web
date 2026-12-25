@@ -1,4 +1,4 @@
-// Reprise complète de 4D par Paramètres, Reprise 4D : choix du dossier, envoi par paquets, aperçu, reprise en arrière-plan, refus d'une seconde.
+// Reprise complète de 4D par Paramètres, Reprise 4D : choix du dossier, envoi par paquets, aperçu, reprise en arrière-plan, onglet disparu ensuite.
 // Dossier à donner : EXPORT_REPRISE=/chemin/de/export-reprise (écrit par la méthode 4D Export_Reprise).
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -57,11 +57,9 @@ try {
 
   await page.reload();
   await page.getByRole('menuitem', { name: 'Paramètres' }).click();
-  await page.getByRole('tab', { name: 'Reprise 4D' }).click();
-  await page.locator('input[type=file][webkitdirectory]').setInputFiles(dossier);
-  await page.getByText('La reprise des données de 4D a déjà été faite.').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Reprendre ces données' }).isDisabled(), true);
-  ok('seconde reprise refusée (bouton grisé, raison affichée)');
+  await page.getByRole('tab', { name: 'Sauvegardes' }).waitFor();
+  assert.equal(await page.getByRole('tab', { name: 'Reprise 4D' }).count(), 0);
+  ok('onglet Reprise 4D disparu après la reprise');
 
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');

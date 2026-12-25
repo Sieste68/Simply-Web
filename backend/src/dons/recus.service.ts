@@ -647,15 +647,40 @@ type Commun = Omit<
   | 'Natures'
   | 'Detail'
   | 'Paiements'
+  | 'PaiementsAutres'
 > & { Periode: string };
 
-/** Mode de paiement saisi → case du modèle (« Autre » n'est jamais saisi). */
-function forme(typePaiement: string): Exclude<FormeVersement, 'autre'> {
+/** Paiements de la case « Virement, prélèvement, carte bancaire ». */
+const VIREMENTS = ['Virement', 'CB', 'Prélèvement'];
+
+/**
+ * Mode de paiement → case du modèle. « autre » : sans case sur le reçu des particuliers (chèques-vacances,
+ * coupons sport… d'une cotisation), écrit en clair ; case « Autre » sur celui des entreprises.
+ */
+function forme(typePaiement: string): FormeVersement {
   return typePaiement === 'Espèce'
     ? 'especes'
     : typePaiement === 'Chèque'
       ? 'cheque'
-      : 'virement';
+      : VIREMENTS.includes(typePaiement)
+        ? 'virement'
+        : 'autre';
+}
+
+/** Paiements des particuliers : cases du modèle, et les autres en clair (clé absente s'il n'y en a pas). */
+function paiementsParticulier(numeraire: Don[]): {
+  Paiements: Exclude<FormeVersement, 'autre'>[];
+  PaiementsAutres?: string;
+} {
+  const Paiements = uniques(numeraire.map((d) => forme(d.TypePaiement))).filter(
+    (f): f is Exclude<FormeVersement, 'autre'> => f !== 'autre',
+  );
+  const autres = uniques(
+    numeraire
+      .filter((d) => forme(d.TypePaiement) === 'autre')
+      .map((d) => d.TypePaiement),
+  ).join(', ');
+  return autres ? { Paiements, PaiementsAutres: autres } : { Paiements };
 }
 
 const uniques = <T>(valeurs: T[]): T[] => [...new Set(valeurs)];
@@ -741,7 +766,7 @@ function contenuParticulier(
     Formes: uniques(dons.map((d) => d.Forme)),
     Natures: uniques(dons.map((d) => d.Nature)),
     Detail: details(dons.filter((d) => d.Nature === 'autres')),
-    Paiements: uniques(numeraire.map((d) => forme(d.TypePaiement))),
+    ...paiementsParticulier(numeraire),
   };
 }
 
