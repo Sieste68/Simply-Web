@@ -500,7 +500,21 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   dossier d'export en clair à supprimer après, factures 4D figées avec leur sceau, imputation de la caisse gardée pour le règlement, dons au CERFA imprimé marqués
   « reçu délivré par 4D », groupes repris (boîte mail, journal, notes non), envoi du dossier par paquets. Méthodes 4D d'export **essayées sur la base réelle le 25/12/2026** (sans erreur) ; constat et décisions sur
   les anomalies (règlements orphelins repris sans facture, fiches dépendantes orphelines non reprises, PDF reconstitués pour les factures 4D émises,
-  9 factures `2026-0000N` scellées à l'import) : `ANALYSE_REPRISE.md` §7. Étape suivante : conversion web (étape 3).
+  9 factures `2026-0000N` scellées à l'import) : `ANALYSE_REPRISE.md` §7.
+- **Conversion des tables (étape 3, faite le 25/12/2026)** : `tables-4d.ts` (lecture et contrôle de `manifeste.json` et des 22 `tables/<Table>.json` : toutes présentes,
+  nombres conformes au manifeste, identifiants valides et uniques, fiches remises dans l'ordre `Rang4D`) et `conversion-tables.ts` (`planifierTables`, sans base).
+  Entrées : tables, régime de TVA (fiche Facturation de la conversion XData), initiales du compte qui lance la reprise. Sortie : fiches Prisma (identifiants 4D gardés),
+  `MotsDePasse` (en clair, à hacher), `RIB` (à chiffrer), `Fichiers` (photos et documents à enregistrer, chemin noté ensuite dans `Membres.Photo` / `Documents.Doc`),
+  `PdfAReconstituer`, `ASceller` (ordre des numéros), `Repris`, `Ignores`, `Avertissements` (comptés, sans nom de personne).
+  Règles : `Type` 0 → 380 ; motif de TVA d'un taux 0 tiré du régime (`aucune` : vide, signalé) ; `Ordre` des lignes = rang dans 4D ; première adresse de chaque membre
+  = courrier et facturation ; téléphones remis en forme (sinon gardés, signalés) ; un principal par type ; rattachement vers un membre disparu → lui-même ;
+  caisse : lien gardé vers un règlement, une facture (acompte) ou un don, retiré sinon ; règlement : imputation de son premier mouvement de caisse (E1) ;
+  `cerfaDon` 4D → format web (nature, forme, paiement ; `Recu4D` si `ImpressionCERFA`) ; don rattaché au membre de même nom, prénom et code postal s'il est seul ;
+  entreprise = ni civilité ni prénom ; mandat vide écarté ; date d'AG de 4D postérieure au début (AG qui termine) remplacée par celle du mandat précédent (premier : son début) ;
+  utilisateur aux initiales du lanceur non repris ; `Administrateur` = `AccesStructure` ; PDF « …_imp » non comptés comme PDF de la facture.
+  Essayée sur l'export réel (77 ms) : 2 643 PDF à reconstituer, 9 factures à sceller, 8 utilisateurs sans mot de passe ; aucun fichier manquant. Tests : `conversion-tables.spec.ts`.
+  Étape suivante : **import (étape 4)** : réception par paquets, fichiers enregistrés, mots de passe hachés, RIB chiffrés, PDF reconstitués, scellement (sceau précédent =
+  celui de la facture `AAAA-NNNNN` précédente, 4D compris, comme le contrôle), une transaction en arrière-plan avec avancement, trace « Reprise 4D », écran.
 
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**
