@@ -30,6 +30,7 @@ import {
   MouvementDto,
   PeriodeDto,
 } from './dto/caisse.dto';
+import { exigerExerciceOuvert } from '../cloture/verrou';
 
 /** Fiches XData des corrections ; `XAlpha` = mouvement. */
 const TRACE = { XNom: 'Correction caisse', XType: 'Caisse' };
@@ -243,8 +244,9 @@ export class CaisseService {
     const data = preparer(dto);
     await this.exigerTVAPermise(dto);
     return publier(
-      await this.prisma.caisse.create({
-        data: { PK_UUID: nouvelUuid(), ...data },
+      await this.prisma.$transaction(async (tx) => {
+        await exigerExerciceOuvert(tx, [data.DateEmission], 'un mouvement');
+        return tx.caisse.create({ data: { PK_UUID: nouvelUuid(), ...data } });
       }),
     );
   }
@@ -259,6 +261,11 @@ export class CaisseService {
     return this.prisma.$transaction(async (tx) => {
       const ligne = await verrouiller(tx, id);
       exigerSaisieManuelle(ligne);
+      await exigerExerciceOuvert(
+        tx,
+        [ligne.DateEmission, data.DateEmission],
+        'un mouvement',
+      );
 
       // Une TVA enregistrée avant un changement de régime reste acceptée telle quelle
       if (
@@ -286,6 +293,7 @@ export class CaisseService {
       }
 
       const ligne = await verrouiller(tx, id);
+      await exigerExerciceOuvert(tx, [ligne.DateEmission], 'un mouvement');
       const data = {
         CodeImputation: dto.CodeImputation,
         PieceNumero: dto.PieceNumero,
@@ -308,6 +316,7 @@ export class CaisseService {
     await this.prisma.$transaction(async (tx) => {
       const ligne = await verrouiller(tx, id);
       exigerSaisieManuelle(ligne);
+      await exigerExerciceOuvert(tx, [ligne.DateEmission], 'un mouvement');
       await exigerSansJustificatif(tx, id);
       await tx.caisse.delete({ where: { PK_UUID: id } });
       await tracer(tx, id, {

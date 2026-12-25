@@ -1,5 +1,7 @@
 import { ConflictException } from '@nestjs/common';
+import { finExerciceClos } from '../cloture/verrou';
 import { Prisma } from '../generated/prisma/client';
+import { ecrireDate } from '../membres/membres.regles';
 import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import {
   descriptionCaisse,
@@ -66,6 +68,11 @@ export async function actualiserCaisse(
     }),
   );
   const centimes = (d: Prisma.Decimal) => enCentimes(d.toNumber());
+  // Mouvement daté dans un exercice clos : figé comme un mouvement vérifié (rien n'y change)
+  const finClos = await finExerciceClos(tx);
+  const fige = (m: (typeof mouvements)[number]) =>
+    estFige(m) ||
+    (!!finClos && !!m.DateEmission && ecrireDate(m.DateEmission) <= finClos);
   // Facture finale : la TVA des factures d'acompte déduites est portée par leurs propres encaissements
   const deduit = deduitCentimes(facture.allAcomptesDeduits);
   const TVA = centimes(facture.TotalTVA) - deduit.TVA;
@@ -76,7 +83,7 @@ export async function actualiserCaisse(
     mouvements.map((m) => ({
       TTC: sens * centimes(m.MontantTTC),
       TVA: sens * centimes(m.MontantTVA),
-      Fige: estFige(m),
+      Fige: fige(m),
     })),
     {
       TTC:
@@ -90,7 +97,7 @@ export async function actualiserCaisse(
   const numero = facture.Statut >= STATUT_EMISE ? facture.IDFacture : '';
 
   for (const [i, m] of mouvements.entries()) {
-    if (estFige(m)) {
+    if (fige(m)) {
       continue;
     }
 

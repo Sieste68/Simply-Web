@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import { VerifierMouvementsDto } from './dto/caisse.dto';
 import { scellerMouvement } from './sceau-caisse';
+import { exigerExerciceOuvert } from '../cloture/verrou';
 
 /** Fiches XData des vérifications ; `XEntier` = dernier rang attribué, `XTexte` = dernier sceau. */
 const TRACE = { XNom: 'Vérification caisse', XType: 'Caisse' };
@@ -103,6 +104,8 @@ export class VerificationService {
   async annuler(id: string, motif: string, par: string): Promise<void> {
     await this.prisma.$transaction(
       async (tx) => {
+        // Mouvement inverse daté du jour : jamais dans un exercice clos
+        await exigerExerciceOuvert(tx, [aujourdhui()], 'un mouvement inverse');
         const facture = await verrouillerFactures(tx, [id]);
         // Don d'où vient le mouvement : verrouillé avant la caisse, comme dans DonsService
         await tx.$queryRaw`

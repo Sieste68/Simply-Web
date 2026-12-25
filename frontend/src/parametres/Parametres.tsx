@@ -2,6 +2,7 @@ import { Card, Grid, Tabs, Typography } from 'antd';
 import { ICONES } from '../icones';
 import type { Utilisateur } from '../types';
 import { Association } from './Association';
+import { ClotureExercices } from './Cloture';
 import { Controles } from './Controles';
 import { Facturation } from './Facturation';
 import { ZoneAdministrateur } from './Formulaire';
@@ -91,6 +92,12 @@ export function Parametres({
             label: 'Contrôle des sceaux',
             icon: ICONES.controle,
             children: <Controles />,
+          },
+          {
+            key: 'cloture',
+            label: 'Clôture',
+            icon: ICONES.securite,
+            children: <ClotureExercices />,
           },
           {
             key: 'sauvegardes',

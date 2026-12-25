@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 24/12/2026)
+# Simply Asso Web — passation (état au 25/12/2026)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -367,7 +367,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Trace de chaque modification ou retrait : XData « Correction caisse » (`XAlpha` = mouvement ; avant, après, motif, initiales).
   `GET /caisse/corrections` (`du`, `au` : jours des corrections), sans limite de nombre, règlements corrigés dans leur facture compris (HT et TVA non gardés) ; impression et export CSV faits par l'interface (demandés le 21/12/2026).
   Impressions du navigateur : `frontend/src/impression.ts`, commun avec la feuille de présence.
-- Verrous toujours dans l'ordre facture, puis caisse. `DateCloture` = date de **vérification** dans 4D, pas une clôture d'exercice.
+- Verrous toujours dans l'ordre facture, puis caisse. `DateCloture` = date de **vérification** dans 4D, pas une clôture d'exercice (voir « Clôture des exercices »).
 - **Vérification** (`verification.service.ts`) : `POST /caisse/verification` (`Mouvements`, `Total` affiché, refus s'il a changé), sans retour. Fige aussi le règlement lié.
   `RangVerification` (suite sans trou) et `Checksum` (`sceau-caisse.ts`, `v1:` : contenu, sens compris, et sceau précédent). Imputation **hors du sceau**, pour rester
   renommable. **Ne pas changer sa composition** sans passer à `v2`. Trace XData « Vérification caisse » (`XEntier` = dernier rang : révèle la suppression des derniers).
@@ -466,6 +466,14 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).
   Sans Internet : rien ne bloque, nouvel essai à la lecture suivante.
+
+## Clôture des exercices (faite le 25/12/2026, `src/cloture`)
+- Lire `docs/ANALYSE_CLOTURE.md` (décisions du 25/12/2026 : saison de gestion, aucune condition, réouverture par un administrateur avec motif et trace, verrou et dossier).
+- Exercice = saison de gestion ; clôturé dans l'ordre, une fois terminé. Fiche XData « Clôture exercice » (`XType` « Comptabilité ») ; dossier PDF scellé
+  (`Documents` `RefTable` 101) sans nom de personne. Aucune migration.
+- **Verrou** (`cloture/verrou.ts`, `exigerExerciceOuvert`) : caisse, règlements et acomptes, dons (argent) refusés (409) si une date (ancienne ou nouvelle) tombe dans un exercice clos ;
+  **toute nouvelle écriture datée doit l'appeler** dans sa transaction. Mouvements d'une facture datés dans un exercice clos : figés (`actualiserCaisse`).
+- Routes `GET /clotures`, `GET /clotures/apercu`, `POST /clotures` et `POST /clotures/:id/reouverture` (administrateur), `GET /clotures/:id/pdf`. Écran : Paramètres, Clôture.
 
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**

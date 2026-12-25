@@ -13,6 +13,7 @@ import { VersionService } from './version/version.service';
 import { AppService } from './app.service';
 import { AdministrationPolicy } from './securite/administration.policy';
 import { CaisseModule } from './caisse/caisse.module';
+import { ClotureModule } from './cloture/cloture.module';
 import { ConnexionModule } from './connexion/connexion.module';
 import { DevisModule } from './devis/devis.module';
 import { DonsModule } from './dons/dons.module';
@@ -63,6 +64,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     CaisseModule,
     DevisModule,
     DonsModule,
+    ClotureModule,
     EnvoisModule,
     SauvegardesModule,
     BureauModule,

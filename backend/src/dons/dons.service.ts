@@ -21,6 +21,7 @@ import {
 import type { FormeDon, NatureDon } from './dons.regles';
 import { NATURES_ENTREPRISE, numeroDon } from './dons.regles';
 import { DonDto, ListerDonsDto } from './dto/dons.dto';
+import { exigerExerciceOuvert } from '../cloture/verrou';
 
 /** Fiches XData des dons retirés ; `XEntier` = numéro, jamais réutilisé. */
 const TRACE = { XNom: 'Retrait don', XType: 'Dons' };
@@ -158,6 +159,7 @@ export class DonsService {
 
     return this.prisma.$transaction(async (tx) => {
       await exigerMembre(tx, dto.MembreUUID);
+      await exigerExerciceOuvert(tx, [data.DateDuDon], 'un don');
       // Une seule création à la fois : pas de numéro en double (possible dans 4D)
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('Dons/numero'))`;
       const PK_UUID = nouvelUuid();
@@ -183,6 +185,15 @@ export class DonsService {
       // Un membre supprimé depuis a perdu son lien : rien à exiger s'il ne change pas
       if (dto.MembreUUID !== ligne.MembreUUID) {
         await exigerMembre(tx, dto.MembreUUID);
+      }
+
+      // Nom et adresse restent corrigeables ; l'argent d'un don d'un exercice clos, non
+      if (argentModifie(avant, dto)) {
+        await exigerExerciceOuvert(
+          tx,
+          [avant.DateDuDon, data.DateDuDon],
+          'un don',
+        );
       }
 
       if (lie && estFige(lie) && argentModifie(avant, dto)) {
@@ -221,6 +232,7 @@ export class DonsService {
   async retirer(id: string, motif: string, par: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const { avant, lie } = await verrouiller(tx, id);
+      await exigerExerciceOuvert(tx, [avant.DateDuDon], 'un don');
 
       if (lie && estFige(lie)) {
         throw new ConflictException(

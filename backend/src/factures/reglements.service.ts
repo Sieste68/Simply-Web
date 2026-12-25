@@ -28,6 +28,7 @@ import {
   STATUT_PAYEE,
   statutSelonReglements,
 } from './reglements.regles';
+import { exigerExerciceOuvert } from '../cloture/verrou';
 
 /** Fiches XData des corrections ; `XAlpha` = facture. */
 export const TRACE_REGLEMENT = {
@@ -188,6 +189,7 @@ export class ReglementsService {
       }
 
       exigerReste(facture, saisie.Montant, 0);
+      await exigerExerciceOuvert(tx, [saisie.DateEmission], 'un paiement');
       const { Montant, Banque, ...communs } = saisie;
       const PK_UUID = nouvelUuid();
 
@@ -228,6 +230,11 @@ export class ReglementsService {
       );
       const { Montant, Banque, ...communs } = saisie;
       exigerReste(facture, Montant, avant.Montant);
+      await exigerExerciceOuvert(
+        tx,
+        [avant.DateEmission, saisie.DateEmission],
+        'un paiement',
+      );
       let apres: Valeurs;
 
       if (acompte) {
@@ -290,6 +297,7 @@ export class ReglementsService {
     await this.prisma.$transaction(async (tx) => {
       const facture = await this.verrouiller(tx, id);
       const { avant, mouvement } = await this.trouver(tx, facture, idReglement);
+      await exigerExerciceOuvert(tx, [avant.DateEmission], 'un paiement');
 
       if (mouvement) {
         await exigerSansJustificatif(tx, mouvement);
