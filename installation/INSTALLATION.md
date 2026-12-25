@@ -315,8 +315,10 @@ Pour changer le port (8080), l'adresse du réseau du projet ou mettre les sauveg
 
 Recherche des nouvelles versions : une fois par jour au plus, à la connexion d'un administrateur, Simply Asso Web lit
 la liste publique des versions sur GitHub (rien n'est envoyé). Il lit aussi, une fois par jour au plus, le tarif
-publié de la licence (rien n'est envoyé non plus). Pour couper les deux, ajoutez la ligne
-`VERIFICATION_MISES_A_JOUR=non` dans `config/app/simplyasso.env` : le tarif affiché est alors celui de la version installée.
+publié de la licence, et une fois par mois les pages des modèles officiels des reçus fiscaux sur impots.gouv.fr,
+pour vous prévenir s'ils changent (rien n'est envoyé non plus). Pour couper les trois, ajoutez la ligne
+`VERIFICATION_MISES_A_JOUR=non` dans `config/app/simplyasso.env` : le tarif affiché est alors celui de la version installée,
+et un nouveau modèle de reçu ne vous sera plus signalé. `VEILLE_FORMULAIRES=non` ne coupe que la vérification des modèles.
 
 Tout est rangé dans le dossier de l'installation : `config` (réglages, clé), `donnees` (base dans `donnees/base`,
 photos et PDF dans `donnees/fichiers`), `sauvegardes`. Ne modifiez rien dans `donnees` à la main.

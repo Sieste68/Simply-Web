@@ -1,4 +1,9 @@
-import { FORMULAIRES, lireFichier } from './veille-formulaires';
+import {
+  alerteEchec,
+  FORMULAIRES,
+  lireFichier,
+  veilleCoupee,
+} from './veille-formulaires';
 
 describe('lireFichier', () => {
   it('trouve le PDF cité par la page du formulaire', () => {
@@ -21,5 +26,30 @@ describe('lireFichier', () => {
       '2041-rd_4298',
       '2041-mec-sd_4811',
     ]);
+  });
+});
+
+describe('alerteEchec', () => {
+  it('se tait pendant 30 jours, puis prévient', () => {
+    expect(alerteEchec(undefined, '2026-12-25')).toBeNull();
+    expect(alerteEchec('2026-11-25', '2026-12-25')).toBeNull();
+    expect(alerteEchec('2026-11-24', '2026-12-25')).toContain(
+      'depuis le 24/11/2026',
+    );
+  });
+});
+
+describe('veilleCoupee', () => {
+  it('coupée par l’un ou l’autre réglage', () => {
+    expect(veilleCoupee({ NODE_ENV: 'production' })).toBe(false);
+    expect(
+      veilleCoupee({ NODE_ENV: 'production', VEILLE_FORMULAIRES: 'non' }),
+    ).toBe(true);
+    expect(
+      veilleCoupee({
+        NODE_ENV: 'production',
+        VERIFICATION_MISES_A_JOUR: 'non',
+      }),
+    ).toBe(true);
   });
 });

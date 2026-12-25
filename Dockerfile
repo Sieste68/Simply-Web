@@ -22,6 +22,9 @@ COPY backend/ ./
 RUN DATABASE_URL=postgresql://construction@localhost/construction npx prisma generate \
  && npm run build \
  && npm prune --omit=dev --no-audit --no-fund
+# Retire TypeScript, les moteurs Prisma des autres bases, .map et .d.ts (docker/alleger.mjs)
+COPY docker/alleger.mjs /src/alleger.mjs
+RUN node /src/alleger.mjs /src/backend
 
 # --- Image livrée ---
 FROM node:26-slim
@@ -37,6 +40,8 @@ ENV NODE_ENV=production \
     DOSSIER_SAUVEGARDES=/sauvegardes \
     FICHIER_ENV=/config/app/simplyasso.env \
     SIMPLYASSO_VERSION=${VERSION}
+# npm et npx ne servent pas à l'exécution (le point d'entrée appelle node et prisma)
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 COPY --from=serveur /src/backend/node_modules ./node_modules
 COPY --from=serveur /src/backend/dist ./dist

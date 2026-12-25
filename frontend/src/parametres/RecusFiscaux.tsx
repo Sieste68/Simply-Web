@@ -50,7 +50,7 @@ type Fiche = Saisie & {
   Manques: string[];
   Confirmation: { Par: string; Date: string } | null;
   /** Vérification mensuelle des modèles sur impots.gouv.fr. */
-  Veille: { Date: string | null; Changements: string[] };
+  Veille: { Date: string | null; Changements: string[]; Coupee?: boolean };
 };
 
 const DATES = [
@@ -121,11 +121,13 @@ export function RecusFiscaux() {
       ))}
       {fiche && (
         <Typography.Paragraph type="secondary" style={{ maxWidth: 640 }}>
-          Modèles officiels vérifiés chaque mois sur impots.gouv.fr (rien n'est
-          envoyé)
-          {fiche.Veille.Date
-            ? ` ; dernière vérification le ${dateFr(fiche.Veille.Date)}.`
-            : ' ; pas encore vérifiés.'}
+          {fiche.Veille.Coupee
+            ? "Vérification des modèles officiels sur impots.gouv.fr coupée par le réglage de l'installation."
+            : `Modèles officiels vérifiés chaque mois sur impots.gouv.fr (rien n'est envoyé)${
+                fiche.Veille.Date
+                  ? ` ; dernière vérification le ${dateFr(fiche.Veille.Date)}.`
+                  : ' ; pas encore vérifiés.'
+              }`}
         </Typography.Paragraph>
       )}
       <Formulaire<Saisie>

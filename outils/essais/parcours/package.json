@@ -1,0 +1,9 @@
+{
+  "name": "simplyasso-parcours",
+  "private": true,
+  "type": "module",
+  "description": "Parcours navigateur de Simply Asso Web (essais seulement, hors de l'image Docker)",
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}

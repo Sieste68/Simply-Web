@@ -2,7 +2,7 @@
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
-dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changement à décider avec la distribution). Ce fichier reprend les décisions prises et l'état du projet.
+dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renommage abandonné le 25/12/2026, décision de l'utilisateur). Ce fichier reprend les décisions prises et l'état du projet.
 
 ## Règles de travail (à respecter)
 - Répondre en français, de façon concise.
@@ -42,6 +42,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 ## Schéma (`prisma/schema.prisma`)
 - Généré depuis `catalog.4DCatalog` ; **noms 4D conservés** ; UUID en `CHAR(32)` (32 hex majuscules, généré par l'application).
 - Tables abandonnées : XDroits, XProfils, XAttributions, XFonctions, (SETUP).
+- `XUtilisateurs.MotsClefs` (recherche par mots-clés de 4D, Soundex compris) : **abandonné** le 25/12/2026 (décision de l'utilisateur) ; colonne gardée, jamais remplie.
 - `MembreUUID` (Adresses, Factures, Devis, Interactions) relié à `Membres.PK_UUID` (membre payeur).
 - `InfoBancaire.Infos` : `bytea`, chiffré par l'application (AES-GCM). IBAN déchiffrés dans 4D à l'export.
 - `XUtilisateurs.Passoire` : hash argon2 (jamais en clair, jamais renvoyé par l'API).
@@ -166,7 +167,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Fiche membre : onglets Activités (participations), Devis et Factures.
 - Devis (`src/devis`) : saisie commune avec les factures (`factures/SaisieCommune.tsx`, `LignesFacture.tsx`) ; listes lues par `useListe.ts`.
 - Factures (`src/factures`) : liste avec totaux HT, TVA, TTC et reste en haut (comme la caisse, demandé le 21/12/2026 ; fiche membre : total en bas), recherche, saisie d'un brouillon, totaux en direct, aperçu PDF, émission.
-- Pas encore de tests automatiques de l'interface dans le projet (parcours essayé à la main avec un navigateur piloté).
+- Parcours navigateur (Playwright) rangés le 25/12/2026 dans `outils/essais/parcours` (lanceur jetable `lancer.sh`), avec la vérification complète (`outils/essais/verifier.sh`),
+  les e2e par motif, le contrôle des secrets avant commit et la validation Factur-X : voir `outils/essais/LISEZMOI.md`. Hors de l'image Docker.
 
 ## Fichiers (`src/fichiers`)
 - Photos et documents hors de la base, dans `DOSSIER_FICHIERS` (`.env`, `backend/fichiers` par défaut, ignoré par Git) ;
@@ -465,7 +467,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - **Veille des modèles** (`parametres/veille-formulaires.ts`) : à la lecture des réglages, si la dernière vérification a plus de 30 jours, lecture en arrière-plan des
   pages impots.gouv.fr des formulaires 2041-RD et 2041-MEC-SD (rien n'est envoyé ; hors tests ; `VEILLE_FORMULAIRES=non` la coupe). Nom du PDF publié comparé à la version
   imprimée (`2041-rd_4298`, `2041-mec-sd_4811`) ; différent : alerte dans les réglages et la liste des dons. Pas de mise à jour automatique (le reçu est dessiné par le code).
-  Sans Internet : rien ne bloque, nouvel essai à la lecture suivante.
+  Sans Internet ou page sans lien (impots.gouv.fr en maintenance le 25/12/2026) : rien ne bloque ; nouvel essai **6 heures après** au plus tôt (mémoire du serveur) ;
+  jour du premier échec gardé dans la fiche (`EchecDepuis`, une écriture par série) ; **échecs pendant plus de 30 jours** : avertissement aux mêmes endroits (site en panne
+  durable ou page changée de forme ; demandé le 25/12/2026). `VERIFICATION_MISES_A_JOUR=non` la coupe aussi (`veilleCoupee`), l'écran le dit ; documenté dans le guide.
 
 ## Clôture des exercices (faite le 25/12/2026, `src/cloture`)
 - Lire `docs/ANALYSE_CLOTURE.md` (décisions du 25/12/2026 : saison de gestion, aucune condition, réouverture par un administrateur avec motif et trace, verrou et dossier).
@@ -664,7 +668,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   http://localhost:8080 ; nom DDNS + Let's Encrypt en option.
 - Image (`Dockerfile`, Node 26 slim, Intel et ARM 64 bits) : interface construite par Vite et servie par le serveur ; `DOSSIER_INTERFACE` fixé = routes sous `/api`
   et interface sous `/` (`main.ts` ; sans cette variable, rien ne change en développement). `TZ=Europe/Paris`. `prisma` est passé en dépendance de production
-  (migrations au démarrage) ; configuration Prisma propre au conteneur (`docker/prisma.config.mjs`, sans dotenv). Taille : 955 Mo (à réduire : dépendances).
+  (migrations au démarrage) ; configuration Prisma propre au conteneur (`docker/prisma.config.mjs`, sans dotenv). Taille : **756 Mo** (955 avant le 25/12/2026) : `docker/alleger.mjs` retire, d'après l'arbre `npm ls`, TypeScript, les moteurs Prisma des autres bases, `.map` et `.d.ts` ; npm et npx retirés de l'image livrée. Prisma Studio et `prisma dev` **restent** : le CLI les charge au démarrage (`migrate deploy` échoue sans eux, essayé). Essayé : installation neuve, migrations, facture émise (PDF Factur-X), sceaux, sauvegarde et restauration.
 - Point d'entrée `docker/entrypoint.sh` (démarre en root, travaille sous `node`, uid 1000) : `preparation` (une fois à chaque démarrage, s'arrête) crée au premier lancement
   `config/base/mot-de-passe` (hasard, lu par l'uid 999 de postgres) et `config/app/simplyasso.env` (`CLE_CHIFFREMENT` au hasard, options) ; **aucun secret à fabriquer
   par l'association**. `serveur` : `prisma migrate deploy` puis le serveur. `restaurer` : migrations puis `restaurer.js` ; `FICHIER_ENV` = fichier de réglages monté.
@@ -822,5 +826,5 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 6. Distribution Docker (préparée, voir ce titre ; publication à faire), licence (~~sauvegarde~~ faite) ; 7. Reprise des données 4D.
 
 ## Questions en suspens
-- **MotsClefs** (XUtilisateurs) : recalculer (en 4D : initiales, Mec/Nana, noms, fonctions, localisations, Soundex) ou abandonner ?
-- `npm audit` : 27 vulnérabilités signalées (outils de dev surtout) ; **ne pas lancer `npm audit fix --force`**.
+- `npm audit` : **0** depuis le 25/12/2026 (28 avant). `npm audit fix` sans `--force`, `@nestjs/mau` retiré (inutilisé), et `overrides` dans `backend/package.json` : `effect` 3.22.6 et `mysql2` 3.27.0
+  (fixés par Prisma 7 en versions vulnérables), `glob` 14.0.9 et `minimatch` 11.0.10 sous `test-exclude` (jest). **À relire à chaque mise à jour de Prisma ou de jest** (retirer ceux devenus inutiles). Ne jamais lancer `npm audit fix --force`.

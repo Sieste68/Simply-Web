@@ -29,11 +29,48 @@ const FICHE: CleFiche = {
 /** Une vérification par mois au plus. */
 const DELAI_JOURS = 30;
 
+/** Après un échec, nouvel essai au plus toutes les 6 heures (pas à chaque lecture). */
+const DELAI_APRES_ECHEC_MS = 6 * 3_600_000;
+
+/** Échecs continus depuis plus de 30 jours : l'association est prévenue. */
+const ALERTE_ECHEC_JOURS = 30;
+
 export interface Veille {
   /** Jour de la dernière vérification réussie, AAAA-MM-JJ ; null : jamais. */
   Date: string | null;
   /** Modèles publiés depuis la version que le logiciel imprime. */
   Changements: string[];
+  /** Premier échec depuis la dernière vérification réussie, AAAA-MM-JJ (gardé dans la fiche). */
+  EchecDepuis?: string;
+  /** Vérification coupée par le réglage de l'installation. */
+  Coupee?: boolean;
+}
+
+/** Vérification coupée : `VEILLE_FORMULAIRES=non`, `VERIFICATION_MISES_A_JOUR=non`, ou tests. */
+export function veilleCoupee(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    env.NODE_ENV === 'test' ||
+    env.VEILLE_FORMULAIRES === 'non' ||
+    env.VERIFICATION_MISES_A_JOUR === 'non'
+  );
+}
+
+/**
+ * Alerte si la vérification échoue depuis plus de 30 jours (site en panne durable, ou page
+ * changée de forme : le logiciel ne sait plus lire le modèle publié). Null sinon.
+ */
+export function alerteEchec(
+  echecDepuis: string | undefined,
+  jour: string,
+): string | null {
+  if (!echecDepuis) return null;
+  const ecart = (Date.parse(jour) - Date.parse(echecDepuis)) / 86_400_000;
+  if (!(ecart > ALERTE_ECHEC_JOURS)) return null;
+  const [a, m, j] = echecDepuis.split('-');
+  return (
+    `Les modèles officiels des reçus fiscaux ne peuvent plus être vérifiés sur impots.gouv.fr depuis le ${j}/${m}/${a} ` +
+    `(site injoignable ou page modifiée). Vérifiez que Simply Asso Web est à jour (Paramètres, Version) ; si cette alerte reste, signalez-la à l'éditeur.`
+  );
 }
 
 /** Nom du PDF du formulaire cité par sa page, ou null si la page a changé de forme. */
@@ -52,24 +89,27 @@ export function lireFichier(page: string, code: string): string | null {
 export class VeilleFormulairesService {
   private readonly journal = new Logger(VeilleFormulairesService.name);
   private enCours?: Promise<void>;
+  /** Heure du dernier échec (mémoire : un redémarrage permet un nouvel essai). */
+  private dernierEchec = 0;
 
   constructor(private readonly fiches: FichesXDataService) {}
 
   /** État connu ; lance une vérification en arrière-plan si la dernière date de plus d'un mois. */
   async etat(): Promise<Veille> {
-    const veille: Veille = {
+    const lu: Veille = {
       Date: null,
       Changements: [],
       ...(await this.fiches.lireObjet<Veille>(FICHE)),
     };
+    const coupee = veilleCoupee();
     const limite = new Date(Date.now() - DELAI_JOURS * 86_400_000)
       .toISOString()
       .slice(0, 10);
 
     if (
-      (!veille.Date || veille.Date < limite) &&
-      process.env.NODE_ENV !== 'test' &&
-      process.env.VEILLE_FORMULAIRES !== 'non'
+      (!lu.Date || lu.Date < limite) &&
+      !coupee &&
+      Date.now() - this.dernierEchec >= DELAI_APRES_ECHEC_MS
     ) {
       if (!this.enCours) {
         this.enCours = this.verifier().finally(() => {
@@ -78,7 +118,12 @@ export class VeilleFormulairesService {
       }
     }
 
-    return veille;
+    const alerte = coupee ? null : alerteEchec(lu.EchecDepuis, aujourdhui());
+    return {
+      Date: lu.Date,
+      Changements: alerte ? [...lu.Changements, alerte] : lu.Changements,
+      ...(coupee ? { Coupee: true } : {}),
+    };
   }
 
   async verifier(): Promise<void> {
@@ -110,10 +155,27 @@ export class VeilleFormulairesService {
 
       await this.fiches.ecrireObjet(FICHE, { Date: aujourdhui(), Changements });
     } catch (erreur) {
-      // Nouvel essai à la prochaine lecture : la date n'a pas changé
+      // Date de réussite inchangée : nouvel essai dans 6 heures au plus tôt
+      this.dernierEchec = Date.now();
       this.journal.warn(
         `Vérification des modèles de reçu impossible : ${erreur instanceof Error ? erreur.message : String(erreur)}`,
       );
+      await this.noterEchec();
+    }
+  }
+
+  /** Garde le jour du premier échec (une seule écriture par série d'échecs). */
+  private async noterEchec(): Promise<void> {
+    try {
+      const lu = await this.fiches.lireObjet<Veille>(FICHE);
+      if (lu?.EchecDepuis) return;
+      await this.fiches.ecrireObjet(FICHE, {
+        Date: lu?.Date ?? null,
+        Changements: lu?.Changements ?? [],
+        EchecDepuis: aujourdhui(),
+      });
+    } catch {
+      // Base indisponible : rien de plus à faire, l'avertissement du journal suffit
     }
   }
 }
