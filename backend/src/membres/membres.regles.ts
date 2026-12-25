@@ -47,13 +47,14 @@ export const NATURES_INTERACTION = [
   'Autre',
 ];
 
-/** Filtres de l'écran principal (Membres_ReduitMembres) ; « impayés » viendra avec les factures. */
+/** Filtres de l'écran principal (Membres_ReduitMembres), plus « impayes » : membres payeurs d'une facture non soldée. */
 export const FILTRES_MEMBRES = [
   'tous',
   'membres',
   'entreprises',
   'anciens',
   'inactifs',
+  'impayes',
 ] as const;
 export type FiltreMembres = (typeof FILTRES_MEMBRES)[number];
 

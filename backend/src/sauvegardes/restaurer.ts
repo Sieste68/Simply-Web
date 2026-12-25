@@ -107,7 +107,7 @@ async function principal(): Promise<void> {
         `Base de destination injoignable : PostgreSQL est-il démarré, DATABASE_URL est-elle juste ? (${detail})`,
       );
     });
-    const refus = incompatibilite(etat, lecture.manifeste);
+    const refus = incompatibilite(etat, lecture.manifeste, lecture.colonnes);
     if (refus) throw new RestaurationImpossible(refus);
 
     if (etat.lignes) {

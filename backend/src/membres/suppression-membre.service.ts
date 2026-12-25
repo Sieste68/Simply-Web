@@ -258,6 +258,11 @@ export class SuppressionMembreService {
 
     const idsFactures = facturesBrouillon.map((f) => f.PK_UUID);
     const idsDevis = devisBrouillon.map((d) => d.PK_UUID);
+    // Factures d'acompte déduites dans ces brouillons : de nouveau libres
+    await tx.factures.updateMany({
+      where: { DeduiteDansUUID: { in: idsFactures } },
+      data: { DeduiteDansUUID: null },
+    });
     await tx.lignesFacture.deleteMany({
       where: { FactureUUID: { in: idsFactures } },
     });

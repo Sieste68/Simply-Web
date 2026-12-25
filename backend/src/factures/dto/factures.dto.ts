@@ -130,6 +130,17 @@ export class EmettreFactureDto {
   SansEmail: boolean;
 }
 
+export class DeduireAcomptesDto {
+  /** Factures d'acompte à déduire dans le brouillon ; liste vide : n'en déduire aucune. */
+  @IsArray()
+  @ArrayMaxSize(100, { message: "100 factures d'acompte au plus" })
+  @Matches(/^[0-9A-F]{32}$/, {
+    each: true,
+    message: "Facture d'acompte inconnue",
+  })
+  Factures: string[];
+}
+
 export class AnnulerFactureDto {
   /** Imprimé sur l'avoir. */
   @Transformer(nettoyer)

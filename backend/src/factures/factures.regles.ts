@@ -14,6 +14,9 @@ export const TYPES_FACTURE = [380, 386] as const;
 
 export const TYPE_AVOIR = 381;
 
+/** Facture d'acompte (BT-3), déductible ensuite dans une facture finale (cadre S4). */
+export const TYPE_ACOMPTE = 386;
+
 /** Plus grand montant accepté par la base (numeric(12,2)), en centimes. */
 export const MONTANT_MAX = 999_999_999_999;
 

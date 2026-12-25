@@ -18,7 +18,7 @@ import { FenetreMembre } from '../membre/FenetreMembre';
 import { Graphique } from '../membre/Graphique';
 import { ImportMembres } from '../membre/ImportMembres';
 
-/** Filtres de l'écran principal de 4D ; « factures non payées » viendra avec les factures. */
+/** Filtres de l'écran principal de 4D, plus les payeurs d'une facture non soldée. */
 const FILTRES = [
   { value: 'tous', label: 'Tous' },
   { value: 'membres', label: 'Membres' },
@@ -28,6 +28,11 @@ const FILTRES = [
     value: 'inactifs',
     label: 'Cohérence',
     title: 'Membres inactifs sans date de sortie',
+  },
+  {
+    value: 'impayes',
+    label: 'Factures non payées',
+    title: 'Membres qui reçoivent au moins une facture émise non soldée',
   },
 ];
 

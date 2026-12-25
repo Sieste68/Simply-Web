@@ -72,6 +72,13 @@ Lecture seule de `Simply Assov20`. Décisions A à E prises ; étapes 1 (essai t
 - C. Remise en % arrondie au **centime**. D. Numéro de devis automatique, forme `D2026-00001`.
 - E. **SIREN** à ajouter à la fiche membre (colonne web, **à conserver si le schéma est régénéré**).
 
+## Décisions du 25/12/2026 : facture finale après factures d'acompte (S4)
+- Déduction par le « déjà payé » (BT-113, norme EN 16931), pas par des lignes négatives ; factures d'acompte citées (BG-3) ; cadre `S4`.
+- Déductibles : factures d'acompte émises du même client, non annulées, pas déjà déduites ailleurs ; une non payée reste due sur elle-même.
+- Lien gardé dans une colonne (`Factures.DeduiteDansUUID`) ; la restauration accepte désormais une sauvegarde plus ancienne si les migrations en plus ne font qu'ajouter.
+- Annulation : la finale d'abord ; une facture d'acompte déduite ne s'annule pas tant que la finale vaut ; « Refaire » reprend les factures d'acompte.
+- Réalisation : voir PASSATION, Module Factures.
+
 ## Essai technique (21/12/2026, réussi)
 - Code et exemples : `_backup/essai-facturx_2026-12-21/` (hors Git). À reprendre à l'étape 3 : `calcul.ts`, `xml.ts`, `pdf.ts`.
 - Choix : **`pdfkit` 0.21** seul (MIT ; PDF/A-3b et fichier joint intégrés), police Open Sans (licence OFL), XML écrit par notre code.

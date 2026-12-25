@@ -2,6 +2,7 @@ import { ibanValide, siretValide } from '../parametres/parametres.regles';
 import { tvaApplicable, tvaIncomplete } from '../parametres/tva.regles';
 import { TYPE_AVOIR } from './factures.regles';
 import type { DocumentFacture, Partie } from './document-facture';
+import { dejaPaye } from './document-facture';
 import { caracteresAbsents, problemeImage } from './facture-pdf';
 
 /** Moyens de paiement qui exigent un IBAN (règle BR-61). */
@@ -113,6 +114,16 @@ export function problemes(f: DocumentFacture): string[] {
   refuser(
     f.Acompte < 0 || f.Acompte > Totaux.TTC,
     "L'acompte dépasse le total TTC",
+  );
+  refuser(
+    !!f.AcomptesDeduits?.length &&
+      f.Acompte <= Totaux.TTC &&
+      dejaPaye(f) > Totaux.TTC,
+    "Les factures d'acompte déduites dépassent le total TTC, acompte compris",
+  );
+  refuser(
+    !!f.AcomptesDeduits?.length && f.Type === 386,
+    "Une facture d'acompte ne peut pas en déduire d'autres : retirer les factures d'acompte déduites",
   );
 
   // Caractères que le PDF ne sait pas écrire

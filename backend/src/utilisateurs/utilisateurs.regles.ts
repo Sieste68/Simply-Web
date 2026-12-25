@@ -55,3 +55,31 @@ export function anniversaireValide(valeur: string): boolean {
 export function nouvelUuid(): string {
   return randomUUID().replace(/-/g, '').toUpperCase();
 }
+
+/** Longueur minimale d'un nouveau mot de passe (décision du 25/12/2026). */
+export const MOT_DE_PASSE_LONGUEUR = 12;
+
+/**
+ * Contrôle d'un nouveau mot de passe : 12 caractères au moins, dont une majuscule, une minuscule,
+ * un chiffre et un caractère spécial (ni lettre ni chiffre, espace compris).
+ * Ne vaut qu'à la création ou au changement : les mots de passe déjà enregistrés restent valables.
+ * @returns null si le mot de passe convient, sinon le message qui dit ce qui manque.
+ */
+export function defautMotDePasse(motDePasse: string): string | null {
+  const manques: string[] = [];
+  // Caractères (points de code), pas unités UTF-16 : un émoji compte pour un
+  if ((motDePasse.match(/./gsu) ?? []).length < MOT_DE_PASSE_LONGUEUR) {
+    manques.push(`au moins ${MOT_DE_PASSE_LONGUEUR} caractères`);
+  }
+  if (!/\p{Lu}/u.test(motDePasse)) manques.push('une majuscule');
+  if (!/\p{Ll}/u.test(motDePasse)) manques.push('une minuscule');
+  if (!/\p{N}/u.test(motDePasse)) manques.push('un chiffre');
+  if (!/[^\p{L}\p{N}]/u.test(motDePasse)) {
+    manques.push('un caractère spécial');
+  }
+  if (!manques.length) return null;
+
+  const fin = manques.pop();
+  const liste = manques.length ? `${manques.join(', ')} et ${fin}` : fin;
+  return `Le mot de passe doit contenir ${liste}`;
+}

@@ -9,6 +9,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { EMAIL_REGEX, nettoyer } from '../utilisateurs.regles';
+import { MotDePasseRobuste } from './mot-de-passe-robuste';
 
 const nettoyerTexte = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? nettoyer(value) : value;
@@ -37,6 +38,7 @@ export class CreerUtilisateurDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Le mot de passe est obligatoire' })
+  @MotDePasseRobuste()
   MotDePasse: string;
 
   @IsString()

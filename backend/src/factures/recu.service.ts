@@ -22,9 +22,12 @@ import { caracteresAbsents, problemeImage } from './facture-pdf';
 import { enCentimes, TYPE_AVOIR } from './factures.regles';
 import { construireRecu } from './recu-pdf';
 import {
+  CHAMPS_DEDUITE,
+  deduitCentimes,
+  sansAnnulations,
   STATUT_PAYEE,
   TABLE_RECUS,
-  sansAnnulations,
+  ttcCentimes,
 } from './reglements.regles';
 
 /** `Factures.QuittanceNumero` est un entier court. */
@@ -146,11 +149,11 @@ export class RecuService {
             DateFacture: facture.DateEmission
               ? ecrireDate(facture.DateEmission)
               : '',
-            Total: enCentimes(
-              facture.TotalHT.minus(facture.RemiseCalculee)
-                .plus(facture.TotalTVA)
-                .toNumber(),
-            ),
+            // Facture finale : les factures d'acompte déduites se paient sur elles-mêmes
+            Total:
+              ttcCentimes(facture) -
+              deduitCentimes(facture.allAcomptesDeduits).TTC,
+            AcomptesDeduits: facture.allAcomptesDeduits.map((a) => a.IDFacture),
             Logo: logo,
             ...textes,
           });
@@ -208,6 +211,10 @@ export class RecuService {
       where: { PK_UUID: id },
       include: {
         allReglements: true,
+        allAcomptesDeduits: {
+          select: { IDFacture: true, ...CHAMPS_DEDUITE },
+          orderBy: [{ DateEmission: 'asc' }, { IDFacture: 'asc' }],
+        },
         oneRegroupement: {
           select: {
             Nom: true,

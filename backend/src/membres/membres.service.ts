@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { STATUT_EMISE, TYPE_AVOIR } from '../factures/factures.regles';
+import { STATUT_PARTIEL } from '../factures/reglements.regles';
 import { sirenValide } from '../parametres/parametres.regles';
 import { EMAIL_REGEX, nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
@@ -530,6 +532,16 @@ export class MembresService {
         return { DateSortie: { not: null } };
       case 'inactifs':
         return { EstUnProspect: false, Actif: false, DateSortie: null };
+      case 'impayes':
+        // Même règle que le filtre « impayées » des factures : émise ou payée en partie, hors avoirs
+        return {
+          allFactures: {
+            some: {
+              Statut: { in: [STATUT_EMISE, STATUT_PARTIEL] },
+              Type: { not: TYPE_AVOIR },
+            },
+          },
+        };
       case 'tous':
         return {};
     }

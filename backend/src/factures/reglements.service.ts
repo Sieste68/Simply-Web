@@ -21,6 +21,7 @@ import {
 import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import { annulerRecu } from './recu.service';
 import {
+  CHAMPS_DEDUITE,
   resteCentimes,
   sansAnnulations,
   STATUT_ANNULEE,
@@ -43,6 +44,7 @@ const CHAMPS_FACTURE = {
   RemiseCalculee: true,
   Acompte: true,
   allReglements: true,
+  allAcomptesDeduits: { select: CHAMPS_DEDUITE },
   oneOrigine: { select: { Acompte: true, allReglements: true } },
 } satisfies Prisma.FacturesSelect;
 

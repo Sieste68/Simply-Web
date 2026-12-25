@@ -59,8 +59,8 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
       .send({
         Initiales: 'JD',
         Code,
-        MotDePasse: 'nouveau',
-        Confirmation: 'nouveau',
+        MotDePasse: 'Nouveau-2026!x',
+        Confirmation: 'Nouveau-2026!x',
         ...autres,
       });
 
@@ -91,12 +91,12 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
         Nom: 'Dupont',
         Prenom: 'Jean',
         Email: 'jd@exemple.fr',
-        MotDePasse: 'secret',
-        Confirmation: 'secret',
+        MotDePasse: 'Secret-2026!x',
+        Confirmation: 'Secret-2026!x',
         ConditionsAcceptees: true,
       })
       .expect(201);
-    const reponse = await connexion('secret').expect(200);
+    const reponse = await connexion('Secret-2026!x').expect(200);
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });
 
@@ -166,7 +166,7 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
 
     it('change le mot de passe, lève le blocage et ferme les sessions', async () => {
       for (let n = 0; n < 3; n++) await connexion('faux');
-      await connexion('secret').expect(429);
+      await connexion('Secret-2026!x').expect(429);
       await demander('jd');
       expect(smtp.messages[0].destinataires).toEqual(['jd@exemple.fr']);
       const code = codeRecu();
@@ -175,8 +175,8 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
       );
       await valider(code).expect(204);
       await http().get('/utilisateurs').set('Cookie', cookie).expect(401);
-      await connexion('secret').expect(401);
-      await connexion('nouveau').expect(200);
+      await connexion('Secret-2026!x').expect(401);
+      await connexion('Nouveau-2026!x').expect(200);
       await valider(code).expect(400); // usage unique
     });
 

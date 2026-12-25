@@ -169,6 +169,7 @@ export class RestaurationService {
       const refus = incompatibilite(
         await etatBase(this.prisma),
         lecture.manifeste,
+        lecture.colonnes,
       );
       if (refus) throw new RestaurationImpossible(refus);
 

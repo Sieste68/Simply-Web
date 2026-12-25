@@ -62,7 +62,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Routes : `GET /utilisateurs`, `GET /:id`, `POST`, `PATCH /:id`, `PATCH /:id/mot-de-passe` (204), `DELETE /:id` (204).
 - Champs : Initiales (identifiant de connexion, **non modifiables**), Nom (majuscules), Prenom (majuscule à
   **chaque partie**, reste inchangé), Email (regex de `ZfCheck_Email`), Anniversaire (`JJMM`), Mec, NomJeuneFille.
-- Mot de passe + confirmation obligatoires ; aucune longueur minimale décidée.
+- Mot de passe + confirmation obligatoires. **Robustesse** (décision du 25/12/2026) : 12 caractères au moins, une majuscule, une minuscule, un chiffre et un caractère
+  spécial (ni lettre ni chiffre, espace compris) ; `defautMotDePasse` (`utilisateurs.regles.ts`, message qui dit ce qui manque), décorateur `@MotDePasseRobuste` sur la création
+  (premier utilisateur compris), le changement et le mot de passe oublié ; même règle à l'écran (`ChampsMotDePasse.tsx`). Exigée **à chaque nouveau mot de passe seulement** :
+  les mots de passe déjà enregistrés restent valables (la connexion ne contrôle rien).
 - Suppression refusée pour le dernier utilisateur et pour l'utilisateur connecté.
 - Changer un mot de passe ferme les autres sessions de l'utilisateur.
 - Validation globale (`ValidationPipe` : whitelist, champs inconnus refusés) dans `src/configurer-application.ts`.
@@ -224,7 +227,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     Contact ajouté s'il manque (comparé sans espaces ni casse). Première adresse : courrier et facturation ; premier contact d'un type sans principal : principal.
   - Écran : bouton « Importer » de la liste des membres (`membre/ImportMembres.tsx`) : modèle CSV, aide, aperçu ligne par ligne (filtres), confirmation, export des lignes refusées
     (mêmes colonnes + erreurs, à corriger puis réimporter). Écarts avec 4D (ordre fixe de 21 colonnes) : défauts de 4D corrigés (prénom comparé à « Adresse 2 », e-mails mis en majuscules, rien vérifié).
-- À faire : filtre « factures non payées ».
+- **Filtre « Factures non payées »** (`impayes`, 25/12/2026) : membres « Facturation à » d'au moins une facture émise ou payée en partie, hors avoirs (même règle que le filtre « impayées » des factures).
+  Dans 4D, ce bouton (« mauvaisPayeur ») était dans la liste des factures.
 
 ## Module Activités et participations (fait, `src/activites`)
 - Routes : `GET /activites` (`filtre` = `toutes`, `avenir` ; `recherche` dans code et description), `GET`, `PUT`, `DELETE /activites/:id`, `POST`.
@@ -296,8 +300,24 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Colonnes web, **à conserver si le schéma est régénéré** : `LignesFacture.Ordre` (rang ; à la reprise 4D, à remplir) et
   `Membres.SIREN` (contrôlé, effacé à la suppression du membre).
 - Écarts avec 4D : prix négatif et quantité nulle refusés dès la saisie ; type 380 ou 386 (**factures d'acompte utilisées**,
-  confirmé le 21/12/2026 ; `S1` accepté par les règles françaises) ; à prévoir : déduction d'une facture d'acompte sur la facture
-  finale (cadre `S4`). Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
+  confirmé le 21/12/2026 ; `S1` accepté par les règles françaises). Suppression refusée si un règlement, un acompte ou un mouvement de caisse existe.
+- **Factures d'acompte déduites, cadre S4** (fait le 25/12/2026 ; décisions de l'utilisateur, toutes selon la recommandation ; copie de la base avant :
+  `_backup/base_avant_acomptes_2026-12-25`) :
+  - Colonne web `Factures.DeduiteDansUUID` (migration `factures_acompte_deduit`, **à conserver si le schéma est régénéré**) : sur la facture d'acompte (386), la facture
+    finale qui la déduit. Relations Prisma `oneFinale` / `allAcomptesDeduits`.
+  - Méthode EN 16931 : la finale garde **toutes** ses lignes et toute sa TVA ; le TTC de chaque facture d'acompte s'ajoute au « déjà payé » (BT-113, avec l'acompte versé),
+    chacune est citée (BG-3 : BT-25, BT-26), cadre BT-23 `S4` (BR-FR-CO-08 : jamais sur une 386). PDF : une ligne par facture d'acompte, puis « Net à payer ».
+    XML vérifié le 25/12/2026 : schéma Factur-X 1.09, EN 16931 et BR-FR sans erreur.
+  - Choix sur un brouillon de type 380 : `GET /factures/:id/acomptes-deductibles`, `PUT /factures/:id/acomptes-deduits` (`Factures`, liste vide = aucune). Déductibles : 386 émises,
+    non annulées, du même client, libres (ou reliées à ce brouillon, ou à une facture annulée). Une non payée reste due sur elle-même (signalé). Vérifié de nouveau à l'émission
+    (verrou sur les factures d'acompte) ; total déduit + acompte jamais au-dessus du TTC.
+  - Reste et statut de la finale : TTC − déduit − versé (`resteCentimes`) ; caisse : sa TVA moins celle des factures d'acompte (`actualiserCaisse`) ; graphique : finale comptée
+    pour TTC − déduit ; reçu : somme nette, factures d'acompte citées.
+  - **Hors du sceau** (inchangé, v1/v2) : le PDF scellé porte déjà la déduction. Annuler (avoir) une facture d'acompte : refusé tant qu'une finale non annulée ou un brouillon la déduit.
+    Finale annulée : ses factures d'acompte redeviennent déductibles ; « Refaire » les reprend (le lien passe au nouveau brouillon ; la fiche de la facture annulée ne les liste
+    plus, son PDF si). Brouillon supprimé (ou membre supprimé) : liens retirés.
+  - Écran : section « Factures d'acompte déduites » de la facture (`factures/AcomptesDeduits.tsx`) ; sur une facture d'acompte, lien vers la finale.
+  - Tests : `emission.spec.ts`, `test/factures.e2e-spec.ts` (« factures d'acompte déduites (S4) ») ; parcours navigateur.
 - **Règlements** (`reglements.service.ts`, `reglements.controller.ts`) : `POST /factures/:id/reglements`, `PUT .../:idReglement`,
   `POST .../:idReglement/retrait`, `GET /factures/imputations`. Chaque appel renvoie la fiche (`Reglements`, `Corrections`, `Reste`, `Acompte`).
   - Même route pour un **acompte** : sur un brouillon, il n'existe que dans `Caisse` (`ReglementUUID` = facture, comme dans 4D) et
@@ -529,9 +549,16 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Essayé dans l'image Docker (23/12/2026) : déménagement d'une installation vers une installation neuve (autre clé) par l'écran ; mauvaise phrase refusée ;
   ancien compte refusé, compte de la sauvegarde accepté, RIB relu, aussi après redémarrage du conteneur. **Non essayé** : gros volume, envoi de 2 Gio par le relais du NAS (limite de taille du relais inconnue).
 
+### Sauvegarde d'une version plus ancienne (25/12/2026, `restauration.ts`)
+- Acceptée (bouton et commande) si **chaque** migration absente de la sauvegarde figure dans `MIGRATIONS_AJOUT_SEUL` : migrations qui n'ajoutent que des tables, ou des colonnes
+  avec valeur par défaut (ou NULL), sans toucher aux données. Lignes insérées par colonnes nommées : celles absentes de la sauvegarde prennent leur valeur par défaut,
+  les tables absentes restent vides. Toute autre migration en plus : refus, comme avant ; colonne de la sauvegarde absente de la base : refus.
+- **Une nouvelle migration n'est ajoutée à la liste qu'après relecture de son SQL.** Première : `20261225100000_factures_acompte_deduit` (sauvegardes 0.5.x restaurables en 0.6).
+- Test : `test/restauration.e2e-spec.ts` (colonne NOT NULL avec défaut ajoutée pour l'essai, refus puis restauration).
+
 ### Restauration par la commande, pas à pas (`restauration.ts`, `restaurer.ts` ; gardée en secours)
 1. Sur la machine de destination : base PostgreSQL démarrée, schéma créé (`npx prisma migrate deploy` dans `backend`), **même version de Simply Asso Web** que la sauvegarde
-   (refus sinon : plus récente, mettre le logiciel à jour ; plus ancienne, pas encore prévu).
+   (refus sinon : plus récente, mettre le logiciel à jour ; plus ancienne, acceptée seulement si les migrations en plus sont « ajout seul », voir ci-dessous).
 2. **Arrêter le serveur** Simply Asso Web.
 3. Dans `backend` : `npm run build` (une fois), puis `npm run restaurer -- /chemin/de/la/sauvegarde`.
 4. La commande affiche la date de la sauvegarde et la base visée, demande la **phrase secrète** (non affichée, 3 essais), puis **relit tout le fichier** sans rien modifier.
@@ -761,7 +788,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 - Version 0.2.0 déjà publiée et installée par l'utilisateur : ce travail part en **0.2.1** (une version publiée ne doit pas changer de contenu).
 
 ## Décisions du 23/12/2026 (après l'audit de sécurité)
-- Audit (relecture du code) : rien de grave ; faiblesses : pas de longueur minimale des mots de passe (**laissé tel quel pour le moment**, décision
+- Audit (relecture du code) : rien de grave ; faiblesses : pas de longueur minimale des mots de passe (laissé tel quel le 23/12/2026, **règle ajoutée le 25/12/2026**, voir Module Utilisateurs ; décision
   de l'utilisateur), clé sur le même NAS que la base, tous les utilisateurs ont tous les droits, pas d'en-têtes de sécurité.
 - Ordre : (1) en-têtes de sécurité (**fait**) ; (2) **rôle administrateur** (**fait**, voir Module Utilisateurs) : nouveau champ `Administrateur` (AccesStructure de 4D laissé intact), tous les
   utilisateurs existants deviennent administrateurs à la mise à jour, le premier utilisateur l'est toujours, il reste toujours au moins un administrateur ;

@@ -80,7 +80,8 @@ describe('Caisse (e2e)', () => {
     await prisma.caisse.deleteMany();
     await prisma.reglements.deleteMany();
     await prisma.lignesFacture.deleteMany();
-    await prisma.factures.updateMany({ data: { FactureOrigineUUID: null } });
+    // SQL direct : Prisma ne remet pas à vide deux liens de Factures en un seul updateMany
+    await prisma.$executeRaw`UPDATE "Factures" SET "FactureOrigineUUID" = NULL, "DeduiteDansUUID" = NULL`;
     await prisma.factures.deleteMany();
     await prisma.documents.deleteMany();
     await prisma.contacts.deleteMany();
@@ -102,14 +103,14 @@ describe('Caisse (e2e)', () => {
         Nom: 'Dupont',
         Prenom: 'Jean',
         Email: 'jd@exemple.fr',
-        MotDePasse: 'secret',
-        Confirmation: 'secret',
+        MotDePasse: 'Secret-2026!x',
+        Confirmation: 'Secret-2026!x',
         ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()
       .post('/connexion')
-      .send({ Initiales: 'JD', MotDePasse: 'secret' })
+      .send({ Initiales: 'JD', MotDePasse: 'Secret-2026!x' })
       .expect(200);
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });

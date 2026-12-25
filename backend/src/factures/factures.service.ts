@@ -31,13 +31,17 @@ import {
   STATUT_EMISE,
   totalLignes,
   Totaux,
+  TYPE_ACOMPTE,
   TYPE_AVOIR,
   TYPES_FACTURE,
 } from './factures.regles';
 import {
+  CHAMPS_DEDUITE,
+  deduitCentimes,
   resteCentimes,
   STATUT_ANNULEE,
   STATUT_PARTIEL,
+  ttcCentimes,
 } from './reglements.regles';
 import type { Encaissements } from './reglements.service';
 import { ReglementsService } from './reglements.service';
@@ -88,6 +92,7 @@ const CHAMPS_LISTE = {
   RemiseCalculee: true,
   Acompte: true,
   allReglements: { select: { Montant: true } },
+  allAcomptesDeduits: { select: CHAMPS_DEDUITE },
   oneOrigine: {
     select: {
       PK_UUID: true,
@@ -162,8 +167,28 @@ export interface LigneFiche {
   MotifTVA: string;
 }
 
+/** Facture d'acompte (386) déduite, ou déductible, dans une facture finale ; montants en euros. */
+export interface AcompteDeduit {
+  PK_UUID: string;
+  IDFacture: string;
+  /** Format AAAA-MM-JJ. */
+  DateEmission: string | null;
+  TTC: number;
+  TVA: number;
+  /** Reste à payer sur la facture d'acompte elle-même : la déduire ne l'efface pas. */
+  Reste: number;
+  /** Déjà déduite dans ce brouillon. */
+  Choisie: boolean;
+}
+
 export interface FicheFacture extends FactureListe, Encaissements {
   Acompte: number;
+  /** Facture finale : factures d'acompte déduites (leur TTC s'ajoute au « déjà payé »). */
+  AcomptesDeduits: AcompteDeduit[];
+  /** Total TTC déduit, en euros. */
+  Deduit: number;
+  /** Facture d'acompte : facture finale qui la déduit (brouillon : IDFacture « Brouillon… »). */
+  DeduiteDans: { PK_UUID: string; IDFacture: string; Statut: number } | null;
   /** Reçu en cours ; 0 s'il n'y en a pas. */
   QuittanceNumero: number;
   /** Avoir : facture qu'il annule. */
@@ -258,6 +283,13 @@ export class FacturesService {
           select: CHAMPS_LIGNE,
           orderBy: [{ Ordre: 'asc' }, { PK_UUID: 'asc' }],
         },
+        allAcomptesDeduits: {
+          select: CHAMPS_ACOMPTE,
+          orderBy: [{ DateEmission: 'asc' }, { IDFacture: 'asc' }],
+        },
+        oneFinale: {
+          select: { PK_UUID: true, IDFacture: true, Statut: true },
+        },
       },
     });
 
@@ -274,6 +306,11 @@ export class FacturesService {
       RemiseCalculee,
       Remarque: facture.Remarque ?? '',
       Acompte: facture.Acompte.toNumber(),
+      AcomptesDeduits: facture.allAcomptesDeduits.map((a) =>
+        publierAcompte(a, true),
+      ),
+      Deduit: deduitCentimes(facture.allAcomptesDeduits).TTC / 100,
+      DeduiteDans: facture.oneFinale,
       QuittanceNumero: facture.QuittanceNumero,
       Origine: facture.oneOrigine && {
         PK_UUID: facture.oneOrigine.PK_UUID,
@@ -372,7 +409,7 @@ export class FacturesService {
       throw new ConflictException("Cette facture n'a pas de client");
     }
 
-    return this.creer({
+    const fiche = await this.creer({
       MembreUUID: f.MembreUUID,
       Type: f.Type as (typeof TYPES_FACTURE)[number],
       Lignes: f.Lignes.map((l) => ({
@@ -387,6 +424,95 @@ export class FacturesService {
       RemiseCalculee: f.RemiseCalculee,
       Remarque: f.Remarque,
     });
+
+    if (!f.AcomptesDeduits.length) {
+      return fiche;
+    }
+
+    // Les factures d'acompte de la facture annulée passent au nouveau brouillon, sauf celles annulées depuis
+    // ou déjà reprises ailleurs (seules celles encore reliées à la facture annulée sont retrouvées)
+    const reprises = await this.prisma.factures.findMany({
+      where: { DeduiteDansUUID: id, Statut: { not: STATUT_ANNULEE } },
+      select: { PK_UUID: true },
+    });
+    return this.deduire(
+      fiche.PK_UUID,
+      reprises.map((r) => r.PK_UUID),
+    );
+  }
+
+  /**
+   * Factures d'acompte déductibles dans un brouillon de facture : émises, non annulées, du même client,
+   * et pas déjà déduites dans une autre facture qui vaut (une facture annulée libère les siennes).
+   */
+  async deductibles(id: string): Promise<AcompteDeduit[]> {
+    const brouillon = await this.prisma.factures.findUnique({
+      where: { PK_UUID: id },
+      select: { Statut: true, MembreUUID: true },
+    });
+
+    if (!brouillon) {
+      throw new NotFoundException('Facture introuvable');
+    }
+
+    if (brouillon.Statut >= STATUT_EMISE || !brouillon.MembreUUID) {
+      return [];
+    }
+
+    const lignes = await this.prisma.factures.findMany({
+      where: conditionDeductible(id, brouillon.MembreUUID),
+      select: { ...CHAMPS_ACOMPTE, DeduiteDansUUID: true },
+      orderBy: [{ DateEmission: 'asc' }, { IDFacture: 'asc' }],
+    });
+    return lignes.map((a) => publierAcompte(a, a.DeduiteDansUUID === id));
+  }
+
+  /** Remplace les factures d'acompte déduites dans un brouillon (liste vide : aucune). */
+  async deduire(id: string, factures: string[]): Promise<FicheFacture> {
+    const choisies = [...new Set(factures)].sort();
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.exigerBrouillon(tx, id);
+      const { Type, MembreUUID } = await tx.factures.findUniqueOrThrow({
+        where: { PK_UUID: id },
+        select: { Type: true, MembreUUID: true },
+      });
+
+      if (choisies.length && Type === TYPE_ACOMPTE) {
+        throw new ConflictException(
+          "Une facture d'acompte ne peut pas en déduire d'autres",
+        );
+      }
+
+      if (choisies.length) {
+        // Verrou avant la lecture : une annulation simultanée attend, puis la facture est relue
+        await tx.$queryRaw`
+          SELECT 1 FROM "Factures" WHERE "PK_UUID" IN (${Prisma.join(choisies)})
+          ORDER BY "PK_UUID" FOR UPDATE`;
+        const possibles = await tx.factures.count({
+          where: {
+            PK_UUID: { in: choisies },
+            ...conditionDeductible(id, MembreUUID ?? ''),
+          },
+        });
+
+        if (possibles !== choisies.length) {
+          throw new ConflictException(
+            "Une des factures d'acompte choisies n'est plus déductible (annulée, déduite ailleurs ou d'un autre client) : rouvrir la liste",
+          );
+        }
+      }
+
+      await tx.factures.updateMany({
+        where: { DeduiteDansUUID: id, PK_UUID: { notIn: choisies } },
+        data: { DeduiteDansUUID: null },
+      });
+      await tx.factures.updateMany({
+        where: { PK_UUID: { in: choisies } },
+        data: { DeduiteDansUUID: id },
+      });
+    });
+    return this.lire(id);
   }
 
   /** Remplace le type, les lignes, la remise et la remarque d'un brouillon. */
@@ -395,6 +521,16 @@ export class FacturesService {
 
     await this.prisma.$transaction(async (tx) => {
       await this.exigerBrouillon(tx, id);
+
+      if (
+        dto.Type === TYPE_ACOMPTE &&
+        (await tx.factures.count({ where: { DeduiteDansUUID: id } }))
+      ) {
+        throw new ConflictException(
+          "Cette facture déduit des factures d'acompte : les retirer avant d'en faire une facture d'acompte",
+        );
+      }
+
       await tx.factures.update({
         where: { PK_UUID: id },
         data: { Type: dto.Type, Remarque: dto.Remarque, ...prepare.champs },
@@ -423,6 +559,11 @@ export class FacturesService {
         );
       }
 
+      // Les factures d'acompte déduites redeviennent libres
+      await tx.factures.updateMany({
+        where: { DeduiteDansUUID: id },
+        data: { DeduiteDansUUID: null },
+      });
       await tx.lignesFacture.deleteMany({ where: { FactureUUID: id } });
       await tx.factures.delete({ where: { PK_UUID: id } });
     });
@@ -579,6 +720,51 @@ export function enEuros(t: Totaux): TotauxEuros {
 }
 
 /** Montants enregistrés, jamais recalculés : ceux d'une facture émise sont figés. */
+/** Champs d'une facture d'acompte déduite ou déductible. */
+const CHAMPS_ACOMPTE = {
+  PK_UUID: true,
+  IDFacture: true,
+  DateEmission: true,
+  Statut: true,
+  Type: true,
+  Acompte: true,
+  allReglements: { select: { Montant: true } },
+  allAcomptesDeduits: { select: CHAMPS_DEDUITE },
+  ...CHAMPS_DEDUITE,
+} satisfies Prisma.FacturesSelect;
+
+/** Facture d'acompte émise, non annulée, du client, libre (ou reliée à ce brouillon, ou à une facture annulée). */
+function conditionDeductible(
+  id: string,
+  MembreUUID: string,
+): Prisma.FacturesWhereInput {
+  return {
+    Type: TYPE_ACOMPTE,
+    Statut: { gte: STATUT_EMISE, not: STATUT_ANNULEE },
+    MembreUUID,
+    OR: [
+      { DeduiteDansUUID: null },
+      { DeduiteDansUUID: id },
+      { oneFinale: { Statut: STATUT_ANNULEE } },
+    ],
+  };
+}
+
+function publierAcompte(
+  a: Prisma.FacturesGetPayload<{ select: typeof CHAMPS_ACOMPTE }>,
+  Choisie: boolean,
+): AcompteDeduit {
+  return {
+    PK_UUID: a.PK_UUID,
+    IDFacture: a.IDFacture,
+    DateEmission: a.DateEmission && ecrireDate(a.DateEmission),
+    TTC: ttcCentimes(a) / 100,
+    TVA: a.TotalTVA.toNumber(),
+    Reste: resteCentimes({ ...a, oneOrigine: null }) / 100,
+    Choisie,
+  };
+}
+
 function publierListe(f: LigneListe): FactureListe {
   const ht = f.TotalHT.minus(f.RemiseCalculee);
   return {

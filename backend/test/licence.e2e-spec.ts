@@ -60,14 +60,14 @@ describe('Licence (e2e)', () => {
     Nom: 'Dupont',
     Prenom: 'Jean',
     Email: 'jd@exemple.fr',
-    MotDePasse: 'secret',
-    Confirmation: 'secret',
+    MotDePasse: 'Secret-2026!x',
+    Confirmation: 'Secret-2026!x',
   });
   const connecter = async (Initiales: string) =>
     (
       await http()
         .post('/connexion')
-        .send({ Initiales, MotDePasse: 'secret' })
+        .send({ Initiales, MotDePasse: 'Secret-2026!x' })
         .expect(200)
     ).headers['set-cookie'][0].split(';')[0] as string;
   /** Essai commencé il y a `jours` jours (date vue : aujourd'hui, sauf indication). */

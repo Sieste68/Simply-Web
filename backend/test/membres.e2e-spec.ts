@@ -65,6 +65,8 @@ describe('Membres (e2e)', () => {
     await prisma.reglements.deleteMany();
     await prisma.lignesFacture.deleteMany();
     await prisma.lignesDevis.deleteMany();
+    // SQL direct : Prisma ne remet pas à vide deux liens de Factures en un seul updateMany
+    await prisma.$executeRaw`UPDATE "Factures" SET "FactureOrigineUUID" = NULL, "DeduiteDansUUID" = NULL`;
     await prisma.factures.deleteMany();
     await prisma.devis.deleteMany();
     await prisma.participations.deleteMany();
@@ -100,14 +102,14 @@ describe('Membres (e2e)', () => {
         Nom: 'Dupont',
         Prenom: 'Jean',
         Email: 'jd@exemple.fr',
-        MotDePasse: 'secret',
-        Confirmation: 'secret',
+        MotDePasse: 'Secret-2026!x',
+        Confirmation: 'Secret-2026!x',
         ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()
       .post('/connexion')
-      .send({ Initiales: 'JD', MotDePasse: 'secret' })
+      .send({ Initiales: 'JD', MotDePasse: 'Secret-2026!x' })
       .expect(200);
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });
@@ -258,6 +260,38 @@ describe('Membres (e2e)', () => {
     expect(await noms('?filtre=anciens&recherche=elo')).toEqual([]);
     await get('/membres?filtre=autre').expect(400);
     expect((await get('/membres/types-prospect')).body).toEqual(['Sponsor']);
+  });
+
+  it('filtre les payeurs de factures non soldées', async () => {
+    const [payeur, partiel, solde, avoir, brouillon] = await Promise.all(
+      ['Payeur', 'Partiel', 'Soldé', 'Avoir', 'Brouillon'].map(
+        async (Nom) => (await creer({ Nom })).PK_UUID,
+      ),
+    );
+    const facture = (
+      lettre: string,
+      MembreUUID: string,
+      Statut: number,
+      Type = 380,
+    ) => ({
+      PK_UUID: lettre.repeat(32),
+      MembreUUID,
+      Statut,
+      Type,
+      IDFacture: `F-${lettre}`,
+    });
+    await prisma.factures.createMany({
+      data: [
+        facture('A', payeur, 2),
+        facture('B', partiel, 3),
+        facture('C', solde, 4),
+        facture('D', avoir, 2, 381),
+        facture('E', brouillon, 1),
+      ],
+    });
+
+    expect(await noms('?filtre=impayes')).toEqual(['PARTIEL', 'PAYEUR']);
+    expect(await noms('?filtre=impayes&recherche=pay')).toEqual(['PAYEUR']);
   });
 
   describe('famille et facturation', () => {

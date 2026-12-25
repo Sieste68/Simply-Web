@@ -172,6 +172,44 @@ describe('Émission des factures', () => {
     );
   });
 
+  it('facture finale : cadre S4, factures d’acompte citées et ajoutées au déjà payé', async () => {
+    // TTC 119,99 ; acompte versé 10 ; deux factures d'acompte de 30 et 20
+    const f = facture({
+      Acompte: 1000,
+      AcomptesDeduits: [
+        { Numero: '2026-00001', Date: '2026-11-02', TTC: 3000, TVA: 500 },
+        { Numero: '2026-00002', Date: '2026-11-20', TTC: 2000, TVA: 333 },
+      ],
+    });
+    expect(problemes(f)).toEqual([]);
+    const xml = construireXml(f);
+    expect(xml).toContain('<ram:ID>S4</ram:ID>');
+    expect(xml).toContain(
+      '<ram:TotalPrepaidAmount>60.00</ram:TotalPrepaidAmount>',
+    );
+    expect(xml).toContain('<ram:DuePayableAmount>59.99</ram:DuePayableAmount>');
+    expect(xml.match(/<ram:InvoiceReferencedDocument>/g)).toHaveLength(2);
+    expect(xml).toContain(
+      '<ram:IssuerAssignedID>2026-00002</ram:IssuerAssignedID>',
+    );
+    expect(xml).toContain('format="102">20261102<');
+    expect(xml).not.toMatch(/<ram:(\w+)[^>]*><\/ram:\1>/);
+    // Sans déduction : S1 comme avant
+    expect(construireXml(facture())).toContain('<ram:ID>S1</ram:ID>');
+    // Trop déduit, ou facture d'acompte qui en déduit d'autres : refusé
+    const trop = facture({
+      AcomptesDeduits: [
+        { Numero: 'X', Date: '2026-11-02', TTC: 12000, TVA: 0 },
+      ],
+    });
+    expect(problemes(trop).join()).toContain('dépassent le total TTC');
+    const acompte = facture({ ...f, Type: 386 });
+    expect(problemes(acompte).join()).toContain('ne peut pas en déduire');
+    expect((await construirePdf(f, xml)).toString('latin1')).toContain(
+      'factur-x.xml',
+    );
+  });
+
   it('joint le XML au PDF définitif, jamais au brouillon', async () => {
     const f = facture();
     const xml = construireXml(f);

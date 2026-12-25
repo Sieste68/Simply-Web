@@ -15,7 +15,10 @@ export interface DocumentRecu {
   DateFacture: string;
   Association: Personne;
   Client: Personne;
+  /** Somme reçue sur la facture elle-même (TTC, moins les factures d'acompte déduites). */
   Total: number;
+  /** Numéros des factures d'acompte déduites (facture finale), citées sans leur montant. */
+  AcomptesDeduits?: string[];
   Reglements: { Date: string; Nature: string; Montant: number }[];
   Logo?: Buffer;
 }
@@ -66,7 +69,11 @@ export async function construireRecu(r: DocumentRecu): Promise<Buffer> {
 
   const date = r.DateFacture ? ` du ${jour(r.DateFacture)}` : '';
   ecrire(NORMAL, 11).text(
-    `${r.Association.Nom} certifie avoir reçu de ${r.Client.Nom} la somme de ${montant(r.Total)} (${montantEnLettres(r.Total)}), en paiement de la facture ${r.Facture}${date}.`,
+    `${r.Association.Nom} certifie avoir reçu de ${r.Client.Nom} la somme de ${montant(r.Total)} (${montantEnLettres(r.Total)}), en paiement de la facture ${r.Facture}${date}${
+      r.AcomptesDeduits?.length
+        ? `, déduction faite ${r.AcomptesDeduits.length > 1 ? 'des factures' : 'de la facture'} d'acompte ${r.AcomptesDeduits.join(', ')}`
+        : ''
+    }.`,
     MARGE,
     y,
     { width: LARGEUR, lineGap: 3 },

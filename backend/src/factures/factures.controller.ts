@@ -15,6 +15,7 @@ import {
   AnnulerFactureDto,
   CalculerFactureDto,
   CreerFactureDto,
+  DeduireAcomptesDto,
   EmettreFactureDto,
   ListerFacturesDto,
   ModifierFactureDto,
@@ -23,6 +24,7 @@ import { enTeteTelechargement } from '../fichiers/fichiers.regles';
 import type { ControleAvoir, ControleFacture } from './emission.service';
 import { EmissionService } from './emission.service';
 import type {
+  AcompteDeduit,
   FactureListe,
   FicheFacture,
   TotauxEuros,
@@ -120,6 +122,21 @@ export class FacturesController {
   @Post(':id/refaire')
   refaire(@Param('id') id: string): Promise<FicheFacture> {
     return this.service.refaire(id);
+  }
+
+  /** Factures d'acompte que ce brouillon peut déduire (cadre S4), celles déjà choisies comprises. */
+  @Get(':id/acomptes-deductibles')
+  deductibles(@Param('id') id: string): Promise<AcompteDeduit[]> {
+    return this.service.deductibles(id);
+  }
+
+  /** Remplace la liste des factures d'acompte déduites dans le brouillon. */
+  @Put(':id/acomptes-deduits')
+  deduire(
+    @Param('id') id: string,
+    @Body() dto: DeduireAcomptesDto,
+  ): Promise<FicheFacture> {
+    return this.service.deduire(id, dto.Factures);
   }
 
   @Post()

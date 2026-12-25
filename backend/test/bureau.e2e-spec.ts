@@ -121,14 +121,14 @@ describe('Bureau (e2e)', () => {
         Nom: 'Dupont',
         Prenom: 'Jean',
         Email: 'jd@exemple.fr',
-        MotDePasse: 'secret',
-        Confirmation: 'secret',
+        MotDePasse: 'Secret-2026!x',
+        Confirmation: 'Secret-2026!x',
         ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()
       .post('/connexion')
-      .send({ Initiales: 'JD', MotDePasse: 'secret' })
+      .send({ Initiales: 'JD', MotDePasse: 'Secret-2026!x' })
       .expect(200);
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });

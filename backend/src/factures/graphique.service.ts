@@ -2,8 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { ParametresService } from '../parametres/parametres.service';
 import { anneeSaison } from '../parametres/saison';
 import { PrismaService } from '../prisma/prisma.service';
-import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
-import { repartir, resteCentimes, STATUT_ANNULEE } from './reglements.regles';
+import { STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
+import {
+  CHAMPS_DEDUITE,
+  deduitCentimes,
+  repartir,
+  resteCentimes,
+  STATUT_ANNULEE,
+  ttcCentimes,
+} from './reglements.regles';
 
 /** Montants TTC en euros ; `Annee` : année où commence la saison. */
 export interface TotauxFactures {
@@ -44,6 +51,7 @@ export class GraphiqueFacturesService {
           RemiseCalculee: true,
           Acompte: true,
           allReglements: { select: { Montant: true } },
+          allAcomptesDeduits: { select: CHAMPS_DEDUITE },
           allLignesFactures: {
             select: {
               CodeActivite: true,
@@ -64,9 +72,8 @@ export class GraphiqueFacturesService {
 
     for (const f of factures) {
       const Annee = anneeSaison(f.DateEmission!, DebutSaison);
-      const TTC = enCentimes(
-        f.TotalHT.minus(f.RemiseCalculee).plus(f.TotalTVA).toNumber(),
-      );
+      // Facture finale : les factures d'acompte déduites sont déjà comptées, chacune à sa date
+      const TTC = ttcCentimes(f) - deduitCentimes(f.allAcomptesDeduits).TTC;
       const saison = saisons.get(Annee) ?? { facture: 0, reste: 0 };
       saison.facture += TTC;
       saison.reste += resteCentimes({ ...f, oneOrigine: null });

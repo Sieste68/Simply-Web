@@ -26,15 +26,15 @@ describe('Administrateur (e2e)', () => {
     Nom: 'Dupont',
     Prenom: 'Jean',
     Email: 'jd@exemple.fr',
-    MotDePasse: 'secret',
-    Confirmation: 'secret',
+    MotDePasse: 'Secret-2026!x',
+    Confirmation: 'Secret-2026!x',
     ...(Administrateur === undefined ? {} : { Administrateur }),
   });
   const http = () => request(app.getHttpServer());
   const connecter = async (Initiales: string) => {
     const reponse = await http()
       .post('/connexion')
-      .send({ Initiales, MotDePasse: 'secret' })
+      .send({ Initiales, MotDePasse: 'Secret-2026!x' })
       .expect(200);
     return {
       cookie: reponse.headers['set-cookie'][0].split(';')[0],
@@ -147,7 +147,7 @@ describe('Administrateur (e2e)', () => {
     await http()
       .patch(`/utilisateurs/${simple.id}/mot-de-passe`)
       .set('Cookie', simple.cookie)
-      .send({ MotDePasse: 'secret', Confirmation: 'secret' })
+      .send({ MotDePasse: 'Secret-2026!x', Confirmation: 'Secret-2026!x' })
       .expect(204);
     await http()
       .patch(`/utilisateurs/${admin.id}`)
@@ -157,7 +157,7 @@ describe('Administrateur (e2e)', () => {
     await http()
       .patch(`/utilisateurs/${admin.id}/mot-de-passe`)
       .set('Cookie', simple.cookie)
-      .send({ MotDePasse: 'pirate', Confirmation: 'pirate' })
+      .send({ MotDePasse: 'Pirate-2026!x', Confirmation: 'Pirate-2026!x' })
       .expect(403);
     await http()
       .delete(`/utilisateurs/${admin.id}`)

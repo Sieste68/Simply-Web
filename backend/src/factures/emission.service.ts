@@ -25,6 +25,7 @@ import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import { actualiserCaisse } from './caisse-facture';
 import { problemes } from './controles';
 import {
+  dejaPaye,
   DocumentFacture,
   echeance,
   mentions,
@@ -37,14 +38,17 @@ import {
   calculer,
   enCentimes,
   STATUT_EMISE,
+  TYPE_ACOMPTE,
   TYPE_AVOIR,
 } from './factures.regles';
 import { construireXml } from './facturx-xml';
 import { codePays } from './pays';
 import {
+  CHAMPS_DEDUITE,
   recuCentimes,
   STATUT_ANNULEE,
   statutSelonReglements,
+  ttcCentimes,
 } from './reglements.regles';
 import { CHAMPS_SCELLES, sceller } from './sceau';
 
@@ -101,6 +105,19 @@ const CHAMPS = {
   },
   oneAvoir: { select: { IDFacture: true } },
   allReglements: { select: { Montant: true } },
+  // Facture finale : factures d'acompte déduites ; facture d'acompte : facture qui la déduit
+  allAcomptesDeduits: {
+    select: {
+      IDFacture: true,
+      DateEmission: true,
+      Statut: true,
+      Type: true,
+      MembreUUID: true,
+      ...CHAMPS_DEDUITE,
+    },
+    orderBy: [{ DateEmission: 'asc' }, { IDFacture: 'asc' }],
+  },
+  oneFinale: { select: { IDFacture: true, Statut: true } },
   oneRegroupement: { select: CHAMPS_CLIENT_DOCUMENT },
   allLignesFactures: {
     select: CHAMPS_LIGNE_DOCUMENT,
@@ -120,6 +137,7 @@ export type AComposer = Pick<
   | 'oneOrigine'
   | 'oneRegroupement'
   | 'allLignesFactures'
+  | 'allAcomptesDeduits'
 >;
 
 export interface Reglages {
@@ -164,7 +182,11 @@ export class EmissionService {
     const reglages = await this.lireReglages();
     const document = this.composer(facture, reglages, '', aujourdhui());
     return {
-      Problemes: [...reglages.Problemes, ...problemes(document)],
+      Problemes: [
+        ...reglages.Problemes,
+        ...problemes(document),
+        ...problemesAcomptes(facture),
+      ],
       SansEmail: document.Client.Email === '',
       Avertissements: avertissements(facture, document),
     };
@@ -217,6 +239,14 @@ export class EmissionService {
 
       if (facture.Statut >= STATUT_EMISE) {
         throw new ConflictException('Cette facture est déjà émise');
+      }
+
+      const refus = problemesAcomptes(facture);
+
+      if (refus.length) {
+        throw new ConflictException(
+          `Facture non émise. À corriger :\n${refus.join('\n')}`,
+        );
       }
 
       await publier(facture, dto.SansEmail, dto.TTC);
@@ -369,7 +399,7 @@ export class EmissionService {
   private async figer(
     tx: Prisma.TransactionClient,
     id: string,
-    { Numero, Date, Totaux, Acompte, ARembourser }: DocumentFacture,
+    document: DocumentFacture,
     pdf: {
       contenu: Buffer;
       chemin: string;
@@ -377,6 +407,7 @@ export class EmissionService {
       cle: Buffer | null;
     },
   ): Promise<void> {
+    const { Numero, Date, Totaux, ARembourser } = document;
     await tx.documents.create({
       data: {
         PK_UUID: nouvelUuid(),
@@ -393,9 +424,12 @@ export class EmissionService {
       data: {
         IDFacture: Numero,
         DateEmission: lireDate(Date),
-        // Déjà payée si l'acompte couvre tout (4D attendait un règlement) ;
-        // avoir soldé s'il n'y a rien à rembourser
-        Statut: statutSelonReglements(ARembourser ?? Totaux.TTC - Acompte, 0),
+        // Déjà payée si l'acompte (et les factures d'acompte déduites) couvrent tout (4D attendait
+        // un règlement) ; avoir soldé s'il n'y a rien à rembourser
+        Statut: statutSelonReglements(
+          ARembourser ?? Totaux.TTC - dejaPaye(document),
+          0,
+        ),
         TotalHT: Totaux.Lignes / 100,
         TotalTVA: Totaux.TVA / 100,
       },
@@ -435,6 +469,9 @@ export class EmissionService {
     const { MembreUUID } = await this.lireFacture(tx, id);
     await tx.$queryRaw`SELECT 1 FROM "Membres" WHERE "PK_UUID" = ${MembreUUID} FOR SHARE`;
     await tx.$queryRaw`SELECT 1 FROM "Factures" WHERE "PK_UUID" = ${id} FOR UPDATE`;
+    // Factures d'acompte déduites : ni annulées ni déplacées pendant l'émission
+    await tx.$queryRaw`
+      SELECT 1 FROM "Factures" WHERE "DeduiteDansUUID" = ${id} ORDER BY "PK_UUID" FOR UPDATE`;
     // Une seule émission à la fois : numéros sans trou ni doublon
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('Factures/numero'))`;
     return this.lireFacture(tx, id);
@@ -566,6 +603,15 @@ export class EmissionService {
       Lignes,
       Totaux: calculer(Lignes, enCentimes(facture.RemiseCalculee.toNumber())),
       Acompte: enCentimes(facture.Acompte.toNumber()),
+      ...(!origine &&
+        facture.allAcomptesDeduits.length > 0 && {
+          AcomptesDeduits: facture.allAcomptesDeduits.map((a) => ({
+            Numero: a.IDFacture,
+            Date: a.DateEmission ? ecrireDate(a.DateEmission) : '',
+            TTC: ttcCentimes(a),
+            TVA: enCentimes(a.TotalTVA.toNumber()),
+          })),
+        }),
       Regime: {
         ExonerationTVA: facturation.ExonerationTVA,
         MotifExoneration: facturation.MotifExoneration,
@@ -613,6 +659,18 @@ function exigerAnnulable(facture: FactureLue): void {
     throw new ConflictException('Un avoir ne peut pas être annulé');
   }
 
+  if (
+    facture.Type === TYPE_ACOMPTE &&
+    facture.oneFinale &&
+    facture.oneFinale.Statut !== STATUT_ANNULEE
+  ) {
+    throw new ConflictException(
+      facture.oneFinale.Statut >= STATUT_EMISE
+        ? `Cette facture d'acompte est déduite dans la facture ${facture.oneFinale.IDFacture} : annuler d'abord celle-ci`
+        : "Cette facture d'acompte est déduite dans un brouillon de facture : l'en retirer d'abord",
+    );
+  }
+
   if (facture.Statut >= STATUT_ANNULEE || facture.oneAvoir) {
     throw new ConflictException(
       `Cette facture est déjà annulée${facture.oneAvoir ? ` par l'avoir ${facture.oneAvoir.IDFacture}` : ''}`,
@@ -624,6 +682,27 @@ function exigerAnnulable(facture: FactureLue): void {
       'Avoir impossible : le client a été supprimé, son nom et son adresse ne figurent plus que dans le PDF de la facture',
     );
   }
+}
+
+/** Ce qui empêche de déduire les factures d'acompte choisies, à l'émission de la facture finale. */
+export function problemesAcomptes(
+  facture: Pick<FactureLue, 'MembreUUID' | 'allAcomptesDeduits'>,
+): string[] {
+  return facture.allAcomptesDeduits.flatMap((a) => {
+    const nom = `La facture d'acompte ${a.IDFacture}`;
+
+    if (a.Type !== TYPE_ACOMPTE || a.Statut < STATUT_EMISE) {
+      return [`${nom} n'est pas une facture d'acompte émise : la retirer`];
+    }
+
+    if (a.Statut >= STATUT_ANNULEE) {
+      return [`${nom} est annulée : la retirer`];
+    }
+
+    return a.MembreUUID === facture.MembreUUID
+      ? []
+      : [`${nom} n'est pas adressée au même client : la retirer`];
+  });
 }
 
 /** Champs propres à l'avoir d'une facture. */

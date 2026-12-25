@@ -55,6 +55,40 @@ interface Montants {
   RemiseCalculee: Prisma.Decimal;
   Acompte: Prisma.Decimal;
   allReglements: { Montant: Prisma.Decimal }[];
+  /** Factures d'acompte (386) déduites dans cette facture finale. */
+  allAcomptesDeduits: MontantsFacture[];
+}
+
+/** Montants enregistrés d'une facture, d'où se tire son TTC. */
+export type MontantsFacture = {
+  TotalHT: Prisma.Decimal;
+  TotalTVA: Prisma.Decimal;
+  RemiseCalculee: Prisma.Decimal;
+};
+
+/** Sélection Prisma des montants d'une facture d'acompte déduite. */
+export const CHAMPS_DEDUITE = {
+  TotalHT: true,
+  TotalTVA: true,
+  RemiseCalculee: true,
+} as const;
+
+/** TTC d'une facture enregistrée, en centimes (TotalHT est avant remise, comme dans 4D). */
+export const ttcCentimes = (f: MontantsFacture): number =>
+  enCentimes(f.TotalHT.minus(f.RemiseCalculee).plus(f.TotalTVA).toNumber());
+
+/** TTC et TVA des factures d'acompte déduites, en centimes : ce qui est déjà facturé (et payé ou dû à part). */
+export function deduitCentimes(acomptes: MontantsFacture[]): {
+  TTC: number;
+  TVA: number;
+} {
+  return acomptes.reduce(
+    (s, a) => ({
+      TTC: s.TTC + ttcCentimes(a),
+      TVA: s.TVA + enCentimes(a.TotalTVA.toNumber()),
+    }),
+    { TTC: 0, TVA: 0 },
+  );
 }
 
 const totalReglements = (f: Pick<Montants, 'allReglements'>) =>
@@ -82,9 +116,9 @@ export function resteCentimes(
     return (f.oneOrigine ? recuCentimes(f.oneOrigine) : 0) - totalReglements(f);
   }
 
+  // Les factures d'acompte déduites se paient (ou restent dues) sur elles-mêmes
   return (
-    enCentimes(f.TotalHT.minus(f.RemiseCalculee).plus(f.TotalTVA).toNumber()) -
-    recuCentimes(f)
+    ttcCentimes(f) - deduitCentimes(f.allAcomptesDeduits).TTC - recuCentimes(f)
   );
 }
 

@@ -85,7 +85,8 @@ describe('Factures (e2e)', () => {
     await prisma.caisse.deleteMany();
     await prisma.reglements.deleteMany();
     await prisma.lignesFacture.deleteMany();
-    await prisma.factures.updateMany({ data: { FactureOrigineUUID: null } });
+    // SQL direct : Prisma ne remet pas à vide deux liens de Factures en un seul updateMany
+    await prisma.$executeRaw`UPDATE "Factures" SET "FactureOrigineUUID" = NULL, "DeduiteDansUUID" = NULL`;
     await prisma.factures.deleteMany();
     await prisma.documents.deleteMany();
     await prisma.contacts.deleteMany();
@@ -107,14 +108,14 @@ describe('Factures (e2e)', () => {
         Nom: 'Dupont',
         Prenom: 'Jean',
         Email: 'jd@exemple.fr',
-        MotDePasse: 'secret',
-        Confirmation: 'secret',
+        MotDePasse: 'Secret-2026!x',
+        Confirmation: 'Secret-2026!x',
         ConditionsAcceptees: true,
       })
       .expect(201);
     const reponse = await http()
       .post('/connexion')
-      .send({ Initiales: 'JD', MotDePasse: 'secret' })
+      .send({ Initiales: 'JD', MotDePasse: 'Secret-2026!x' })
       .expect(200);
     cookie = reponse.headers['set-cookie'][0].split(';')[0];
   });
@@ -842,6 +843,156 @@ describe('Factures (e2e)', () => {
         await appel('post', `/factures/${id}/recu`).expect(200);
         await prisma.documents.deleteMany({ where: { RefTable: 16 } });
         await appel('delete', `/membres/${membreId}`).expect(409);
+      });
+
+      describe("factures d'acompte déduites (S4)", () => {
+        const acompteEmis = async (membreId: string) => {
+          const id = (
+            await creer(membreId, {
+              Type: 386,
+              Lignes: [ligne({ Quantite: 1, MontantHT: 50 })],
+              Remise: 0,
+            })
+          ).PK_UUID as string;
+          await emettre(id, { TTC: 60 }).expect(200);
+          return id;
+        };
+        const deduire = (id: string, Factures: string[]) =>
+          appel('put', `/factures/${id}/acomptes-deduits`, { Factures });
+        const annuler = (id: string, ARembourser = 0) =>
+          appel('post', `/factures/${id}/avoir`, {
+            Motif: 'Erreur',
+            ARembourser,
+            SansEmail: false,
+          });
+
+        it('déduit une facture d’acompte, émet la finale, la règle, puis libère l’acompte à l’annulation', async () => {
+          await reglerAssociation();
+          const membreId = await client();
+          const acompte = await acompteEmis(membreId);
+          const autre = await acompteEmis(await client());
+          const finale = (await creer(membreId)).PK_UUID as string;
+
+          const { body: liste } = await appel(
+            'get',
+            `/factures/${finale}/acomptes-deductibles`,
+          ).expect(200);
+          expect(liste).toEqual([
+            expect.objectContaining({
+              PK_UUID: acompte,
+              TTC: 60,
+              TVA: 10,
+              Reste: 60,
+              Choisie: false,
+            }),
+          ]);
+          await deduire(finale, [autre]).expect(409);
+          await deduire(finale, ['X']).expect(400);
+          const { body: fiche } = await deduire(finale, [acompte]).expect(200);
+          expect(fiche).toMatchObject({ Deduit: 60, TTC, Reste: 139.45 });
+          expect(fiche.AcomptesDeduits).toMatchObject([
+            { PK_UUID: acompte, Choisie: true },
+          ]);
+          // Ni facture d'acompte qui déduit, ni annulation de l'acompte tant qu'il est déduit
+          await appel('put', `/factures/${finale}`, saisie({ Type: 386 }))
+            .expect(409)
+            .expect((r) => expect(r.body.message).toContain('retirer'));
+          await deduire(acompte, []).expect(409); // émise : plus un brouillon
+          await annuler(acompte)
+            .expect(409)
+            .expect((r) => expect(r.body.message).toContain('brouillon'));
+          const controle = await appel(
+            'get',
+            `/factures/${finale}/controle`,
+          ).expect(200);
+          expect(controle.body.Problemes).toEqual([]);
+
+          const { body: emise } = await emettre(finale).expect(200);
+          expect(emise).toMatchObject({ Statut: 2, TTC, Reste: 139.45 });
+          const lue = (await appel('get', `/factures/${acompte}`)).body;
+          expect(lue.DeduiteDans).toMatchObject({
+            PK_UUID: finale,
+            IDFacture: emise.IDFacture,
+          });
+          await annuler(acompte)
+            .expect(409)
+            .expect((r) => expect(r.body.message).toContain(emise.IDFacture));
+
+          // Le règlement solde la finale ; sa TVA en caisse ne reprend pas celle de l'acompte
+          const reglee = await regler(finale, 139.45).expect(201);
+          expect(reglee.body).toMatchObject({ Statut: 4, Reste: 0 });
+          const mouvement = await prisma.caisse.findFirstOrThrow({
+            where: { ReglementUUID: reglee.body.Reglements[0].PK_UUID },
+          });
+          expect(mouvement.MontantTVA.toNumber()).toBeCloseTo(
+            emise.Totaux.TVA - 10,
+            2,
+          );
+          await appel('post', `/factures/${finale}/recu`).expect(200);
+          expect(
+            (await appel('get', '/factures?filtre=impayees')).body.map(
+              (f: { PK_UUID: string }) => f.PK_UUID,
+            ),
+          ).not.toContain(finale);
+
+          // Finale annulée : l'acompte se déduit de nouveau, « Refaire » le reprend d'office
+          await annuler(finale, 139.45).expect(201);
+          const refaite = (
+            await appel('post', `/factures/${finale}/refaire`).expect(201)
+          ).body;
+          expect(refaite.AcomptesDeduits).toMatchObject([{ PK_UUID: acompte }]);
+          // Le lien passe au nouveau brouillon ; la finale annulée garde la déduction dans son PDF scellé
+          expect(
+            (await appel('get', `/factures/${finale}`)).body.AcomptesDeduits,
+          ).toEqual([]);
+          // Brouillon supprimé : l'acompte redevient libre
+          await appel('delete', `/factures/${refaite.PK_UUID}`).expect(204);
+          expect(
+            (
+              await prisma.factures.findUniqueOrThrow({
+                where: { PK_UUID: acompte },
+              })
+            ).DeduiteDansUUID,
+          ).toBeNull();
+          const nouvelle = (await creer(membreId)).PK_UUID as string;
+          await deduire(nouvelle, [acompte]).expect(200);
+          await annuler(acompte).expect(409);
+          await deduire(nouvelle, []).expect(200);
+          expect(
+            (
+              await prisma.factures.findUniqueOrThrow({
+                where: { PK_UUID: acompte },
+              })
+            ).DeduiteDansUUID,
+          ).toBeNull();
+          await annuler(acompte).expect(201);
+          expect(
+            (await appel('get', `/factures/${nouvelle}/acomptes-deductibles`))
+              .body,
+          ).toEqual([]);
+          // Liens déplacés : aucun sceau touché (le PDF scellé porte la déduction)
+          const sceaux = (await appel('get', '/factures/sceaux').expect(200))
+            .body;
+          expect(sceaux.Anomalies).toEqual([]);
+        });
+
+        it('refuse d’émettre si la déduction dépasse le total', async () => {
+          await reglerAssociation();
+          const membreId = await client();
+          const acomptes = [
+            await acompteEmis(membreId),
+            await acompteEmis(membreId),
+            await acompteEmis(membreId),
+            await acompteEmis(membreId),
+          ];
+          const finale = (await creer(membreId)).PK_UUID as string;
+          await deduire(finale, acomptes).expect(200);
+          await emettre(finale)
+            .expect(409)
+            .expect((r) =>
+              expect(r.body.message).toContain('dépassent le total TTC'),
+            );
+        });
       });
 
       describe('avoirs', () => {

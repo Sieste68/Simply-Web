@@ -230,14 +230,18 @@ model Factures {
   Type Int @default(0)
   FactureOrigineUUID String? @unique @db.Char(32) // propre à Simply Web : facture annulée par cet avoir (à conserver si le schéma est régénéré)
   DevisUUID String? @db.Char(32) // propre à Simply Web : devis accepté d'où vient la facture (à conserver si le schéma est régénéré)
+  DeduiteDansUUID String? @db.Char(32) // propre à Simply Web : facture d'acompte (386) déduite dans cette facture finale (à conserver si le schéma est régénéré)
   oneDevis Devis? @relation("Factures_DevisUUID", fields: [DevisUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneOrigine Factures? @relation("Factures_FactureOrigineUUID", fields: [FactureOrigineUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneAvoir Factures? @relation("Factures_FactureOrigineUUID")
+  oneFinale Factures? @relation("Factures_DeduiteDansUUID", fields: [DeduiteDansUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
+  allAcomptesDeduits Factures[] @relation("Factures_DeduiteDansUUID")
   oneRegroupement Membres? @relation("Factures_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   allReglements Reglements[] @relation("Reglements_FactureUUID")
   allLignesFactures LignesFacture[] @relation("LignesFacture_FactureUUID")
 
   @@index([Statut])
+  @@index([DeduiteDansUUID])
   @@index([DevisUUID])
   @@index([MembreUUID])
 }

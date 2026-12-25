@@ -3,6 +3,8 @@ import { Prisma } from '../generated/prisma/client';
 import { enCentimes, STATUT_EMISE, TYPE_AVOIR } from './factures.regles';
 import {
   descriptionCaisse,
+  CHAMPS_DEDUITE,
+  deduitCentimes,
   repartirTVA,
   sansAnnulations,
 } from './reglements.regles';
@@ -48,6 +50,7 @@ export async function actualiserCaisse(
       TotalTVA: true,
       RemiseCalculee: true,
       allReglements: { select: { PK_UUID: true } },
+      allAcomptesDeduits: { select: CHAMPS_DEDUITE },
     },
   });
   const origines = [id, ...facture.allReglements.map((r) => r.PK_UUID)];
@@ -63,7 +66,9 @@ export async function actualiserCaisse(
     }),
   );
   const centimes = (d: Prisma.Decimal) => enCentimes(d.toNumber());
-  const TVA = centimes(facture.TotalTVA);
+  // Facture finale : la TVA des factures d'acompte déduites est portée par leurs propres encaissements
+  const deduit = deduitCentimes(facture.allAcomptesDeduits);
+  const TVA = centimes(facture.TotalTVA) - deduit.TVA;
   // Remboursement : montants négatifs en caisse, comme l'annulation d'un acompte dans 4D
   const avoir = facture.Type === TYPE_AVOIR;
   const sens = avoir ? -1 : 1;
@@ -74,7 +79,11 @@ export async function actualiserCaisse(
       Fige: estFige(m),
     })),
     {
-      TTC: centimes(facture.TotalHT) - centimes(facture.RemiseCalculee) + TVA,
+      TTC:
+        centimes(facture.TotalHT) -
+        centimes(facture.RemiseCalculee) +
+        centimes(facture.TotalTVA) -
+        deduit.TTC,
       TVA,
     },
   );

@@ -4,6 +4,7 @@ import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
 import type { FicheFacture, Lien } from '../types';
 import { cheminPdf, confirmerEmission } from './emission';
+import { AcomptesDeduits } from './AcomptesDeduits';
 import { AnnulerFacture, LiensAvoir } from './Avoir';
 import { BoutonEnvoi } from './Envoi';
 import { FenetreReglement, nommer, Reglements } from './Reglements';
@@ -105,6 +106,13 @@ export function FenetreFacture({
   const reglements = facture && (
     <Reglements facture={facture} surChangement={changerReglements} />
   );
+  const deductions = facture && (
+    <AcomptesDeduits
+      facture={facture}
+      surChangement={changerReglements}
+      surOuverture={setId}
+    />
+  );
 
   const titre =
     !id && !facture
@@ -169,6 +177,7 @@ export function FenetreFacture({
               />
             )}
           </Flex>
+          {deductions}
           {/* Rien à montrer s'il n'y a rien à rembourser */}
           {(facture.Type !== TYPE_AVOIR ||
             facture.Reste > 0 ||
@@ -190,6 +199,7 @@ export function FenetreFacture({
           }}
         />
       )}
+      {!emise && facture && <div style={{ marginTop: 32 }}>{deductions}</div>}
       {!emise && reglements}
       {ajout && facture && (
         <FenetreReglement

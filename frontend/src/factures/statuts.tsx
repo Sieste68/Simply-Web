@@ -49,3 +49,6 @@ export function Statut({ statut, type }: { statut: number; type: number }) {
   const { label, color } = lireStatut(statut, type);
   return <Tag color={color}>{label}</Tag>;
 }
+
+/** Facture d'acompte (BT-3), déductible ensuite dans une facture finale. */
+export const TYPE_ACOMPTE = 386;

@@ -11,6 +11,7 @@ import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { pause } from '../src/sauvegardes/pause';
+import { MIGRATIONS_AJOUT_SEUL } from '../src/sauvegardes/restauration';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
 const url = process.env.DATABASE_URL_TEST ?? '';
@@ -41,7 +42,7 @@ describe('Restauration par l’écran (e2e)', () => {
   const connecter = async (Initiales: string) => {
     const reponse = await http()
       .post('/connexion')
-      .send({ Initiales, MotDePasse: 'secret' })
+      .send({ Initiales, MotDePasse: 'Secret-2026!x' })
       .expect(200);
     return reponse.headers['set-cookie'][0].split(';')[0];
   };
@@ -50,8 +51,8 @@ describe('Restauration par l’écran (e2e)', () => {
     Nom: 'Dupont',
     Prenom: 'Jean',
     Email: 'jd@exemple.fr',
-    MotDePasse: 'secret',
-    Confirmation: 'secret',
+    MotDePasse: 'Secret-2026!x',
+    Confirmation: 'Secret-2026!x',
   });
   const membres = async () =>
     (
@@ -282,5 +283,67 @@ describe('Restauration par l’écran (e2e)', () => {
       n.startsWith('simplyasso.env.avant-restauration-'),
     );
     expect(copies).toHaveLength(1);
+  });
+
+  it('restaure une sauvegarde plus ancienne si les migrations en plus ne font qu’ajouter', async () => {
+    const ESSAI = '29991231000000_essai_ajout';
+    const ajoutSeul = MIGRATIONS_AJOUT_SEUL as Set<string>;
+    admin = await connecter('AD');
+    const avant = await readdir(sauvegardes);
+    const etatAvant = await membres();
+    await http()
+      .post('/parametres/sauvegardes/maintenant')
+      .set('Cookie', admin)
+      .expect(200);
+    const [ancienne] = (await readdir(sauvegardes)).filter(
+      (n) => !avant.includes(n) && n.endsWith('.sauvegarde'),
+    );
+    expect(ancienne).toBeDefined();
+    const lancer = async () => {
+      admin = await connecter('AD');
+      await http()
+        .post(ETAT)
+        .set('Cookie', admin)
+        .send({ Nom: ancienne, Phrase: PHRASE, Confirmation: 'REMPLACER' })
+        .expect(202);
+      return attendreFin();
+    };
+
+    // La base « passe » à une version plus récente : une colonne obligatoire avec valeur par défaut
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "Membres" ADD COLUMN "EssaiAjout" VARCHAR(10) NOT NULL DEFAULT 'défaut'`,
+    );
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "_prisma_migrations" (id, checksum, migration_name, started_at, finished_at, applied_steps_count)
+       VALUES ('essai-ajout', '0', '${ESSAI}', now(), now(), 1)`,
+    );
+
+    try {
+      // Migration non déclarée « ajout seul » : refus, rien de modifié
+      const refus = await lancer();
+      expect(refus.Etape).toBe('erreur');
+      expect(refus.Message).toContain('plus ancienne');
+      expect(refus.Message).toContain(ESSAI);
+      expect(refus.RienModifie).toBe(true);
+
+      ajoutSeul.add(ESSAI);
+      const fin = await lancer();
+      expect(fin.Etape).toBe('terminee');
+      // Colonne absente de la sauvegarde : valeur par défaut
+      const valeurs = await prisma.$queryRawUnsafe<{ v: string }[]>(
+        `SELECT DISTINCT "EssaiAjout" AS v FROM "Membres"`,
+      );
+      expect(valeurs).toEqual([{ v: 'défaut' }]);
+      expect(await membres()).toEqual(etatAvant);
+    } finally {
+      ajoutSeul.delete(ESSAI);
+      await prisma.$executeRawUnsafe(
+        `DELETE FROM "_prisma_migrations" WHERE migration_name = '${ESSAI}'`,
+      );
+      await prisma.$executeRawUnsafe(
+        `ALTER TABLE "Membres" DROP COLUMN IF EXISTS "EssaiAjout"`,
+      );
+      admin = await connecter('AD');
+    }
   });
 });

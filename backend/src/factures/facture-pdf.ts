@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import {
+  dejaPaye,
   DocumentFacture,
   libelleMoyen,
   mentionsTVA,
@@ -293,10 +294,18 @@ export async function construirePdf(
     recap.push(['Acompte versé', montant(-f.Acompte)]);
   }
 
+  // Facture finale : chaque facture d'acompte déduite, par son TTC (sa TVA y est déjà facturée)
+  for (const a of f.AcomptesDeduits ?? []) {
+    recap.push([
+      `Facture d'acompte ${a.Numero} du ${a.Date.split('-').reverse().join('/')}`,
+      montant(-a.TTC),
+    ]);
+  }
+
   if (f.Devis) {
     // Rien à payer sur un devis : le total TTC suffit
   } else if (!f.Origine) {
-    recap.push(['Net à payer', montant(t.TTC - f.Acompte), true]);
+    recap.push(['Net à payer', montant(t.TTC - dejaPaye(f)), true]);
   } else {
     // Dit aussi quand il n'y a rien : l'avoir annule alors seulement la dette du client
     recap.push([

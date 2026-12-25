@@ -27,11 +27,11 @@ describe('Connexion (e2e)', () => {
     Nom: 'Dupont',
     Prenom: 'Jean',
     Email: 'jd@exemple.fr',
-    MotDePasse: 'secret',
-    Confirmation: 'secret',
+    MotDePasse: 'Secret-2026!x',
+    Confirmation: 'Secret-2026!x',
   });
   const http = () => request(app.getHttpServer());
-  const connecter = async (Initiales: string, MotDePasse = 'secret') => {
+  const connecter = async (Initiales: string, MotDePasse = 'Secret-2026!x') => {
     const reponse = await http()
       .post('/connexion')
       .send({ Initiales, MotDePasse })
@@ -114,6 +114,24 @@ describe('Connexion (e2e)', () => {
       .expect(409);
   });
 
+  it('exige un mot de passe robuste pour le premier utilisateur', async () => {
+    const { body } = await http()
+      .post('/premier-utilisateur')
+      .send({
+        ...fiche('JD'),
+        MotDePasse: 'secret',
+        Confirmation: 'secret',
+        ConditionsAcceptees: true,
+      })
+      .expect(400);
+    expect(JSON.stringify(body.message)).toContain(
+      'Le mot de passe doit contenir au moins 12 caractères, une majuscule, un chiffre et un caractère spécial',
+    );
+    expect((await http().get('/premier-utilisateur')).body).toEqual({
+      necessaire: true,
+    });
+  });
+
   it("n'en crée qu'un sur des demandes simultanées", async () => {
     const reponses = await Promise.all(
       ['A', 'B', 'C', 'D', 'E'].map((i) =>
@@ -152,7 +170,7 @@ describe('Connexion (e2e)', () => {
         .expect(401);
       const inconnu = await http()
         .post('/connexion')
-        .send({ Initiales: 'XX', MotDePasse: 'secret' })
+        .send({ Initiales: 'XX', MotDePasse: 'Secret-2026!x' })
         .expect(401);
       expect(inconnu.body).toEqual(faux.body);
     });
@@ -179,23 +197,23 @@ describe('Connexion (e2e)', () => {
           const bloque = await essayer(i, 'faux').expect(429);
           expect(bloque.body.secondesRestantes).toBeGreaterThan(590);
           expect(bloque.body.secondesRestantes).toBeLessThanOrEqual(600);
-          await essayer(i, 'secret').expect(429); // même avec le bon mot de passe
+          await essayer(i, 'Secret-2026!x').expect(429); // même avec le bon mot de passe
         },
       );
 
       it('autorise un nouvel essai après 10 minutes, sans prolongation', async () => {
         for (let n = 0; n < 3; n++) await essayer('JD', 'faux');
         await vieillirTentatives(9);
-        const { body } = await essayer('JD', 'secret').expect(429);
+        const { body } = await essayer('JD', 'Secret-2026!x').expect(429);
         expect(body.secondesRestantes).toBeLessThanOrEqual(60);
         await vieillirTentatives(10);
-        await essayer('JD', 'secret').expect(200);
+        await essayer('JD', 'Secret-2026!x').expect(200);
       });
 
       it('remet le compteur à zéro après une connexion réussie', async () => {
         await essayer('JD', 'faux').expect(401);
         await essayer('JD', 'faux').expect(401);
-        await essayer('JD', 'secret').expect(200);
+        await essayer('JD', 'Secret-2026!x').expect(200);
         expect(
           (await essayer('JD', 'faux').expect(401)).body.essaisRestants,
         ).toBe(2);
@@ -216,9 +234,12 @@ describe('Connexion (e2e)', () => {
         await http()
           .patch(`/utilisateurs/${id}/mot-de-passe`)
           .set('Cookie', cookie)
-          .send({ MotDePasse: 'nouveau', Confirmation: 'nouveau' })
+          .send({
+            MotDePasse: 'Nouveau-2026!x',
+            Confirmation: 'Nouveau-2026!x',
+          })
           .expect(204);
-        await essayer('JD', 'nouveau').expect(200);
+        await essayer('JD', 'Nouveau-2026!x').expect(200);
       });
     });
 
@@ -226,7 +247,7 @@ describe('Connexion (e2e)', () => {
       http()
         .post('/connexion')
         .set('Origin', 'https://autre-site.example')
-        .send({ Initiales: 'JD', MotDePasse: 'secret' })
+        .send({ Initiales: 'JD', MotDePasse: 'Secret-2026!x' })
         .expect(403));
 
     it('ferme réellement la session à la déconnexion', async () => {
@@ -271,11 +292,21 @@ describe('Connexion (e2e)', () => {
       await http()
         .patch(`/utilisateurs/${a.id}/mot-de-passe`)
         .set('Cookie', a.cookie)
-        .send({ MotDePasse: 'nouveau', Confirmation: 'nouveau' })
+        .send({ MotDePasse: 'Nouveau-2026!x', Confirmation: 'Nouveau-2026!x' })
         .expect(204);
       await courant(a.cookie).expect(200);
       await courant(b.cookie).expect(401);
-      await connecter('JD', 'nouveau');
+      await connecter('JD', 'Nouveau-2026!x');
+    });
+
+    it('refuse un nouveau mot de passe trop faible', async () => {
+      const a = await connecter('JD');
+      await http()
+        .patch(`/utilisateurs/${a.id}/mot-de-passe`)
+        .set('Cookie', a.cookie)
+        .send({ MotDePasse: 'nouveau2026!', Confirmation: 'nouveau2026!' })
+        .expect(400);
+      await connecter('JD');
     });
 
     it("refuse de supprimer l'utilisateur connecté et déconnecte un supprimé", async () => {

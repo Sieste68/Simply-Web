@@ -50,6 +50,16 @@ export interface DocumentFacture {
   Totaux: Totaux;
   /** Déjà versé, en centimes. */
   Acompte: number;
+  /**
+   * Facture finale (cadre S4) : factures d'acompte déduites, TTC et TVA en centimes.
+   * Leur TTC s'ajoute au « déjà payé » (BT-113) ; chacune est citée (BG-3).
+   */
+  AcomptesDeduits?: {
+    Numero: string;
+    Date: string;
+    TTC: number;
+    TVA: number;
+  }[];
   Regime: Pick<Facturation, 'ExonerationTVA' | 'MotifExoneration'>;
   MoyenPaiement: string;
   Banque: string;
@@ -66,6 +76,13 @@ export interface DocumentFacture {
   Mentions: { Code: 'PMT' | 'PMD' | 'AAB'; Texte: string }[];
   Logo?: Buffer;
   ImageRib?: Buffer;
+}
+
+/** Déjà payé (BT-113), en centimes : acompte versé et factures d'acompte déduites. */
+export function dejaPaye(
+  f: Pick<DocumentFacture, 'Acompte' | 'AcomptesDeduits'>,
+): number {
+  return f.Acompte + (f.AcomptesDeduits ?? []).reduce((s, a) => s + a.TTC, 0);
 }
 
 /** Code « offre » de la liste UNTDID 1001, jamais écrit dans un XML. */

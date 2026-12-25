@@ -1,4 +1,5 @@
 import {
+  dejaPaye,
   DocumentFacture,
   libelleMoyen,
   mentionsTVA,
@@ -144,8 +145,11 @@ export function construireXml(f: DocumentFacture): string {
     ' xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">',
     '<rsm:ExchangedDocumentContext>',
     // BT-23 : S1, facture de services, comme dans 4D. Valable aussi pour une facture d'acompte
-    // (BR-FR-CO-08 ne lui interdit que les cadres B4, S4 et M4)
-    bloc('BusinessProcessSpecifiedDocumentContextParameter', el('ID', 'S1')),
+    // (BR-FR-CO-08 ne lui interdit que les cadres B4, S4 et M4). S4 : facture définitive après acompte
+    bloc(
+      'BusinessProcessSpecifiedDocumentContextParameter',
+      el('ID', f.AcomptesDeduits?.length ? 'S4' : 'S1'),
+    ),
     bloc(
       'GuidelineSpecifiedDocumentContextParameter',
       el('ID', 'urn:cen.eu:en16931:2017'),
@@ -207,8 +211,19 @@ export function construireXml(f: DocumentFacture): string {
         el('TaxBasisTotalAmount', euros(t.HT)),
         el('TaxTotalAmount', euros(t.TVA), ' currencyID="EUR"'),
         el('GrandTotalAmount', euros(t.TTC)),
-        el('TotalPrepaidAmount', euros(f.Acompte)),
-        el('DuePayableAmount', euros(t.TTC - f.Acompte)),
+        el('TotalPrepaidAmount', euros(dejaPaye(f))),
+        el('DuePayableAmount', euros(t.TTC - dejaPaye(f))),
+      ),
+      // BG-3 : factures d'acompte déduites (BT-25, BT-26)
+      ...(f.AcomptesDeduits ?? []).map((a) =>
+        bloc(
+          'InvoiceReferencedDocument',
+          el('IssuerAssignedID', a.Numero),
+          bloc(
+            'FormattedIssueDateTime',
+            `<qdt:DateTimeString format="102">${jour(a.Date)}</qdt:DateTimeString>`,
+          ),
+        ),
       ),
       f.Origine
         ? bloc(

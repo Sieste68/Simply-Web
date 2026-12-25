@@ -27,14 +27,14 @@ describe('Post-it (e2e)', () => {
     Nom: 'Martin',
     Prenom,
     Email: 'm@exemple.fr',
-    MotDePasse: 'secret',
-    Confirmation: 'secret',
+    MotDePasse: 'Secret-2026!x',
+    Confirmation: 'Secret-2026!x',
   });
   const connecter = async (Initiales: string) =>
     (
       await http()
         .post('/connexion')
-        .send({ Initiales, MotDePasse: 'secret' })
+        .send({ Initiales, MotDePasse: 'Secret-2026!x' })
         .expect(200)
     ).headers['set-cookie'][0].split(';')[0];
 

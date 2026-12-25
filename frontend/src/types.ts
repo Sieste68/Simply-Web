@@ -287,8 +287,27 @@ export interface ControleAvoir {
   ARembourser: number;
 }
 
+/** Facture d'acompte (386) déduite, ou déductible, dans une facture finale ; montants en euros. */
+export interface AcompteDeduit {
+  PK_UUID: string;
+  IDFacture: string;
+  DateEmission: string | null;
+  TTC: number;
+  TVA: number;
+  /** Reste à payer sur la facture d'acompte elle-même. */
+  Reste: number;
+  /** Déjà déduite dans ce brouillon. */
+  Choisie: boolean;
+}
+
 export interface FicheFacture extends FactureListe {
   Acompte: number;
+  /** Facture finale : factures d'acompte déduites. */
+  AcomptesDeduits: AcompteDeduit[];
+  /** Total TTC déduit. */
+  Deduit: number;
+  /** Facture d'acompte : facture finale qui la déduit. */
+  DeduiteDans: { PK_UUID: string; IDFacture: string; Statut: number } | null;
   /** Reçu en cours ; 0 s'il n'y en a pas. */
   QuittanceNumero: number;
   /** Avoir : facture qu'il annule. */
