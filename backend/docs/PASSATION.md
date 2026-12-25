@@ -484,9 +484,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   le 25/12/2026 sur sa base (3 158 fiches). Dossier `export_data/` du projet ignoré par Git (données sensibles).
 - Décisions de l'utilisateur (25/12/2026) : **bouton administrateur** (Paramètres, Reprise 4D), **base neuve seulement**, fiches reprises en plus des réglages :
   post-it, sceaux 4D, archives de suppression (pas les journaux).
-- Routes (administrateur, multipart « fichiers » = contenu du dossier choisi, `webkitdirectory`) : `POST /reprise/xdata/analyse` (aperçu, rien d'écrit),
-  `POST /reprise/xdata` (une transaction ; 409 si la base n'est pas neuve ou déjà reprise). Base neuve = aucun membre, activité, facture, devis, mouvement,
-  don, mandat, post-it ni archive ; trace XData « Reprise XData 4D » (`XType` « Sécurité ») : une seule reprise.
+- Routes `POST /reprise/xdata…` **retirées le 25/12/2026** (décision A1 : une seule reprise, voir « Import ») ; l'écriture des fiches XData est devenue
+  `ecriture-xdata.ts` (`ecrireXData`, `obstaclesBase`), appelée dans la transaction de la reprise complète. Base neuve = aucun membre, activité, facture, devis,
+  mouvement, don, mandat, post-it ni archive, et aucune trace « Reprise 4D » ni « Reprise XData 4D » (ancienne) : une seule reprise.
 - Conversion (`conversion-xdata.ts`, sans base, testée) : Configuration → Association (SIRET et n° de TVA contrôlés, sinon vides et signalés), Facturation
   (`Windependant` → `293B`, `horsChampTVA` → `261`, moyen de paiement, assureur ; **banque, IBAN, BIC hors XData** : à saisir), Options (modules, post-it,
   `news_delais` → délai), Messagerie (**jamais le mot de passe** ; connexion non sécurisée de 4D signalée) ; Logo (fichier PNG de l'export) ; lettres types (la plus
@@ -494,7 +494,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   → types du web, `TYPES_4D` ; 4 et 16 sans équivalent exact, signalés ; droit à confirmer). Recopiés avec leur identifiant 4D : post-it (texte sans style, heure tirée de
   `XTexteSup`), « Archivage Suppression » (`XType` « Membre », `XObjet` = `NomComplet` + `Origine4D`), « Checksum » (`XType` « Archive 4D »). Ignorés et comptés :
   ensembles, clé RSA, compteurs, journaux, préférences de listes, licence 4D, Cerfa 13971, réglages techniques.
-- Tests : `conversion-xdata.spec.ts`, `test/reprise.e2e-spec.ts` ; parcours `outils/essais/parcours/reprise.mjs` (`EXPORT_XDATA=` dossier), essayé avec l'export réel.
+- Tests : `conversion-xdata.spec.ts`, `test/reprise.e2e-spec.ts` ; parcours `outils/essais/parcours/reprise.mjs` (`EXPORT_REPRISE=` dossier), essayé avec l'export réel.
 - **Reprise des autres tables** : lire `docs/ANALYSE_REPRISE.md` (tables, données sensibles, étapes). Décisions du 25/12/2026, toutes selon la recommandation :
   une seule reprise (XData + tables + fichiers), utilisateurs repris (mot de passe 4D, **en clair dans 4D**, haché à l'import ; `Administrateur` = `AccesStructure`),
   dossier d'export en clair à supprimer après, factures 4D figées avec leur sceau, imputation de la caisse gardée pour le règlement, dons au CERFA imprimé marqués
@@ -511,10 +511,27 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   caisse : lien gardé vers un règlement, une facture (acompte) ou un don, retiré sinon ; règlement : imputation de son premier mouvement de caisse (E1) ;
   `cerfaDon` 4D → format web (nature, forme, paiement ; `Recu4D` si `ImpressionCERFA`) ; don rattaché au membre de même nom, prénom et code postal s'il est seul ;
   entreprise = ni civilité ni prénom ; mandat vide écarté ; date d'AG de 4D postérieure au début (AG qui termine) remplacée par celle du mandat précédent (premier : son début) ;
-  utilisateur aux initiales du lanceur non repris ; `Administrateur` = `AccesStructure` ; PDF « …_imp » non comptés comme PDF de la facture.
+  utilisateur aux initiales d'un compte web existant non repris ; mouvement de caisse à `DateCloture` sans `Verifie` ni sceau dans 4D : date retirée (sinon figé
+  et signalé « vérifié hors du logiciel » par le contrôle ; 2 dans l'export réel) ; `Administrateur` = `AccesStructure` ; PDF « …_imp » non comptés comme PDF de la facture.
   Essayée sur l'export réel (77 ms) : 2 643 PDF à reconstituer, 9 factures à sceller, 8 utilisateurs sans mot de passe ; aucun fichier manquant. Tests : `conversion-tables.spec.ts`.
-  Étape suivante : **import (étape 4)** : réception par paquets, fichiers enregistrés, mots de passe hachés, RIB chiffrés, PDF reconstitués, scellement (sceau précédent =
-  celui de la facture `AAAA-NNNNN` précédente, 4D compris, comme le contrôle), une transaction en arrière-plan avec avancement, trace « Reprise 4D », écran.
+- **Import (étape 4, fait le 25/12/2026)** : `reprise.service.ts`, `reprise.controller.ts`, `depot-reprise.ts` ; écran `frontend/src/parametres/Reprise4D.tsx`.
+  - Routes (administrateur) : `POST /reprise/depot` (nouveau dépôt ; dépôts de plus de 12 h effacés), `POST /reprise/depot/:depot/fichiers` (multipart « fichiers » + `chemins`
+    = liste JSON des `webkitRelativePath` ; 100 fichiers de 50 Mo par paquet ; `cheminDepot` ne garde que manifeste, tables, `fichiers/`, `export-xdata/xdata.json` et ses images,
+    jamais un chemin qui sort du dépôt), `DELETE /reprise/depot/:depot`, `POST /reprise/analyse` (`Depot` ; aperçu, obstacles : base non neuve, fichier manquant, reprise en cours),
+    `POST /reprise` (`Depot` ; 202), `GET /reprise/etat` (`Etape` : preparation, fichiers, base, pdf, sceaux, terminee, erreur ; `Fait`/`Total` ; `Rapport` ; `RienModifie`).
+  - Dépôt dans `<tmp>/simplyasso-reprise/<id>` (700/600), **effacé après la reprise** (mots de passe et IBAN en clair). État en mémoire (perdu au redémarrage, comme la restauration).
+  - Déroulement : mots de passe 4D hachés (argon2) et RIB chiffrés hors transaction ; photos, documents et logo enregistrés (effacés en cas d'échec) ; **une transaction**
+    (verrou « Reprise 4D », base neuve recontrôlée, délai 1 h) : fiches XData, 21 tables par lots de 1 000, RIB, **PDF reconstitués** (`EmissionService.reconstituer` :
+    `composer` + `construirePdf` avec `Reconstitution` = mention « Reconstitution d'une facture de Simply Asso 4D - n'est pas l'original » et filigrane ; client supprimé : nom tiré
+    du numéro ; `Documents` `RefTable` 16, `Nom` « numéro - reconstitution 4D »), **scellement** des factures `AAAA-NNNNN` émises sans sceau (sceau précédent = celui de la
+    facture précédente de la suite, 4D compris, comme le contrôle), trace XData « Reprise 4D » (`XType` « Sécurité », `XAlpha` = initiales ; rapport complet).
+  - **Essai sur l'export réel** (base jetable, 25/12/2026) : 169 fichiers déposés en 0,1 s, reprise en **176 s** (PDF : ~65 ms chacun, 2 643), **134 Mo** de fichiers (PDF/A
+    avec polices incorporées, ~45 Ko chacun) ; contrôle des sceaux des factures : 9 contrôlées, 1 de 4D, **aucune anomalie** ; caisse : aucune anomalie ; listes lisibles.
+    Parcours navigateur (`reprise.mjs`, export réel) : aperçu, avancement, reprise, seconde refusée, aucune erreur.
+  - Tests : `depot-reprise.spec.ts`, `test/reprise.e2e-spec.ts` (droits, aperçu sans écriture, dossier incomplet, reprise complète : photo, adresse par défaut, RIB relu,
+    PDF de 4D gardé et 4 reconstitués, sceaux chaînés par-dessus un sceau 4D sans anomalie, règlement orphelin, don, utilisateur 4D connecté avec son mot de passe, seconde refusée ;
+    base déjà utilisée).
+  - Reste : **essai par l'utilisateur** sur une installation neuve (NAS) ; méthode 4D `Export_Reprise` à garder pour la reprise de chaque association (`outils/reprise-4d`).
 
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**

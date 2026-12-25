@@ -3,6 +3,7 @@ import {
   dejaPaye,
   DocumentFacture,
   libelleMoyen,
+  MENTION_RECONSTITUTION,
   mentionsTVA,
   Partie,
   TITRES,
@@ -185,6 +186,7 @@ export async function construirePdf(
   ecrire('normal', 9).text(
     lignes(
       f.Numero ? `N° ${f.Numero}` : 'Brouillon à vérifier, sans valeur',
+      f.Reconstitution ? MENTION_RECONSTITUTION : '',
       `Date : ${jour(f.Date)}`,
       f.Origine
         ? `Annule la facture ${f.Origine.Numero} du ${jour(f.Origine.Date)}`
@@ -434,14 +436,20 @@ export async function construirePdf(
       },
     );
 
-    if (!f.Numero) {
+    const filigrane = !f.Numero
+      ? 'BROUILLON'
+      : f.Reconstitution
+        ? 'RECONSTITUTION'
+        : '';
+
+    if (filigrane) {
       doc.save();
       doc.rotate(-45, { origin: [595.28 / 2, HAUTEUR_PAGE / 2] });
       doc
         .font('gras')
-        .fontSize(90)
+        .fontSize(filigrane === 'BROUILLON' ? 90 : 64)
         .fillColor('#888888', 0.18)
-        .text('BROUILLON', 0, HAUTEUR_PAGE / 2 - 60, {
+        .text(filigrane, 0, HAUTEUR_PAGE / 2 - 60, {
           width: 595.28,
           align: 'center',
           lineBreak: false,

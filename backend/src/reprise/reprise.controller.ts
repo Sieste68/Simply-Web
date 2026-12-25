@@ -1,6 +1,11 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
+  Delete,
+  Get,
   HttpCode,
+  Param,
   Post,
   UploadedFiles,
   UseInterceptors,
@@ -10,39 +15,82 @@ import { Can } from '@nestjs/authorization';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import type { FichierRecu } from '../fichiers/fichiers.service';
 import { AdministrationPolicy } from '../securite/administration.policy';
-import type { RapportReprise } from './reprise-xdata.service';
-import { RepriseXDataService } from './reprise-xdata.service';
+import { DepotDto, PaquetDto } from './reprise.dto';
+import type { EtatReprise, RapportReprise } from './reprise.service';
+import { RepriseService } from './reprise.service';
 
-/** Fichiers du dossier export-xdata : xdata.json (quelques Mo) et les images. */
+/** Un paquet : 100 fichiers de 50 Mo au plus (l'interface envoie des paquets plus petits). */
+const PAQUET_MAX = 100;
 const RECEPTION = {
-  limits: { fileSize: 50 * 1024 * 1024, files: 200 },
+  limits: { fileSize: 50 * 1024 * 1024, files: PAQUET_MAX },
   defParamCharset: 'utf8',
 };
 
-/** Reprise des fiches XData de 4D (administrateur, base neuve seulement). Champ multipart « fichiers ». */
+/**
+ * Reprise complète de 4D (administrateur, base neuve seulement) : dossier export-reprise déposé par paquets,
+ * aperçu, puis reprise en arrière-plan.
+ */
 @Can.Anyone()
-@Controller('reprise/xdata')
+@Controller('reprise')
 export class RepriseController {
-  constructor(private readonly service: RepriseXDataService) {}
+  constructor(private readonly service: RepriseService) {}
+
+  @Post('depot')
+  @Can(AdministrationPolicy, 'administrer')
+  ouvrir(): Promise<{ Depot: string }> {
+    return this.service.ouvrirDepot();
+  }
+
+  @Post('depot/:depot/fichiers')
+  @HttpCode(200)
+  @Can(AdministrationPolicy, 'administrer')
+  @UseInterceptors(FilesInterceptor('fichiers', PAQUET_MAX, RECEPTION))
+  deposer(
+    @Param('depot') depot: string,
+    @Body() { chemins }: PaquetDto,
+    @UploadedFiles() fichiers: FichierRecu[] = [],
+  ): Promise<{ Gardes: number; Ecartes: number }> {
+    let liste: unknown;
+    try {
+      liste = JSON.parse(chemins);
+    } catch {
+      liste = null;
+    }
+    if (!Array.isArray(liste) || liste.some((c) => typeof c !== 'string')) {
+      throw new BadRequestException('Liste des chemins illisible');
+    }
+    return this.service.deposer(depot, fichiers, liste as string[]);
+  }
+
+  @Delete('depot/:depot')
+  @HttpCode(204)
+  @Can(AdministrationPolicy, 'administrer')
+  fermer(@Param('depot') depot: string): Promise<void> {
+    return this.service.fermerDepot(depot);
+  }
 
   /** Aperçu : rien n'est enregistré. */
   @Post('analyse')
   @HttpCode(200)
   @Can(AdministrationPolicy, 'administrer')
-  @UseInterceptors(FilesInterceptor('fichiers', 200, RECEPTION))
-  analyser(@UploadedFiles() fichiers?: FichierRecu[]): Promise<RapportReprise> {
-    return this.service.analyser(fichiers);
+  analyser(@Body() { Depot }: DepotDto): Promise<RapportReprise> {
+    return this.service.analyser(Depot);
   }
 
-  /** Reprise, en une transaction ; 409 si la base n'est pas neuve. */
+  /** Lance la reprise (202) ; 409 si la base n'est pas neuve ou si un fichier manque. */
   @Post()
-  @HttpCode(200)
+  @HttpCode(202)
   @Can(AdministrationPolicy, 'administrer')
-  @UseInterceptors(FilesInterceptor('fichiers', 200, RECEPTION))
-  reprendre(
+  lancer(
     @CurrentUser('Initiales') par: string,
-    @UploadedFiles() fichiers?: FichierRecu[],
-  ): Promise<RapportReprise> {
-    return this.service.reprendre(fichiers, par);
+    @Body() { Depot }: DepotDto,
+  ): Promise<EtatReprise> {
+    return this.service.lancer(Depot, par);
+  }
+
+  @Get('etat')
+  @Can(AdministrationPolicy, 'administrer')
+  etat(): EtatReprise {
+    return this.service.etat();
   }
 }

@@ -43,9 +43,11 @@ images en PNG (`WRITE PICTURE FILE`), lecture de `XBlob` par ORDA.
 
 Essayées le 25/12/2026 sur la base de l'utilisateur : export complet (3 158 fiches), sans erreur.
 
-Import dans Simply Asso Web : Paramètres, **Reprise 4D** (administrateur, installation neuve), en choisissant le dossier `export-xdata`.
+Import dans Simply Asso Web : voir l'export complet ci-dessous (le dossier `export-xdata` seul n'est plus accepté depuis le 25/12/2026).
 
-## Export complet : `Export_Reprise` (écrit le 25/12/2026, non encore essayé)
+## Export complet : `Export_Reprise` (écrit et essayé le 25/12/2026 sur la base de l'utilisateur)
+
+Import dans Simply Asso Web : Paramètres, **Reprise 4D** (administrateur, installation neuve), en choisissant le dossier `export-reprise`.
 
 Pour la reprise de **toute** la base (décisions du 25/12/2026, `backend/docs/ANALYSE_REPRISE.md`). Méthodes en plus des cinq ci-dessus
 (`Export_XData` a reçu un second paramètre facultatif, `$silencieux` ; `Export_XDataImage` écrit dans le dossier qu'on lui donne) :

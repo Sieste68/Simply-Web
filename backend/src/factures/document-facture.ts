@@ -76,7 +76,13 @@ export interface DocumentFacture {
   Mentions: { Code: 'PMT' | 'PMD' | 'AAB'; Texte: string }[];
   Logo?: Buffer;
   ImageRib?: Buffer;
+  /** Reprise de 4D : facture émise dans 4D sans PDF, redessinée d'après ses données (jamais l'original). */
+  Reconstitution?: boolean;
 }
+
+/** Mention imprimée sur une facture de 4D redessinée à la reprise. */
+export const MENTION_RECONSTITUTION =
+  "Reconstitution d'une facture de Simply Asso 4D - n'est pas l'original";
 
 /** Déjà payé (BT-113), en centimes : acompte versé et factures d'acompte déduites. */
 export function dejaPaye(

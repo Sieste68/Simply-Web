@@ -95,8 +95,9 @@ de facture en double (**bloquant** : la suite web exige l'unicité), numéros de
 1. ~~Décisions A à H~~ (prises le 25/12/2026).
 2. ~~Méthodes 4D d'export~~ (faites, essayées le 25/12/2026, §7) : (`outils/reprise-4d`), essayées par l'utilisateur sur sa base ; contrôle du dossier produit (comptes, champs, anomalies, sans afficher les données).
 3. ~~Conversion web pure~~ (faite le 25/12/2026 : `tables-4d.ts`, `conversion-tables.ts`, voir PASSATION), table par table, avec tests (membres et rattachements, factures et lignes, caisse, dons, bureau).
-4. Import (aperçu, opération en arrière-plan, avancement, trace), écran, tests e2e, parcours navigateur.
-5. Essai complet sur une installation neuve avec l'export réel : contrôle des sceaux, totaux de caisse et de factures comparés à ceux de 4D.
+4. ~~Import~~ (fait le 25/12/2026, voir PASSATION) (aperçu, opération en arrière-plan, avancement, trace), écran, tests e2e, parcours navigateur.
+   Ajouté à l'import : mouvement de caisse avec `DateCloture` mais ni `Verifie` ni sceau dans 4D → date retirée (il reste modifiable, comme dans 4D).
+5. Essai complet sur une installation neuve avec l'export réel (fait sur base jetable le 25/12/2026 : sceaux et caisse sans anomalie ; reste l'essai de l'utilisateur) : contrôle des sceaux, totaux de caisse et de factures comparés à ceux de 4D.
 
 ## 6. Points à vérifier dans les données réelles (étape 2)
 - Ordre des lignes de facture et de devis (pas de champ d'ordre dans 4D : ordre des fiches).

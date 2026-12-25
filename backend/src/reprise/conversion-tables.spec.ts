@@ -14,7 +14,7 @@ const vides = (): Tables =>
 const OPTIONS: OptionsConversion = {
   ExonerationTVA: '293B',
   MotifExoneration: '261-7',
-  InitialesLanceur: 'ADM',
+  InitialesExistantes: ['ADM'],
 };
 
 const membre = (n: string, champs: Fiche = {}): Fiche => ({
@@ -407,6 +407,23 @@ describe('planifierTables', () => {
         DateEmission: null,
         TypePaiement: '',
       },
+      // Date de vérification seule (retirée) ; vérifié et scellé dans 4D (gardée)
+      {
+        PK_UUID: id('k5'),
+        DateEmission: '2020-11-02',
+        DateCloture: '2020-11-02',
+        Verifie: false,
+        Checksum: '',
+        TypePaiement: 'Virement',
+      },
+      {
+        PK_UUID: id('k6'),
+        DateEmission: '2021-01-04',
+        DateCloture: '2021-01-31',
+        Verifie: true,
+        Checksum: 'C'.repeat(64),
+        TypePaiement: 'Chèque',
+      },
     ];
     const plan = planifierTables(t, OPTIONS);
     const [r1, r2] = plan.Donnees.Reglements;
@@ -420,8 +437,14 @@ describe('planifierTables', () => {
       id('f1'),
       null,
       null,
+      null,
+      null,
     ]);
     expect(plan.Donnees.Caisse[0].RangVerification).toBeNull();
+    expect(plan.Donnees.Caisse.slice(4).map((k) => k.DateCloture)).toEqual([
+      null,
+      new Date('2021-01-31'),
+    ]);
     const avis = plan.Avertissements.join('\n');
     for (const m of [
       'Règlements de factures supprimées',
@@ -431,6 +454,7 @@ describe('planifierTables', () => {
       'liés à une pièce supprimée',
       'sans date',
       'sans mode de paiement',
+      'ni vérifiés ni scellés',
     ])
       expect(avis).toContain(m);
   });
@@ -466,7 +490,7 @@ describe('planifierTables', () => {
     expect(plan.Donnees.XUtilisateurs[1].Administrateur).toBe(false);
     expect([...plan.MotsDePasse]).toEqual([[id('u1'), 'secret']]);
     expect(JSON.stringify(plan.Donnees)).not.toContain('secret');
-    expect(plan.Ignores[0].Libelle).toContain('compte qui fait la reprise');
+    expect(plan.Ignores[0].Libelle).toContain('compte déjà créé');
     expect(plan.Avertissements.join()).toContain('sans mot de passe');
   });
 

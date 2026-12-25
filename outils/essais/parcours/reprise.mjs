@@ -1,9 +1,9 @@
-// Reprise des fiches XData de 4D par Paramètres, Reprise 4D : choix du dossier, aperçu, reprise, refus d'une seconde.
-// Dossier à donner : EXPORT_XDATA=/chemin/de/export-xdata (écrit par la méthode 4D Export_XData).
+// Reprise complète de 4D par Paramètres, Reprise 4D : choix du dossier, envoi par paquets, aperçu, reprise en arrière-plan, refus d'une seconde.
+// Dossier à donner : EXPORT_REPRISE=/chemin/de/export-reprise (écrit par la méthode 4D Export_Reprise).
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-const dossier = process.env.EXPORT_XDATA;
-if (!dossier) throw new Error('EXPORT_XDATA : chemin du dossier export-xdata');
+const dossier = process.env.EXPORT_REPRISE;
+if (!dossier) throw new Error('EXPORT_REPRISE : chemin du dossier export-reprise');
 const base = 'http://localhost:5199';
 const nav = await chromium.launch();
 const page = await (await nav.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
@@ -28,17 +28,20 @@ try {
   await page.locator('input[type=file][webkitdirectory]').setInputFiles(dossier);
   await page.getByText('Sera repris').waitFor();
   await page.getByRole('cell', { name: 'Post-it', exact: true }).waitFor();
-  await page.getByText('Non repris (sans usage dans Simply Asso Web)').waitFor();
+  await page.getByRole('cell', { name: 'Membres', exact: true }).waitFor();
+  await page.getByText('Non repris', { exact: true }).waitFor();
   await page.getByText('À vérifier ou à compléter après la reprise').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Reprendre ces fiches' }).isDisabled(), false);
+  assert.equal(await page.getByRole('button', { name: 'Reprendre ces données' }).isDisabled(), false);
   await page.screenshot({ path: 'vues/reprise-1-apercu.png', fullPage: true });
   ok('aperçu : repris, non repris, avertissements ; bouton actif');
 
-  await page.getByRole('button', { name: 'Reprendre ces fiches' }).click();
-  await page.getByRole('dialog', { name: 'Reprendre les fiches de 4D ?' }).getByRole('button', { name: 'Reprendre' }).click();
-  await page.getByText('Reprise des fiches de 4D terminée').waitFor();
-  await page.getByText(/Reprise faite\. Rechargez la page/).waitFor();
-  await page.screenshot({ path: 'vues/reprise-2-faite.png', fullPage: true });
+  await page.getByRole('button', { name: 'Reprendre ces données' }).click();
+  await page.getByRole('dialog', { name: 'Reprendre les données de 4D ?' }).getByRole('button', { name: 'Reprendre' }).click();
+  await page.getByText(/Reconstitution des PDF|Écriture des données|Enregistrement des photos/).waitFor();
+  await page.screenshot({ path: 'vues/reprise-2-avancement.png', fullPage: true });
+  ok('avancement affiché');
+  await page.getByText(/Reprise faite\. Rechargez la page/).waitFor({ timeout: 900000 });
+  await page.screenshot({ path: 'vues/reprise-3-faite.png', fullPage: true });
   ok('reprise faite');
 
   const asso = (await api('GET', '/parametres/association')).corps;
@@ -47,13 +50,17 @@ try {
   const notes = (await api('GET', '/post-it?tous=oui')).corps;
   assert.ok(notes.length > 0);
   ok(`réglages remplacés (nom de 4D), logo présent, ${notes.length} post-it`);
+  const sceaux = (await api('GET', '/factures/sceaux')).corps;
+  assert.deepEqual(sceaux.Anomalies, []);
+  assert.deepEqual((await api('GET', '/caisse/sceaux')).corps.Anomalies, []);
+  ok(`contrôle des sceaux sans anomalie (${sceaux.Controlees} factures contrôlées, ${sceaux.NonVerifiables} de 4D) ; caisse sans anomalie`);
 
   await page.reload();
   await page.getByRole('menuitem', { name: 'Paramètres' }).click();
   await page.getByRole('tab', { name: 'Reprise 4D' }).click();
   await page.locator('input[type=file][webkitdirectory]').setInputFiles(dossier);
-  await page.getByText('La reprise des fiches XData de 4D a déjà été faite.').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Reprendre ces fiches' }).isDisabled(), true);
+  await page.getByText('La reprise des données de 4D a déjà été faite.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Reprendre ces données' }).isDisabled(), true);
   ok('seconde reprise refusée (bouton grisé, raison affichée)');
 
   assert.deepEqual(erreurs, []);

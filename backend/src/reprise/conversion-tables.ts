@@ -17,8 +17,8 @@ import type { Fiche, Tables } from './tables-4d';
 export interface OptionsConversion {
   ExonerationTVA: RegimeTVA;
   MotifExoneration: MotifExoneration;
-  /** Initiales du compte web qui lance la reprise : l'utilisateur 4D de mêmes initiales n'est pas repris. */
-  InitialesLanceur: string;
+  /** Initiales des comptes déjà créés dans le web (celui qui lance la reprise compris) : l'utilisateur 4D de mêmes initiales n'est pas repris. */
+  InitialesExistantes: string[];
 }
 
 /** Fichier de l'export à enregistrer, puis à noter dans la fiche. */
@@ -223,9 +223,9 @@ export function planifierTables(
   // --- Utilisateurs (décision B1)
   for (const f of t.XUtilisateurs) {
     const Initiales = texte(f.Initiales, 5);
-    if (cle(Initiales) === cle(options.InitialesLanceur)) {
+    if (options.InitialesExistantes.some((i) => cle(i) === cle(Initiales))) {
       ignorer(
-        `Utilisateur 4D aux initiales du compte qui fait la reprise (${Initiales}) : ce compte est gardé`,
+        `Utilisateur 4D aux initiales d'un compte déjà créé dans Simply Asso Web (${Initiales}) : ce compte est gardé`,
       );
       continue;
     }
@@ -602,6 +602,13 @@ export function planifierTables(
     if (!date(f.DateEmission)) signaler('Mouvements de caisse sans date');
     if (!texte(f.TypePaiement))
       signaler('Mouvements de caisse sans mode de paiement');
+    // Date de vérification saisie sans vérification (ni case, ni sceau) : le web figerait le mouvement
+    // et son contrôle le dirait « vérifié hors du logiciel » ; il reste modifiable, comme dans 4D
+    const verifie4D = oui(f.Verifie) || texte(f.Checksum) !== '';
+    if (!verifie4D && date(f.DateCloture))
+      signaler(
+        'Mouvements de caisse avec une date de vérification, mais ni vérifiés ni scellés dans 4D (date retirée : ils restent modifiables)',
+      );
     D.Caisse.push({
       PK_UUID: f.PK_UUID as string,
       ReglementUUID: lien,
@@ -612,7 +619,7 @@ export function planifierTables(
       MontantTTC: montant(f.MontantTTC),
       CodeImputation,
       Recette: oui(f.Recette),
-      DateCloture: date(f.DateCloture),
+      DateCloture: verifie4D ? date(f.DateCloture) : null,
       Verifie: oui(f.Verifie),
       RangVerification: null,
       AnnuleUUID: null,

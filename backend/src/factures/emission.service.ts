@@ -215,6 +215,33 @@ export class EmissionService {
     };
   }
 
+  /**
+   * Reprise de 4D : PDF d'une facture émise dans 4D sans PDF, redessiné d'après ses données (numéro et date de 4D,
+   * adresse de facturation du jour, marque « Reconstitution »), dans la transaction de la reprise. Rien n'est enregistré ici.
+   * Client supprimé dans 4D : nom tiré du numéro (« NOM Pr - AAAA-N »).
+   */
+  async reconstituer(
+    tx: Prisma.TransactionClient,
+    id: string,
+    reglages: Reglages,
+  ): Promise<Buffer> {
+    const facture = await this.lireFacture(tx, id);
+    const document = this.composer(
+      facture,
+      pourEpreuve(reglages),
+      facture.IDFacture,
+      facture.DateEmission ? ecrireDate(facture.DateEmission) : aujourdhui(),
+    );
+
+    if (!document.Client.Nom) {
+      document.Client.Nom = nettoyerTexte(
+        facture.IDFacture.replace(/\s+-\s+\d{4}-\d+$/, '').trim(),
+      );
+    }
+
+    return construirePdf({ ...document, Reconstitution: true });
+  }
+
   /** PDF définitif d'une facture ou d'un devis, tel que produit à l'émission. */
   async pdfEnregistre(id: string, table: number): Promise<Buffer> {
     const documents = await this.prisma.documents.findMany({
