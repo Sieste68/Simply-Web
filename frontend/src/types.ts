@@ -33,6 +33,7 @@ export interface MembreDetail {
   Entreprise: string;
   Civilite: boolean;
   SIREN: string;
+  SIRET: string;
   Actif: boolean;
   EstUnProspect: boolean;
   TypeProspect: string | null;
@@ -98,6 +99,8 @@ export interface FicheMembre {
   Notes: string | null;
   /** Client entreprise ; vide s'il est inconnu. */
   SIREN: string;
+  /** Prospect seulement (organisme public : Chorus Pro) ; vide sinon. */
+  SIRET: string;
   Licence: string;
   DroitImage: boolean;
   Assurance: boolean;
@@ -355,6 +358,10 @@ export interface FicheFacture extends FactureListe {
   Remise: number;
   RemiseCalculee: number;
   Remarque: string;
+  /** Acheteur public (Chorus Pro) : code service (BT-10) ; vide sinon. */
+  CodeService: string;
+  /** N° d'engagement ou de commande de l'acheteur (BT-13) ; vide sinon. */
+  NumeroEngagement: string;
   Client: {
     Adresse: Omit<
       Adresse,

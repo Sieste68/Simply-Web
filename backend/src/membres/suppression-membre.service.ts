@@ -38,6 +38,7 @@ const FICHE_VIDE = {
   Photo: null,
   Entreprise: '',
   SIREN: '',
+  SIRET: '',
   Licence: '',
   DroitImage: false,
   Assurance: false,

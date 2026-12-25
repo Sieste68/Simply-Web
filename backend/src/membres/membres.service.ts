@@ -8,7 +8,7 @@ import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { STATUT_EMISE, TYPE_AVOIR } from '../factures/factures.regles';
 import { STATUT_PARTIEL } from '../factures/reglements.regles';
-import { sirenValide } from '../parametres/parametres.regles';
+import { sirenValide, siretValide } from '../parametres/parametres.regles';
 import { EMAIL_REGEX, nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
   AdresseDto,
@@ -90,6 +90,7 @@ const CHAMPS_FICHE = {
   TypeProspect: true,
   Notes: true,
   SIREN: true,
+  SIRET: true,
   Licence: true,
   DroitImage: true,
   Assurance: true,
@@ -373,7 +374,7 @@ export class MembresService {
   async creer(dto: CreerMembreDto): Promise<FicheMembre> {
     const id = nouvelUuid();
     this.exigerNom(dto.Nom ?? '', dto.Entreprise ?? '');
-    const champs = this.champs(dto);
+    const champs = this.champs(dto, null);
 
     await this.prisma.$transaction(async (tx) => {
       const liens = await this.resoudreLiens(tx, id, dto);
@@ -393,7 +394,7 @@ export class MembresService {
   async modifier(id: string, dto: ModifierMembreDto): Promise<FicheMembre> {
     const membre = await this.exiger(id);
     this.exigerNom(dto.Nom ?? membre.Nom, dto.Entreprise ?? membre.Entreprise);
-    const champs = this.champs(dto);
+    const champs = this.champs(dto, membre);
 
     await this.prisma.$transaction(async (tx) => {
       const liens = await this.resoudreLiens(tx, id, dto);
@@ -682,8 +683,11 @@ export class MembresService {
   }
 
   /** Champs simples, dates converties ; les liens sont traités par resoudreLiens. */
-  private champs(dto: ModifierMembreDto) {
-    const { Regroupement: _r, Famille: _f, ...reste } = dto;
+  private champs(
+    dto: ModifierMembreDto,
+    actuel: { EstUnProspect: boolean; SIRET: string } | null,
+  ) {
+    const { Regroupement: _r, Famille: _f, SIRET: _s, ...reste } = dto;
 
     if (dto.SIREN && !sirenValide(dto.SIREN)) {
       throw new BadRequestException("Le SIREN n'est pas valide (9 chiffres)");
@@ -715,7 +719,7 @@ export class MembresService {
       dates[champ] = date;
     }
 
-    return { ...reste, ...dates };
+    return { ...reste, ...dates, ...champsSiret(dto, actuel) };
   }
 
   /**
@@ -835,4 +839,45 @@ function champsContact({ Nature, Coordonnee, Principal }: ContactDto) {
   }
 
   return { Nature, Coordonnee, Principal };
+}
+
+/**
+ * SIRET d'un prospect seulement (organisme public à facturer par Chorus Pro) ; le SIREN en est tiré.
+ * Absent : inchangé, mais effacé si la fiche cesse d'être un prospect.
+ */
+export function champsSiret(
+  dto: Pick<ModifierMembreDto, 'SIRET' | 'SIREN' | 'EstUnProspect'>,
+  actuel: { EstUnProspect: boolean; SIRET: string } | null,
+): { SIRET?: string; SIREN?: string } {
+  const prospect = dto.EstUnProspect ?? actuel?.EstUnProspect ?? false;
+  const siret = dto.SIRET ?? actuel?.SIRET ?? '';
+
+  if (!siret) {
+    return dto.SIRET === undefined ? {} : { SIRET: '' };
+  }
+
+  if (!prospect) {
+    if (dto.SIRET) {
+      throw new BadRequestException(
+        'Le SIRET ne se saisit que pour un prospect',
+      );
+    }
+
+    return { SIRET: '' };
+  }
+
+  if (!siretValide(siret)) {
+    throw new BadRequestException("Le SIRET n'est pas valide (14 chiffres)");
+  }
+
+  if (dto.SIREN && dto.SIREN !== siret.slice(0, 9)) {
+    throw new BadRequestException(
+      'Le SIREN doit être le début du SIRET (9 premiers chiffres)',
+    );
+  }
+
+  // Un SIREN effacé ou saisi revient à celui du SIRET
+  return dto.SIRET === undefined && dto.SIREN === undefined
+    ? {}
+    : { SIRET: siret, SIREN: siret.slice(0, 9) };
 }

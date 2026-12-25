@@ -132,6 +132,43 @@ describe('Factures (e2e)', () => {
     await http().post('/factures/totaux').send(saisie()).expect(401);
   });
 
+  it('garde le code service et le n° d’engagement (Chorus Pro) ; absents : inchangés', async () => {
+    const client = await membre({ Nom: 'Mairie' });
+    const f = await creer(client, {
+      CodeService: ' SERV-1 ',
+      NumeroEngagement: 'EJ-42',
+    });
+    expect(f).toMatchObject({
+      CodeService: 'SERV-1',
+      NumeroEngagement: 'EJ-42',
+    });
+    let { body } = await appel(
+      'put',
+      `/factures/${f.PK_UUID}`,
+      saisie(),
+    ).expect(200);
+    expect(body).toMatchObject({
+      CodeService: 'SERV-1',
+      NumeroEngagement: 'EJ-42',
+    });
+    ({ body } = await appel(
+      'put',
+      `/factures/${f.PK_UUID}`,
+      saisie({ CodeService: '', NumeroEngagement: 'EJ-43' }),
+    ).expect(200));
+    expect(body).toMatchObject({ CodeService: '', NumeroEngagement: 'EJ-43' });
+    await appel(
+      'put',
+      `/factures/${f.PK_UUID}`,
+      saisie({ NumeroEngagement: 'X'.repeat(51) }),
+    ).expect(400);
+    await appel(
+      'put',
+      `/factures/${f.PK_UUID}`,
+      saisie({ CodeService: null }),
+    ).expect(400);
+  });
+
   it('crée un brouillon au nom du « Facturation à », lignes dans leur ordre', async () => {
     const parent = await membre({ Nom: 'Martin', Prenom: 'Anne' });
     const enfant = await membre({ Nom: 'Martin', Regroupement: parent });
@@ -164,6 +201,7 @@ describe('Factures (e2e)', () => {
         SIREN: '',
       },
     });
+    expect(f).toMatchObject({ CodeService: '', NumeroEngagement: '' });
     expect(f.DateEmission).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(f.Lignes.map((l: { Description: string }) => l.Description)).toEqual(
       Lignes.map((l) => l.Description),

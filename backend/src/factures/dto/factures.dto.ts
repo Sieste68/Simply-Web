@@ -12,12 +12,17 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import type { MotifTVA } from '../../parametres/tva.regles';
 import { MOTIFS_TVA } from '../../parametres/tva.regles';
 import { nettoyer } from '../../utilisateurs/utilisateurs.regles';
 import { TYPES_FACTURE } from '../factures.regles';
+
+/** Zone absente acceptée, mais null refusé (contrairement à IsOptional). */
+const Facultatif = () =>
+  ValidateIf((_objet: object, valeur: unknown) => valeur !== undefined);
 
 export const Transformer = (fonction: (valeur: string) => string) =>
   Transform(({ value }: { value: unknown }): unknown =>
@@ -118,6 +123,22 @@ export class ModifierFactureDto extends CalculerFactureDto {
   @IsString()
   @MaxLength(1000, { message: 'La remarque fait 1 000 caractères au plus' })
   Remarque: string;
+
+  /** Acheteur public (Chorus Pro) : code service, BT-10 ; absent : inchangé (vide à la création). */
+  @Facultatif()
+  @Transformer((v) => v.trim())
+  @IsString()
+  @MaxLength(100, { message: 'Le code service fait 100 caractères au plus' })
+  CodeService?: string;
+
+  /** N° d'engagement (bon de commande) de l'acheteur, BT-13 ; absent : inchangé (vide à la création). */
+  @Facultatif()
+  @Transformer((v) => v.trim())
+  @IsString()
+  @MaxLength(50, {
+    message: "Le numéro d'engagement fait 50 caractères au plus",
+  })
+  NumeroEngagement?: string;
 }
 
 export class EmettreFactureDto {

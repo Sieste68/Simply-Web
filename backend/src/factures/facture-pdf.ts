@@ -201,7 +201,14 @@ export async function construirePdf(
     width: LARGEUR_DROITE,
   });
   ecrire('normal', 9).text(
-    lignes(adresse(f.Client), f.Client.SIREN && `SIREN : ${f.Client.SIREN}`),
+    lignes(
+      adresse(f.Client),
+      f.Client.SIRET
+        ? `SIRET : ${f.Client.SIRET}`
+        : f.Client.SIREN && `SIREN : ${f.Client.SIREN}`,
+      f.CodeService && `Code service : ${f.CodeService}`,
+      f.NumeroEngagement && `N° d'engagement : ${f.NumeroEngagement}`,
+    ),
     { width: LARGEUR_DROITE },
   );
   y = Math.max(finVendeur, doc.y) + 22;

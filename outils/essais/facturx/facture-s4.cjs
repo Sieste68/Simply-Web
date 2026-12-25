@@ -16,4 +16,9 @@ const doc = {
   ],
   Regime: { ExonerationTVA: 'aucune', MotifExoneration: '261-7' }, MoyenPaiement: '30', Banque: 'Banque', IBAN: 'FR7630006000011234567890189', BIC: 'AGRIFRPP', Remarque: '', Mentions: mentions(''),
 };
+// CHORUS=oui : client public (SIRET en BT-46, code service BT-10, n° d'engagement BT-13)
+if (process.env.CHORUS === 'oui') {
+  Object.assign(doc.Client, { Nom: 'COMMUNE DE COLMAR', SIREN: '732829320', SIRET: '73282932000074' });
+  Object.assign(doc, { CodeService: 'SERVICE-SPORTS', NumeroEngagement: 'EJ-2026-0042' });
+}
 process.stdout.write(construireXml(doc));

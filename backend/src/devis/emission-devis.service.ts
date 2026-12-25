@@ -234,6 +234,8 @@ export class EmissionDevisService {
       ...devis,
       Type: TYPE_DEVIS,
       Acompte: new Prisma.Decimal(0),
+      CodeService: '',
+      NumeroEngagement: '',
       oneOrigine: null,
       allAcomptesDeduits: [],
       allLignesFactures: allLignesDevis,

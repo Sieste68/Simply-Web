@@ -95,6 +95,13 @@ class ChampsMembreDto {
   @MaxLength(9, { message: 'Le SIREN doit faire 9 chiffres' })
   SIREN?: string;
 
+  /** Prospect seulement (organisme public : Chorus Pro) ; contrôlé par le service ; vide accepté. */
+  @Facultatif()
+  @Transformer(sansEspaces)
+  @IsString()
+  @MaxLength(14, { message: 'Le SIRET doit faire 14 chiffres' })
+  SIRET?: string;
+
   @Facultatif()
   @Transformer(nettoyer)
   @IsString()

@@ -149,6 +149,7 @@ model Membres {
   Photo String? @db.VarChar(1024) // ex-Image/BLOB 4D -> chemin relatif du fichier
   Entreprise String @default("") @db.VarChar(255)
   SIREN String @default("") @db.VarChar(9) // propre à Simply Web : client entreprise (à conserver si le schéma est régénéré)
+  SIRET String @default("") @db.VarChar(14) // propre à Simply Web : SIRET d'un prospect (organisme public : Chorus Pro), SIREN tiré de lui (à conserver si le schéma est régénéré)
   Licence String @default("") @db.VarChar(255)
   DroitImage Boolean @default(false)
   Assurance Boolean @default(false)
@@ -232,6 +233,8 @@ model Factures {
   FactureOrigineUUID String? @unique @db.Char(32) // propre à Simply Web : facture annulée par cet avoir (à conserver si le schéma est régénéré)
   DevisUUID String? @db.Char(32) // propre à Simply Web : devis accepté d'où vient la facture (à conserver si le schéma est régénéré)
   DeduiteDansUUID String? @db.Char(32) // propre à Simply Web : facture d'acompte (386) déduite dans cette facture finale (à conserver si le schéma est régénéré)
+  CodeService String @default("") @db.VarChar(100) // propre à Simply Web : code service de l'acheteur public, BT-10 (à conserver si le schéma est régénéré)
+  NumeroEngagement String @default("") @db.VarChar(50) // propre à Simply Web : n° d'engagement ou de commande de l'acheteur, BT-13 (à conserver si le schéma est régénéré)
   oneDevis Devis? @relation("Factures_DevisUUID", fields: [DevisUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneOrigine Factures? @relation("Factures_FactureOrigineUUID", fields: [FactureOrigineUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   oneAvoir Factures? @relation("Factures_FactureOrigineUUID")

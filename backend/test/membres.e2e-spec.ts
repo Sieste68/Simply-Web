@@ -220,6 +220,29 @@ describe('Membres (e2e)', () => {
       expect(await prisma.membres.count()).toBe(0);
     });
 
+    it('SIRET : prospect seulement, SIREN tiré de lui, effacé si la fiche cesse d’être un prospect', async () => {
+      const SIRET = '73282932000074';
+      await post('/membres', {
+        Actif: true,
+        Entreprise: 'Mairie',
+        SIRET,
+      }).expect(400);
+      const { PK_UUID } = await creer({
+        Entreprise: 'Mairie',
+        EstUnProspect: true,
+        SIRET: '732 829 320 00074',
+      });
+      let { body } = await get(`/membres/${PK_UUID}`).expect(200);
+      expect(body).toMatchObject({ SIRET, SIREN: '732829320' });
+      await patch(PK_UUID, { SIRET: '73282932000075' }).expect(400); // clé fausse
+      await patch(PK_UUID, { SIREN: '552100554' }).expect(400); // autre SIREN
+      ({ body } = await patch(PK_UUID, { SIREN: '' }).expect(200));
+      expect(body).toMatchObject({ SIRET, SIREN: '732829320' });
+      ({ body } = await patch(PK_UUID, { EstUnProspect: false }).expect(200));
+      expect(body).toMatchObject({ SIRET: '', SIREN: '732829320' });
+      await patch(PK_UUID, { SIRET }).expect(400);
+    });
+
     it('modifie seulement les zones envoyées et efface une date', async () => {
       const { PK_UUID } = await creer({
         Nom: 'A',

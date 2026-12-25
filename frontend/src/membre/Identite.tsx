@@ -26,6 +26,7 @@ type Saisie = Pick<
   | 'Entreprise'
   | 'TypeProspect'
   | 'SIREN'
+  | 'SIRET'
   | 'DatedeNaissance'
   | 'DateInscription'
   | 'DateSortie'
@@ -51,6 +52,7 @@ function valeurs(membre?: FicheMembre): Saisie {
     Entreprise: membre?.Entreprise ?? '',
     TypeProspect: membre?.TypeProspect ?? null,
     SIREN: membre?.SIREN ?? '',
+    SIRET: membre?.SIRET ?? '',
     DatedeNaissance: membre?.DatedeNaissance ?? null,
     DateInscription: membre?.DateInscription ?? null,
     DateSortie: membre?.DateSortie ?? null,
@@ -79,6 +81,7 @@ export function Identite({
 }) {
   const [form] = Form.useForm<Saisie>();
   const estUnProspect = Form.useWatch('EstUnProspect', form) ?? false;
+  const siret = (Form.useWatch('SIRET', form) ?? '').replace(/\s/g, '');
   const [autres, setAutres] = useState<{ value: string; label: string }[]>([]);
   const [types, setTypes] = useState<{ value: string }[]>([]);
   const [erreur, setErreur] = useState<string>();
@@ -106,9 +109,11 @@ export function Identite({
     setErreur(undefined);
 
     try {
+      // Le SIRET ne vaut que pour un prospect : effacé s'il ne l'est plus
+      const envoye = saisie.EstUnProspect ? saisie : { ...saisie, SIRET: '' };
       const enregistre = await (membre
-        ? appeler<FicheMembre>('PATCH', `/membres/${id}`, saisie)
-        : appeler<FicheMembre>('POST', '/membres', saisie));
+        ? appeler<FicheMembre>('PATCH', `/membres/${id}`, envoye)
+        : appeler<FicheMembre>('POST', '/membres', envoye));
       // Le serveur met en forme les noms et peut rattacher à la tête du groupe
       form.setFieldsValue(valeurs(enregistre));
       surModification(false);
@@ -191,9 +196,39 @@ export function Identite({
                 },
               ]}
             >
-              <Input maxLength={15} inputMode="numeric" />
+              <Input
+                maxLength={15}
+                inputMode="numeric"
+                disabled={(estUnProspect && !!siret) || undefined}
+              />
             </Form.Item>
           </Col>
+          {estUnProspect && (
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="SIRET"
+                label="SIRET"
+                extra="Organisme public (mairie, école…) : 14 chiffres, exigés par Chorus Pro. Le SIREN en est tiré."
+                rules={[
+                  {
+                    pattern: /^((\s*\d){14})?\s*$/,
+                    message: 'Le SIRET a 14 chiffres',
+                  },
+                ]}
+              >
+                <Input
+                  maxLength={20}
+                  inputMode="numeric"
+                  onChange={(e) => {
+                    const chiffres = e.target.value.replace(/\s/g, '');
+                    if (/^\d{14}$/.test(chiffres)) {
+                      form.setFieldValue('SIREN', chiffres.slice(0, 9));
+                    }
+                  }}
+                />
+              </Form.Item>
+            </Col>
+          )}
         </Row>
       )}
       <Row gutter={16}>

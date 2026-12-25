@@ -1,4 +1,17 @@
-import { Alert, App, Button, Drawer, Flex, Form, Radio, Spin } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Col,
+  Collapse,
+  Drawer,
+  Flex,
+  Form,
+  Input,
+  Radio,
+  Row,
+  Spin,
+} from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
@@ -30,7 +43,11 @@ import {
   TYPES,
 } from './statuts';
 
-type Saisie = SaisieCommune & { Type: number };
+type Saisie = SaisieCommune & {
+  Type: number;
+  CodeService: string;
+  NumeroEngagement: string;
+};
 
 /** Brouillon de facture ; sans `id`, création. Une facture émise s'affiche sans se modifier. */
 export function FenetreFacture({
@@ -247,6 +264,8 @@ function Formulaire({
       ...pourCalcul(saisie),
       Type: saisie.Type,
       Remarque: saisie.Remarque,
+      CodeService: saisie.CodeService,
+      NumeroEngagement: saisie.NumeroEngagement,
     };
 
     return facture
@@ -279,6 +298,8 @@ function Formulaire({
       initialValues={{
         ...valeurs(facture, client),
         Type: facture?.Type ?? 380,
+        CodeService: facture?.CodeService ?? '',
+        NumeroEngagement: facture?.NumeroEngagement ?? '',
       }}
       onValuesChange={surModification}
       onFinish={(saisie) =>
@@ -308,6 +329,9 @@ function Formulaire({
           }))}
         />
       </Form.Item>
+      <AcheteurPublic
+        renseigne={!!(facture?.CodeService || facture?.NumeroEngagement)}
+      />
       <LignesFacture
         document="facture"
         figees={emise}
@@ -333,5 +357,47 @@ function Formulaire({
         }
       />
     </Form>
+  );
+}
+
+/** Code service et n° d'engagement d'un organisme public (Chorus Pro) ; repliés s'ils sont vides. */
+function AcheteurPublic({ renseigne }: { renseigne: boolean }) {
+  return (
+    <Collapse
+      size="small"
+      style={{ marginBottom: 16 }}
+      defaultActiveKey={renseigne ? ['public'] : []}
+      items={[
+        {
+          key: 'public',
+          label: 'Organisme public (Chorus Pro)',
+          forceRender: true,
+          children: (
+            <Row gutter={16}>
+              <Col xs={24} sm={12}>
+                <Form.Item
+                  name="CodeService"
+                  label="Code service"
+                  extra="Donné par l'organisme, s'il l'exige."
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input maxLength={100} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={12}>
+                <Form.Item
+                  name="NumeroEngagement"
+                  label="Numéro d'engagement"
+                  extra="Ou numéro du bon de commande."
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input maxLength={50} />
+                </Form.Item>
+              </Col>
+            </Row>
+          ),
+        },
+      ]}
+    />
   );
 }

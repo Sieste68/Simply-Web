@@ -33,6 +33,7 @@ le Vite habituel (port 5173) n'est pas dérangé. Un parcours à la fois (ports 
 | `bureau.mjs`, `passation.mjs`, `datefin.mjs`, `convocation.mjs` | Bureau : mandats, passation, date effacée, convocation (faux serveur SMTP) |
 | `caisse.mjs` | Caisse et mouvements de facture |
 | `devis.mjs`, `factures.mjs`, `acompte.mjs`, `envois.mjs` | Devis, factures, factures d'acompte déduites (S4), envois |
+| `chorus.mjs` | Organisme public : SIRET d'un prospect, code service et n° d'engagement de la facture, XML joint et PDF (`vues/chorus-facture.xml`, à passer à `facturx/valider.sh`) |
 | `dons.mjs`, `dons-31-envois.mjs` | Dons, reçus fiscaux, envoi groupé (rythme sur 31 messages : long) |
 | `import-membres.mjs` | Import CSV des membres |
 | `sauvegardes.mjs` | Sauvegardes chiffrées (préparé par `sauvegardes.avant.sh`) |
@@ -47,5 +48,5 @@ pour `relais.mjs`). Pas de lanceur : l'installation d'essai se monte à la main 
 
 ## Factur-X (`facturx/`)
 `bash outils/essais/facturx/valider.sh [fichier.xml]` : schéma Factur-X 1.09 (XSD), règles EN 16931 et règles françaises BR-FR.
-Sans fichier, valide une facture finale S4 écrite par le code (`facture-s4.cjs`). Télécharge une fois le paquet Python `factur-x` 7.10
+Sans fichier, valide une facture finale S4 écrite par le code (`facture-s4.cjs`) ; `CHORUS=oui` : même facture pour un client public (SIRET, code service, n° d'engagement). Télécharge une fois le paquet Python `factur-x` 7.10
 (schémas et schematrons) et `xslt3` (npm). Aucune ligne « !! » = aucune erreur.

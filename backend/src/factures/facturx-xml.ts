@@ -31,6 +31,8 @@ const date = (nom: string, valeur: string) =>
 
 function partie(p: Partie, vendeurExonere = false): string {
   return [
+    // BT-46 : SIRET de l'acheteur (BR-FR-09 : commence par le SIREN, BT-47)
+    p.SIRET ? el('GlobalID', p.SIRET, ' schemeID="0009"') : '',
     el('Name', p.Nom),
     p.SIREN
       ? bloc(
@@ -168,8 +170,15 @@ export function construireXml(f: DocumentFacture): string {
     ...lignes,
     bloc(
       'ApplicableHeaderTradeAgreement',
+      el('BuyerReference', f.CodeService),
       bloc('SellerTradeParty', partie(f.Vendeur, motifs.length > 0)),
       bloc('BuyerTradeParty', partie(f.Client)),
+      f.NumeroEngagement
+        ? bloc(
+            'BuyerOrderReferencedDocument',
+            el('IssuerAssignedID', f.NumeroEngagement),
+          )
+        : '',
     ),
     bloc(
       'ApplicableHeaderTradeDelivery',

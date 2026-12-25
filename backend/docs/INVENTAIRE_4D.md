@@ -30,6 +30,5 @@ Projet 4D lu en lecture seule (`~/SynologyDrive/Simply Assov20/Project`) : écra
 
 ## Recommandation
 
-Par ordre d'utilité pour une association : **4** (impression et export des membres : petit, demandé partout), **1 puis 2** (groupes, puis publipostage :
-c'est l'outil de communication de 4D, il réutilise le moteur de la convocation), **3** (anniversaires : petit), **8** (suppression en masse : petit).
-**5**, **6** et **9** : utiles mais secondaires. **7** : à écarter.
+Faits le 25/12/2026 : **1**, **2**, **3**, **4**, **9** (liste des membres) ; **8** existait déjà. Écartés par l'utilisateur : **5**, **6** et **7**.
+Reste possible : planches d'étiquettes d'adresses et colonnes au choix sur d'autres listes (point 9).

@@ -137,6 +137,10 @@ export function problemes(f: DocumentFacture): string[] {
       l.CodeActivite + l.Description,
     ]),
     ['la remarque', f.Remarque],
+    [
+      "le code service et le numéro d'engagement",
+      f.CodeService + f.NumeroEngagement,
+    ],
     ['les conditions des devis (Lettres types)', f.Devis?.Conditions ?? ''],
     [
       'les paramètres de facturation',

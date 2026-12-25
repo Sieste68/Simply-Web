@@ -224,6 +224,7 @@ export const COLONNES_MEMBRES: ColonneMembre[] = [
     csv: (m) => m.TypeProspect,
   },
   { cle: 'SIREN', titre: 'SIREN', csv: (m) => m.SIREN },
+  { cle: 'SIRET', titre: 'SIRET', csv: (m) => m.SIRET },
   {
     cle: 'Signature',
     titre: 'Signature',

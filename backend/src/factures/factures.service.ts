@@ -198,6 +198,8 @@ export interface FicheFacture extends FactureListe, Encaissements {
   Remise: number;
   RemiseCalculee: number;
   Remarque: string;
+  CodeService: string;
+  NumeroEngagement: string;
   Client: ClientFiche;
   Lignes: LigneFiche[];
   Totaux: TotauxEuros;
@@ -276,6 +278,8 @@ export class FacturesService {
         ...CHAMPS_LISTE,
         Remise: true,
         Remarque: true,
+        CodeService: true,
+        NumeroEngagement: true,
         QuittanceNumero: true,
         oneAvoir: { select: { PK_UUID: true, IDFacture: true } },
         oneRegroupement: { select: CHAMPS_FICHE_CLIENT },
@@ -305,6 +309,8 @@ export class FacturesService {
       Remise: facture.Remise.toNumber(),
       RemiseCalculee,
       Remarque: facture.Remarque ?? '',
+      CodeService: facture.CodeService,
+      NumeroEngagement: facture.NumeroEngagement,
       Acompte: facture.Acompte.toNumber(),
       AcomptesDeduits: facture.allAcomptesDeduits.map((a) =>
         publierAcompte(a, true),
@@ -388,6 +394,8 @@ export class FacturesService {
         Type: dto.Type,
         DateEmission: lireDate(aujourdhui()),
         Remarque: dto.Remarque,
+        CodeService: dto.CodeService ?? '',
+        NumeroEngagement: dto.NumeroEngagement ?? '',
         ...prepare.champs,
       },
     });
@@ -423,6 +431,8 @@ export class FacturesService {
       Remise: f.Remise,
       RemiseCalculee: f.RemiseCalculee,
       Remarque: f.Remarque,
+      CodeService: f.CodeService,
+      NumeroEngagement: f.NumeroEngagement,
     });
 
     if (!f.AcomptesDeduits.length) {
@@ -533,7 +543,13 @@ export class FacturesService {
 
       await tx.factures.update({
         where: { PK_UUID: id },
-        data: { Type: dto.Type, Remarque: dto.Remarque, ...prepare.champs },
+        data: {
+          Type: dto.Type,
+          Remarque: dto.Remarque,
+          CodeService: dto.CodeService,
+          NumeroEngagement: dto.NumeroEngagement,
+          ...prepare.champs,
+        },
       });
       await tx.lignesFacture.deleteMany({ where: { FactureUUID: id } });
       await this.ecrireLignes(tx, id, prepare.lignes);

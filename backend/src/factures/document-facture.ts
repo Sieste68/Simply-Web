@@ -6,6 +6,8 @@ import type { Totaux } from './factures.regles';
 export interface Partie {
   Nom: string;
   SIREN: string;
+  /** Client prospect (organisme public) : SIRET, BT-46 ; absent ou vide sinon. */
+  SIRET?: string;
   NumTVA: string;
   Adresse1: string;
   Adresse2: string;
@@ -66,6 +68,9 @@ export interface DocumentFacture {
   IBAN: string;
   BIC: string;
   Remarque: string;
+  /** Acheteur public (Chorus Pro) : code service (BT-10) et n° d'engagement (BT-13) ; vides sinon. */
+  CodeService: string;
+  NumeroEngagement: string;
   /** Avoir seulement : facture annulée (BT-25 et BT-26). */
   Origine?: { Numero: string; Date: string };
   /** Avoir : ce que le client avait déjà versé, en centimes. */

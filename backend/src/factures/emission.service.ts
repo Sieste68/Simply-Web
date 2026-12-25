@@ -65,6 +65,7 @@ export const CHAMPS_CLIENT_DOCUMENT = {
   Prenom: true,
   Entreprise: true,
   SIREN: true,
+  SIRET: true,
   EstUnProspect: true,
   DateSuppression: true,
   allAdresses: { where: { DefautFacturation: true }, take: 1 },
@@ -94,6 +95,8 @@ const CHAMPS = {
   RemiseCalculee: true,
   Acompte: true,
   Remarque: true,
+  CodeService: true,
+  NumeroEngagement: true,
   DateEmission: true,
   Remise: true,
   oneOrigine: {
@@ -135,6 +138,8 @@ export type AComposer = Pick<
   | 'RemiseCalculee'
   | 'Acompte'
   | 'Remarque'
+  | 'CodeService'
+  | 'NumeroEngagement'
   | 'oneOrigine'
   | 'oneRegroupement'
   | 'allLignesFactures'
@@ -620,6 +625,8 @@ export class EmissionService {
       Client: {
         Nom: client ? n(nomComplet(client)) : '',
         SIREN: client?.SIREN ?? '',
+        // Prospect seulement (organisme public) : BT-46 pour Chorus Pro
+        SIRET: (client?.EstUnProspect && client.SIRET) || '',
         NumTVA: '',
         Adresse1: n(adresse?.Adresse1 ?? ''),
         Adresse2: n(adresse?.Adresse2 ?? ''),
@@ -658,6 +665,8 @@ export class EmissionService {
         ARembourser: recuCentimes(origine),
       }),
       Remarque: n(facture.Remarque ?? '').trim(),
+      CodeService: n(facture.CodeService).trim(),
+      NumeroEngagement: n(facture.NumeroEngagement).trim(),
       Mentions: mentions(n(facturation.Penalite).trim()),
       Logo,
       ImageRib: origine ? undefined : ImageRib,

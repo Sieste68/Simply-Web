@@ -52,6 +52,8 @@ const facture = (corps: Partial<DocumentFacture> = {}): DocumentFacture => ({
   IBAN: '',
   BIC: '',
   Remarque: '',
+  CodeService: '',
+  NumeroEngagement: '',
   Mentions: mentions(''),
   ...corps,
 });
@@ -150,6 +152,25 @@ describe('Émission des factures', () => {
       ]);
     expect(problemeImage(jpeg(3))).toBeNull();
     expect(problemeImage(jpeg(4))).toContain('CMJN');
+  });
+
+  it('acheteur public : SIRET (BT-46), code service (BT-10), n° d’engagement (BT-13)', () => {
+    const sans = construireXml(facture());
+    expect(sans).not.toContain('BuyerReference');
+    expect(sans).not.toContain('GlobalID');
+    expect(sans).not.toContain('BuyerOrderReferencedDocument');
+    const f = facture({ CodeService: 'SERV-1', NumeroEngagement: 'EJ 42' });
+    f.Client = { ...f.Client, SIREN: '732829320', SIRET: '73282932000074' };
+    const xml = construireXml(f);
+    expect(xml).toContain(
+      '<ram:ApplicableHeaderTradeAgreement><ram:BuyerReference>SERV-1</ram:BuyerReference><ram:SellerTradeParty>',
+    );
+    expect(xml).toContain(
+      '<ram:BuyerTradeParty><ram:GlobalID schemeID="0009">73282932000074</ram:GlobalID><ram:Name>',
+    );
+    expect(xml).toContain(
+      '</ram:BuyerTradeParty><ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>EJ 42</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>',
+    );
   });
 
   it('réunit les motifs d’exonération dans un seul bloc du XML', () => {

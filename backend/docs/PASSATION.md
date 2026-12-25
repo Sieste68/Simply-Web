@@ -629,6 +629,20 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   `Messages.RefUUID` (facture ou devis) et `Destinataires.Adresse`. Suppression du membre : destinataires et texte effacés, date et objet gardés.
 - Ne remplace pas l'envoi par une plateforme agréée, quand la facture électronique sera obligatoire pour l'association.
 
+## Factures aux organismes publics (Chorus Pro, fait le 25/12/2026)
+- Demandé par l'utilisateur. Une plateforme agréée qui transmet à Chorus Pro suffit : **pas de second réglage** (à vérifier auprès de la plateforme choisie) ; dépôt à la main sur le portail Chorus Pro possible (PDF Factur-X).
+- Migration `chorus_pro` (ajout seul, dans `MIGRATIONS_AJOUT_SEUL`) : `Membres.SIRET`, `Factures.CodeService` et `Factures.NumeroEngagement`, **à conserver si le schéma est régénéré**.
+- **SIRET** (décision de l'utilisateur : **prospect seulement**) : `PATCH`/`POST /membres` (`champsSiret`) : contrôlé (`siretValide`), refusé (400) si la fiche n'est pas un prospect,
+  **SIREN tiré du SIRET** (SIREN différent : 400 ; effacé : remis), **effacé quand la fiche cesse d'être un prospect** et à la suppression du membre. Écran : champ SIRET de la fiche d'un
+  prospect, SIREN rempli et grisé. Colonne « SIRET » des impressions et exports au choix.
+- **Code service** (100 car.) et **n° d'engagement** (50 car., ou n° de bon de commande) : facultatifs, sur le brouillon (`POST`, `PUT /factures` : absents = inchangés, vides à la création ;
+  repris par « Refaire ») ; écran : section repliable « Organisme public (Chorus Pro) » de la facture, dépliée s'ils sont remplis. **Pas sur les devis** (non repris à l'acceptation).
+- XML : code service = `BuyerReference` (BT-10), n° d'engagement = `BuyerOrderReferencedDocument` (BT-13), SIRET d'un prospect = `GlobalID` schemeID 0009 de l'acheteur
+  (BT-46 ; BR-FR-09 : commence par le SIREN, qui reste en BT-47). Usage pour Chorus Pro lu chez un éditeur, **non relu dans la documentation officielle de Chorus Pro**. Validé
+  (schéma Factur-X 1.09, EN 16931, BR-FR) sur l'essai et sur une facture émise. PDF : SIRET (au lieu du SIREN), code service et n° d'engagement sous l'adresse du client.
+  Hors du sceau (composition inchangée) mais imprimés sur le PDF scellé.
+- Tests : `emission.spec.ts`, `test/membres.e2e-spec.ts`, `test/factures.e2e-spec.ts` ; parcours `chorus.mjs`.
+
 ## Plateforme agréée (réglages faits le 25/12/2026, `src/plateforme`, `frontend/src/parametres/Plateforme.tsx`)
 - Demandé par l'utilisateur : préparer le raccordement à une plateforme agréée (facture électronique). **Envoi des factures non fait** (plus tard, avec une plateforme précise).
 - Norme : **AFNOR XP Z12-013** (API entre logiciel et plateforme agréée ; 84 % des plateformes l'ont mise en œuvre d'après la DGFiP, mai 2026 ; texte payant, **non lu**).

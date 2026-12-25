@@ -40,6 +40,8 @@ export const MIGRATIONS_AJOUT_SEUL: ReadonlySet<string> = new Set([
   '20261225100000_factures_acompte_deduit',
   // Activites.CotisationRecu (défaut faux), Donateurs.FactureUUID (NULL) et son index
   '20261225200000_recu_cotisation',
+  // Membres.SIRET, Factures.CodeService et NumeroEngagement (défaut vide)
+  '20261226100000_chorus_pro',
 ]);
 
 /** Clés de la première ligne d'un paquet de lignes sauvegardé (toutes les lignes ont les mêmes). */
