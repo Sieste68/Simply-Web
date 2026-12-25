@@ -93,7 +93,7 @@ de facture en double (**bloquant** : la suite web exige l'unicité), numéros de
 
 ## 5. Étapes proposées
 1. ~~Décisions A à H~~ (prises le 25/12/2026).
-2. Méthodes 4D d'export (`outils/reprise-4d`), essayées par l'utilisateur sur sa base ; contrôle du dossier produit (comptes, champs, anomalies, sans afficher les données).
+2. ~~Méthodes 4D d'export~~ (faites, essayées le 25/12/2026, §7) : (`outils/reprise-4d`), essayées par l'utilisateur sur sa base ; contrôle du dossier produit (comptes, champs, anomalies, sans afficher les données).
 3. Conversion web pure, table par table, avec tests (membres et rattachements, factures et lignes, caisse, dons, bureau).
 4. Import (aperçu, opération en arrière-plan, avancement, trace), écran, tests e2e, parcours navigateur.
 5. Essai complet sur une installation neuve avec l'export réel : contrôle des sceaux, totaux de caisse et de factures comparés à ceux de 4D.
@@ -103,3 +103,49 @@ de facture en double (**bloquant** : la suite web exige l'unicité), numéros de
 - Rattachement des mouvements de caisse aux dons et aux acomptes (`ReglementUUID`).
 - Numéros de facture et de don en double, factures émises sans PDF.
 - Membres supprimés physiquement par 4D (`Membre_supprimer`) : fiches orphelines restantes.
+
+## 7. Constat sur l'export réel (25/12/2026)
+Export `Export_Reprise` lancé par l'utilisateur : sans erreur, 21 Mo (dont 14 Mo de fichiers), 3 158 fiches XData, 22 tables, 144 fichiers (104 photos,
+40 PDF), tous présents et référencés. Clés uniques et au format, `Rang4D` croissant, champs conformes au schéma web (seules manquent les colonnes propres au web).
+Contrôlé par script, sans afficher les données.
+
+| Table | Fiches | Constat |
+|---|---|---|
+| Membres | 676 | 1 `Famille` orpheline, 1 nom vide, 61 sans adresse (dont 29 non-chefs de regroupement : normal). |
+| Adresses / Contacts | 677 / 273 | **22 adresses et 7 contacts de membres supprimés** (orphelins). 29 adresses portées par un non-chef. 4 e-mails invalides, 2 téléphones anormaux. |
+| Activites | 32 | Toutes à TVA 0 (`MotifTVA` à déduire). 4 sans dates (prestations). |
+| Participations | 1 427 | **31 rattachées à 2 activités supprimées.** Pas de doublon daté. |
+| Factures | 2 684 | Voir ci-dessous. |
+| LignesFacture | 2 691 | `MontantHT` = **prix unitaire** (Σ quantité × prix = `TotalHT` pour toutes). 79 lignes à code d'activité disparu (texte gardé). 5 lignes à 20 %. |
+| Reglements | 3 662 | **380 orphelins** (370 factures absentes, 300 de 2018, 72 de 2019 ; 18 035 €), 372 sans mouvement de caisse. 1 date en **2189**. 44 sans imputation. |
+| Caisse | 4 974 | 1 672 sans règlement (dépenses, recettes directes). **Aucun sceau ni vérification 4D** (`Checksum` vide, `Verifie` faux partout). 14 pointent un règlement absent (2026). Imputation ≠ règlement : 69 (surtout règlement sans imputation : E1). Montant ≠ règlement : 19. 1 sans date, 1 négatif, 15 sans mode de paiement. |
+| Devis / Lignes | 4 / 8 | Numéros `AAAAMM-NNN` (un à 4 chiffres). |
+| Documents | 46 | Tous PDF : 39 factures (dont **6 vides et orphelins**, les anomalies du manifeste), 4 devis, **3 pièces jointes de messages (RefTable 29, non prévu)**. |
+| XUtilisateurs | 11 | **8 sans mot de passe**, 2 `AccesStructure` (avec mot de passe), 1 sans e-mail. |
+| Donateurs | 1 | CERFA non imprimé : F1 sans objet pour l'instant. |
+| CA / CA_Membres | 2 / 0 | 1 fiche vide. |
+| InfoBancaire, Interactions | 0 | Rien à reprendre (pas de RIB). |
+| Groupes / Associations / Messages / Destinataires | 1 / 4 / 3 / 3 | 2 associations vers un groupe absent. |
+
+**Factures** :
+- Numéros : 2 674 au format 4D historique **`NOM Pr - AAAA-N`** (rang par membre et par année, souvent non continu), 10 au format **`2026-000NN`**
+  (`IDinterne` 1 à 10). La suite web ne lit que `AAAA-NNNNN` : elle continuera à `2026-00011`. **9 numéros en double** (tous payés, 8 entre deux membres
+  aux noms abrégés pareils) : pas d'unicité en base, donc **non bloquant** (contrairement au §2).
+- Statuts : 1 → 12, 2 → 9, 3 → 9, 4 → 2 649, 5 → 5 (aucun 0). Mêmes valeurs que le web (2 émise, 3 partielle, 4 payée, 5 annulée).
+- `Type` : 0 pour 2 661 (→ 380 à l'import), 380 pour 23.
+- Sceau : 2 662 de 64 caractères ; 22 vides (5 brouillons, **9 émises `2026-0000N` et 8 partielles** non scellées dans 4D).
+- 13 sans ligne (total 0), 9 rattachées à un membre supprimé (7 payées). 18 émises non soldées, 10 trop payées.
+- **PDF : 33 seulement pour 2 672 factures émises** (conséquence de D1 : presque aucun membre facturé ne sera supprimable).
+
+**Décisions du 25/12/2026 (recommandation suivie)** :
+1. **Règlements orphelins** (380) : repris **sans facture** (`FactureUUID` null), signalés à l'aperçu. Sans effet sur les totaux (le web compte la caisse).
+   Date en 2189 gardée, signalée.
+2. **Membres supprimés** : aucune fiche fictive. Fiches qui ne valent rien sans leur parent (adresses, contacts, participations, associations orphelines)
+   **non reprises**, comptées et signalées. Pièces comptables (factures, règlements, caisse) **toujours reprises**, lien vide.
+3. **Factures émises sans PDF** : PDF **reconstitué à l'import**, marqué « Reconstitution d'une facture de Simply Asso 4D — n'est pas l'original »
+   (nom de document distinct). Raison : le PDF garde nom et adresse quand le membre est supprimé (exigé par `suppression-membre.service`).
+   Limite : adresse du membre au jour de la reprise (4D ne garde pas l'adresse de facturation) ; facture à membre supprimé : nom tiré du numéro.
+4. **Factures `AAAA-NNNNN` émises sans sceau 4D** (9) : **scellées à l'import** (sceau web, avec le PDF reconstitué), trace XData « Reprise 4D ».
+   Sans cela, le contrôle des sceaux (qui ne lit que `AAAA-NNNNN`) les signalerait toujours. Les 8 partielles au format `NOM - AAAA-N` restent hors
+   contrôle (comme toutes les factures de ce format), signalées.
+5. Pièces jointes des messages (RefTable 29) : reprises comme documents du message.

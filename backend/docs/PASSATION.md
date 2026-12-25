@@ -498,7 +498,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - **Reprise des autres tables** : lire `docs/ANALYSE_REPRISE.md` (tables, données sensibles, étapes). Décisions du 25/12/2026, toutes selon la recommandation :
   une seule reprise (XData + tables + fichiers), utilisateurs repris (mot de passe 4D, **en clair dans 4D**, haché à l'import ; `Administrateur` = `AccesStructure`),
   dossier d'export en clair à supprimer après, factures 4D figées avec leur sceau, imputation de la caisse gardée pour le règlement, dons au CERFA imprimé marqués
-  « reçu délivré par 4D », groupes repris (boîte mail, journal, notes non), envoi du dossier par paquets. Étape suivante : méthodes 4D d'export.
+  « reçu délivré par 4D », groupes repris (boîte mail, journal, notes non), envoi du dossier par paquets. Méthodes 4D d'export **essayées sur la base réelle le 25/12/2026** (sans erreur) ; constat et décisions sur
+  les anomalies (règlements orphelins repris sans facture, fiches dépendantes orphelines non reprises, PDF reconstitués pour les factures 4D émises,
+  9 factures `2026-0000N` scellées à l'import) : `ANALYSE_REPRISE.md` §7. Étape suivante : conversion web (étape 3).
 
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**
