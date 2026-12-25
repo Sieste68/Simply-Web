@@ -10,13 +10,14 @@
 // Lecture seule : aucune fiche n'est modifiée. À lancer dans un nouveau process (USE SET change la sélection courante).
 // </summary>
 // <param name="$dossierChoisi">Dossier de destination (chemin système) ; vide : demandé à l'utilisateur.</param>
+// <param name="$silencieux">Vrai : aucun message (appel par Export_Reprise, qui fait le sien).</param>
 // <returns>Nombre de fiches exportées ; -1 si l'export n'a pas été fait.</returns>
 // <remarks>
 // Le dossier produit contient des données sensibles (réglages, mot de passe de messagerie de la fiche Configuration) :
 // le garder sur ce poste et l'effacer une fois la reprise faite.
 // </remarks>
 
-#DECLARE($dossierChoisi : Text)->$nombre : Integer
+#DECLARE($dossierChoisi : Text; $silencieux : Boolean)->$nombre : Integer
 
 var $chemin : Text
 var $dossier; $images; $blobs : 4D.Folder
@@ -43,7 +44,9 @@ If ($chemin#"")
 	$dossier:=Folder($chemin; fk platform path).folder("export-xdata")
 
 	If ($dossier.exists)
-		ALERT("Un dossier « export-xdata » existe déjà à cet endroit : choisissez un autre dossier, ou déplacez l'ancien export.")
+		If (Not($silencieux))
+			ALERT("Un dossier « export-xdata » existe déjà à cet endroit : choisissez un autre dossier, ou déplacez l'ancien export.")
+		End if
 	Else
 
 		$dossier.create()
@@ -137,7 +140,9 @@ If ($chemin#"")
 
 		$nombre:=$fiches.length
 
-		ALERT("Export XData terminé : "+String($nombre)+" fiches, "+String($nbImages)+" images, "+String($nbEnsembles)+" ensembles, "+String($nbBlobs)+" BLOB bruts, "+String($anomalies.length)+" anomalie(s) (voir xdata.json)."+Char(Carriage return)+Char(Carriage return)+"Le dossier contient des données sensibles : effacez-le une fois la reprise faite.")
+		If (Not($silencieux))
+			ALERT("Export XData terminé : "+String($nombre)+" fiches, "+String($nbImages)+" images, "+String($nbEnsembles)+" ensembles, "+String($nbBlobs)+" BLOB bruts, "+String($anomalies.length)+" anomalie(s) (voir xdata.json)."+Char(Carriage return)+Char(Carriage return)+"Le dossier contient des données sensibles : effacez-le une fois la reprise faite.")
+		End if
 
 	End if
 

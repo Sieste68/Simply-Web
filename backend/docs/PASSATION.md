@@ -495,7 +495,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   `XTexteSup`), « Archivage Suppression » (`XType` « Membre », `XObjet` = `NomComplet` + `Origine4D`), « Checksum » (`XType` « Archive 4D »). Ignorés et comptés :
   ensembles, clé RSA, compteurs, journaux, préférences de listes, licence 4D, Cerfa 13971, réglages techniques.
 - Tests : `conversion-xdata.spec.ts`, `test/reprise.e2e-spec.ts` ; parcours `outils/essais/parcours/reprise.mjs` (`EXPORT_XDATA=` dossier), essayé avec l'export réel.
-- Reste : reprise des **autres tables** de 4D (membres, factures, caisse, dons… : export 4D et import web à écrire).
+- **Reprise des autres tables** : lire `docs/ANALYSE_REPRISE.md` (tables, données sensibles, étapes). Décisions du 25/12/2026, toutes selon la recommandation :
+  une seule reprise (XData + tables + fichiers), utilisateurs repris (mot de passe 4D, **en clair dans 4D**, haché à l'import ; `Administrateur` = `AccesStructure`),
+  dossier d'export en clair à supprimer après, factures 4D figées avec leur sceau, imputation de la caisse gardée pour le règlement, dons au CERFA imprimé marqués
+  « reçu délivré par 4D », groupes repris (boîte mail, journal, notes non), envoi du dossier par paquets. Étape suivante : méthodes 4D d'export.
 
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**

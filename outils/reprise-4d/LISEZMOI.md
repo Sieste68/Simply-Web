@@ -1,4 +1,4 @@
-# Reprise 4D : export de la table XData
+# Reprise 4D : export de la base Simply Asso
 
 Méthodes 4D à copier dans le projet Simply Asso (4D 20.5), écrites le 25/12/2026 après lecture du projet
 `Simply Assov20` (aucun fichier du projet 4D n'a été modifié). Elles ne modifient aucune fiche.
@@ -44,3 +44,35 @@ images en PNG (`WRITE PICTURE FILE`), lecture de `XBlob` par ORDA.
 Essayées le 25/12/2026 sur la base de l'utilisateur : export complet (3 158 fiches), sans erreur.
 
 Import dans Simply Asso Web : Paramètres, **Reprise 4D** (administrateur, installation neuve), en choisissant le dossier `export-xdata`.
+
+## Export complet : `Export_Reprise` (écrit le 25/12/2026, non encore essayé)
+
+Pour la reprise de **toute** la base (décisions du 25/12/2026, `backend/docs/ANALYSE_REPRISE.md`). Méthodes en plus des cinq ci-dessus
+(`Export_XData` a reçu un second paramètre facultatif, `$silencieux` ; `Export_XDataImage` écrit dans le dossier qu'on lui donne) :
+
+| Méthode | Rôle |
+|---|---|
+| `Export_Reprise` | Méthode à lancer : dossier `export-reprise`, XData, tables, fichiers, manifeste |
+| `Export_RepriseTable` | Une table → `tables/<Table>.json` (tous les champs stockés, ordre des enregistrements, `Rang4D`) |
+| `Export_RepriseRIB` | RIB déchiffré (comme `cf_InfoBancaire`) → `{Banque, IBAN, BIC}` |
+| `Export_RepriseDocument` | Champ `Doc` de Documents → `fichiers/<PK_UUID>.<ext>` |
+
+Lancement : copier les neuf `.4dm`, compiler, exécuter `Export_Reprise` **dans un nouveau process**, choisir un dossier **du disque de ce poste**.
+
+Contenu de `export-reprise` :
+- `export-xdata/` : l'export XData ci-dessus ;
+- `tables/` : `XUtilisateurs`, `Membres`, `Adresses`, `Contacts`, `InfoBancaire`, `Interactions`, `Activites`, `Participations`, `Factures`,
+  `LignesFacture`, `Reglements`, `Devis`, `LignesDevis`, `Caisse`, `Donateurs`, `CA`, `CA_Membres`, `Groupes`, `Associations`, `Messages`,
+  `Destinataires`, `Documents`. Chaque fichier : `Table`, `Nombre`, `Fiches` ; dates `AAAA-MM-JJ` ou `null`, heures en secondes, objets tels quels ;
+  `Photo` des membres : `fichiers/Membres-<PK_UUID>-Photo.png` ; `Infos` d'InfoBancaire : `{Banque, IBAN, BIC}` (ou `{Erreur}`) ; `Doc` : chemin du fichier.
+- `fichiers/` : photos et documents ;
+- `manifeste.json` : `Format` = `simplyasso-reprise`, `Version` 1, `Le`, `XData`, `Tables` (nombre de fiches par table), `Fichiers`, `Anomalies`.
+
+Non exportés (décision G) : `XHistoriques`, `XLocalisations`, `XMails`, `XTachesDeFond`, `Documentation`, droits et profils. La clé RSA n'est jamais exportée ;
+elle est **lue** dans XData sans être créée (au contraire de `ZInitCleCryptage`). `BLOB_VersVariable` vient du composant QualiSoft, comme dans `cf_InfoBancaire`.
+
+**ATTENTION, données sensibles en clair** : données des membres, IBAN, et **mots de passe des utilisateurs** (gardés en clair par 4D ; Simply Asso Web
+les hache à l'import). Écrire l'export sur le disque du poste (pas sur un partage), ne pas l'envoyer, le supprimer après la reprise.
+
+Points à surveiller au premier essai : passage d'un champ BLOB (objet `4D.Blob` d'ORDA) aux paramètres `Blob` ; `ALL RECORDS` + `Create entity selection`
+pour garder l'ordre des enregistrements ; durée et taille avec beaucoup de documents.
