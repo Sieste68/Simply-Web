@@ -33,6 +33,7 @@ le Vite habituel (port 5173) n'est pas dérangé. Un parcours à la fois (ports 
 | `bureau.mjs`, `passation.mjs`, `datefin.mjs`, `convocation.mjs` | Bureau : mandats, passation, date effacée, convocation (faux serveur SMTP) |
 | `caisse.mjs` | Caisse et mouvements de facture |
 | `devis.mjs`, `factures.mjs`, `acompte.mjs`, `envois.mjs` | Devis, factures, factures d'acompte déduites (S4), envois |
+| `colonnes.mjs` | Colonnes au choix des factures, des activités et de la caisse (impression avec totaux, export, choix par liste) |
 | `chorus.mjs` | Organisme public : SIRET d'un prospect, code service et n° d'engagement de la facture, XML joint et PDF (`vues/chorus-facture.xml`, à passer à `facturx/valider.sh`) |
 | `dons.mjs`, `dons-31-envois.mjs` | Dons, reçus fiscaux, envoi groupé (rythme sur 31 messages : long) |
 | `import-membres.mjs` | Import CSV des membres |

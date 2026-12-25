@@ -81,6 +81,30 @@ try {
   await choix.getByRole('button', { name: 'Fermer', exact: true }).last().click();
   ok('colonnes au choix : ordre, impression, choix retenu, export des mêmes colonnes (sans la signature)');
 
+  // Étiquettes d'adresses : une par foyer (PETIT est facturé à MARTIN), puis une par membre à partir de la 4e case
+  await page.getByRole('button', { name: 'Imprimer' }).click();
+  await page.getByRole('menuitem', { name: "Étiquettes d'adresses…" }).click();
+  const fe = page.getByRole('dialog', { name: "Étiquettes d'adresses" });
+  await fe.getByText('1 étiquette sur 1 planche').waitFor();
+  await fe.getByRole('checkbox', { name: /Une seule étiquette par foyer/ }).uncheck();
+  await fe.getByText('2 étiquettes sur 1 planche').waitFor();
+  await fe.getByLabel("Commencer à l'étiquette n°").fill('4');
+  await fe.getByRole('button', { name: 'Imprimer' }).click();
+  const ef = page.frameLocator('#impression');
+  await ef.locator('.etiquette').first().waitFor({ state: 'attached' });
+  assert.equal(await ef.locator('.etiquette').count(), 2);
+  assert.deepEqual(await ef.locator('.etiquette').first().evaluate((e) => [e.style.left, e.style.top]), ['0mm', '37.5mm']);
+  assert.deepEqual(await ef.locator('.etiquette').first().locator('div').allTextContents(), ['Mme Léa MARTIN', '3 Rue Des Lilas', '67000 STRASBOURG']);
+  await pdf('vues/membres-etiquettes.pdf');
+  await fe.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  // Réglages gardés (sauf la case de départ, remise à 1)
+  await page.getByRole('button', { name: 'Imprimer' }).click();
+  await page.getByRole('menuitem', { name: "Étiquettes d'adresses…" }).click();
+  await fe.getByText('2 étiquettes sur 1 planche').waitFor();
+  assert.equal(await fe.getByLabel("Commencer à l'étiquette n°").inputValue(), '1');
+  await fe.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  ok('étiquettes : par foyer ou par membre, case de départ, position et texte postal, réglages gardés');
+
   // Annuaire avec photos, après une recherche
   await page.getByLabel('Rechercher un membre').fill('mart');
   await page.locator('tbody').getByRole('button', { name: 'PETIT Tom' }).waitFor({ state: 'hidden' });

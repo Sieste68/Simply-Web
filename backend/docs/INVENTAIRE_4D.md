@@ -15,7 +15,7 @@ Projet 4D lu en lecture seule (`~/SynologyDrive/Simply Assov20/Project`) : écra
 | 6 | **Message à l'éditeur** | bouton « Contacter QualiSoft », formulaire `messageQualiSoft`, `tbMessageToQualiSoft`, `WEB_AdminMail` | Envoi d'un message au support depuis le logiciel | Absent (seul l'e-mail de commande de licence existe) |
 | 7 | **Code PIN** | classe `QS_pin`, `Pin_majBoutons`, `DlgParametresBase` page 5 (ajouté le 29/11/2026) | Code à 4 chiffres par utilisateur, 3 essais, demandé à l'identification | Absent ; mot de passe robuste seulement. **Déconseillé** sur le web (un code à 4 chiffres est trop faible pour un site joignable par le réseau) |
 | 8 | **Activités : contrôles et retrait en masse** | `Activite_compteErr*`, `Activite_verifieMembres`, `Activite_supprimeOrphelines`, `Activites_suppressionEnMasse` | Diagnostic (codes en double, présences, participations orphelines) ; `Activites_suppressionEnMasse`, malgré son nom, **retire plusieurs participants** d'une activité (et ne supprime pas d'activités : mal décrit dans la première version de cet inventaire) | **Déjà dans le web** : « Retirer N participants » de la fenêtre d'une activité ; codes uniques et participations orphelines impossibles par construction |
-| 9 | **Impression de liste au choix des colonnes** | `LBImpressionListe`, `LBImpressionTableaux`, `ZLBColonnes*`, `DlgImpressionSelection` | Toute liste imprimable, colonnes choisies et mémorisées par utilisateur | **Fait le 25/12/2026 pour la liste des membres** (colonnes au choix, impression et export, choix gardé par utilisateur ; voir PASSATION, Module Membres). Autres listes : colonnes fixes ; planches d'étiquettes d'adresses non faites |
+| 9 | **Impression de liste au choix des colonnes** | `LBImpressionListe`, `LBImpressionTableaux`, `ZLBColonnes*`, `DlgImpressionSelection` | Toute liste imprimable, colonnes choisies et mémorisées par utilisateur | **Fait le 25/12/2026** pour les membres, les factures, les activités et la caisse (colonnes au choix, impression et export, choix gardé par utilisateur ; voir PASSATION, Module Membres) ; planches d'étiquettes d'adresses aussi |
 
 ## Abandonné ou remplacé (rien à faire)
 
@@ -31,4 +31,4 @@ Projet 4D lu en lecture seule (`~/SynologyDrive/Simply Assov20/Project`) : écra
 ## Recommandation
 
 Faits le 25/12/2026 : **1**, **2**, **3**, **4**, **9** (liste des membres) ; **8** existait déjà. Écartés par l'utilisateur : **5**, **6** et **7**.
-Reste possible : planches d'étiquettes d'adresses et colonnes au choix sur d'autres listes (point 9).
+Étiquettes d'adresses et colonnes au choix des factures, des activités et de la caisse : faites le 25/12/2026.

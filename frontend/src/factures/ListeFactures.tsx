@@ -11,6 +11,14 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { messageErreur } from '../api';
+import { ChoixColonnes } from '../ChoixColonnes';
+import {
+  type Colonne,
+  colonneMontant,
+  exporterColonnes,
+  imprimerColonnes,
+  titreListe,
+} from '../colonnes';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
@@ -36,6 +44,7 @@ export function ListeFactures() {
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [graphique, setGraphique] = useState(false);
+  const [colonnes, setColonnes] = useState(false);
   const [ouverte, setOuverte] = useState<{ id?: string }>();
   const { factures, chargement, erreur, recharger } = useFactures({
     filtre,
@@ -75,6 +84,13 @@ export function ListeFactures() {
             }
           >
             Imprimer la liste
+          </Button>
+          <Button
+            icon={ICONES.colonnes}
+            disabled={chargement || !factures.length}
+            onClick={() => setColonnes(true)}
+          >
+            Colonnes au choix
           </Button>
           <Button
             type="primary"
@@ -135,6 +151,36 @@ export function ListeFactures() {
         surChangement={recharger}
       />
       {graphique && <Graphique surFermeture={() => setGraphique(false)} />}
+      {colonnes && (
+        <ChoixColonnes
+          liste="factures"
+          catalogue={COLONNES_FACTURES}
+          defaut={COLONNES_FACTURES_DEFAUT}
+          surFermeture={() => setColonnes(false)}
+          surExporter={async (cles) =>
+            exporterColonnes(
+              'Liste des factures',
+              factures,
+              COLONNES_FACTURES,
+              cles,
+            )
+          }
+          surImprimer={(cles) =>
+            imprimerColonnes({
+              titre: titreListe('Liste des factures', [
+                FILTRES.find((f) => f.value === filtre)?.label ?? '',
+                recherche && `recherche « ${recherche} »`,
+              ]),
+              lignes: factures,
+              catalogue: COLONNES_FACTURES,
+              cles,
+              compte: `${factures.length} facture${factures.length > 1 ? 's' : ''} (avoirs en négatif)`,
+            }).catch((e: unknown) => {
+              message.error(messageErreur(e));
+            })
+          }
+        />
+      )}
       {ouverte && (
         <FenetreFacture
           id={ouverte.id}
@@ -175,3 +221,44 @@ function exporter(factures: FactureListe[]): void {
     ]),
   );
 }
+
+/** Un brouillon n'a ni numéro ni reste à payer. */
+const brouillon = (f: FactureListe) => f.Statut < STATUT_EMISE;
+
+/** Colonnes proposées pour la liste des factures (avoirs en négatif, comme à l'écran). */
+const COLONNES_FACTURES: Colonne<FactureListe>[] = [
+  {
+    cle: 'Numero',
+    titre: 'Numéro',
+    csv: (f) => (brouillon(f) ? '' : f.IDFacture),
+  },
+  { cle: 'Type', titre: 'Type', csv: (f) => TYPES[f.Type] },
+  {
+    cle: 'Client',
+    titre: 'Client',
+    csv: (f) => f.NomClient || 'Client supprimé',
+  },
+  { cle: 'Date', titre: 'Date', csv: (f) => dateFr(f.DateEmission) },
+  {
+    cle: 'Etat',
+    titre: 'État',
+    csv: (f) => lireStatut(f.Statut, f.Type).label,
+  },
+  colonneMontant('HT', 'Total HT', (f) => valeur(f, 'HT')),
+  colonneMontant('TVA', 'TVA', (f) => valeur(f, 'TVA')),
+  colonneMontant('TTC', 'Total TTC', (f) => valeur(f, 'TTC')),
+  colonneMontant('Reste', 'Reste à payer', (f) =>
+    brouillon(f) ? null : valeur(f, 'Reste'),
+  ),
+];
+
+const COLONNES_FACTURES_DEFAUT = [
+  'Numero',
+  'Client',
+  'Date',
+  'Etat',
+  'HT',
+  'TVA',
+  'TTC',
+  'Reste',
+];

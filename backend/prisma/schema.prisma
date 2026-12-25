@@ -455,6 +455,8 @@ model Devis {
   ValidTo DateTime? @db.Date // date nulle 4D -> NULL
   Remise Decimal @default(0) @db.Decimal(12, 2)
   RemiseCalculee Decimal @default(0) @db.Decimal(12, 2)
+  CodeService String @default("") @db.VarChar(100) // propre à Simply Web : code service de l'acheteur public, repris par la facture (à conserver si le schéma est régénéré)
+  NumeroEngagement String @default("") @db.VarChar(50) // propre à Simply Web : n° d'engagement ou de commande de l'acheteur, repris par la facture (à conserver si le schéma est régénéré)
   oneRegroupement Membres? @relation("Devis_MembreUUID", fields: [MembreUUID], references: [PK_UUID], onDelete: Restrict, onUpdate: Restrict)
   allLignesDevis LignesDevis[] @relation("LignesDevis_DevisUUID")
   allFactures Factures[] @relation("Factures_DevisUUID")

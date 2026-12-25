@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ChampDate } from '../dates';
+import { AcheteurPublic } from '../factures/AcheteurPublic';
 import { BoutonEnvoi } from '../factures/Envoi';
 import { LignesFacture } from '../factures/LignesFacture';
 import {
@@ -28,7 +29,11 @@ import {
   useReponse,
 } from './devis';
 
-type Saisie = SaisieCommune & { ValidTo: string };
+type Saisie = SaisieCommune & {
+  ValidTo: string;
+  CodeService: string;
+  NumeroEngagement: string;
+};
 
 /** Brouillon de devis ; sans `id`, création. Un devis émis s'affiche sans se modifier. */
 export function FenetreDevis({
@@ -276,6 +281,8 @@ function Formulaire({
       ...pourCalcul(saisie),
       ValidTo: saisie.ValidTo,
       Remarque: saisie.Remarque,
+      CodeService: saisie.CodeService,
+      NumeroEngagement: saisie.NumeroEngagement,
     };
 
     return devis
@@ -306,6 +313,8 @@ function Formulaire({
       initialValues={{
         ...valeurs(devis, client),
         ValidTo: devis?.ValidTo ?? validite,
+        CodeService: devis?.CodeService ?? '',
+        NumeroEngagement: devis?.NumeroEngagement ?? '',
       }}
       onValuesChange={surModification}
       onFinish={(saisie) =>
@@ -332,6 +341,10 @@ function Formulaire({
         rules={[
           { required: true, message: 'Indiquez la date de fin de validité' },
         ]}
+      />
+      <AcheteurPublic
+        renseigne={!!(devis?.CodeService || devis?.NumeroEngagement)}
+        devis
       />
       <LignesFacture
         document="devis"

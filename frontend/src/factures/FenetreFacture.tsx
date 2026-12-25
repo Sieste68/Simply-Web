@@ -1,22 +1,10 @@
-import {
-  Alert,
-  App,
-  Button,
-  Col,
-  Collapse,
-  Drawer,
-  Flex,
-  Form,
-  Input,
-  Radio,
-  Row,
-  Spin,
-} from 'antd';
+import { Alert, App, Button, Drawer, Flex, Form, Radio, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
 import type { FicheFacture, Lien } from '../types';
 import { cheminPdf, confirmerEmission } from './emission';
+import { AcheteurPublic } from './AcheteurPublic';
 import { AcomptesDeduits } from './AcomptesDeduits';
 import { AnnulerFacture, LiensAvoir } from './Avoir';
 import { BoutonEnvoi } from './Envoi';
@@ -357,47 +345,5 @@ function Formulaire({
         }
       />
     </Form>
-  );
-}
-
-/** Code service et n° d'engagement d'un organisme public (Chorus Pro) ; repliés s'ils sont vides. */
-function AcheteurPublic({ renseigne }: { renseigne: boolean }) {
-  return (
-    <Collapse
-      size="small"
-      style={{ marginBottom: 16 }}
-      defaultActiveKey={renseigne ? ['public'] : []}
-      items={[
-        {
-          key: 'public',
-          label: 'Organisme public (Chorus Pro)',
-          forceRender: true,
-          children: (
-            <Row gutter={16}>
-              <Col xs={24} sm={12}>
-                <Form.Item
-                  name="CodeService"
-                  label="Code service"
-                  extra="Donné par l'organisme, s'il l'exige."
-                  style={{ marginBottom: 0 }}
-                >
-                  <Input maxLength={100} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} sm={12}>
-                <Form.Item
-                  name="NumeroEngagement"
-                  label="Numéro d'engagement"
-                  extra="Ou numéro du bon de commande."
-                  style={{ marginBottom: 0 }}
-                >
-                  <Input maxLength={50} />
-                </Form.Item>
-              </Col>
-            </Row>
-          ),
-        },
-      ]}
-    />
   );
 }

@@ -85,6 +85,8 @@ export interface FicheDevis extends DevisListe {
   Remise: number;
   RemiseCalculee: number;
   Remarque: string;
+  CodeService: string;
+  NumeroEngagement: string;
   Client: ClientFiche;
   Lignes: LigneFiche[];
   Totaux: TotauxEuros;
@@ -171,6 +173,8 @@ export class DevisService {
         ...CHAMPS_LISTE,
         Remise: true,
         Remarque: true,
+        CodeService: true,
+        NumeroEngagement: true,
         oneRegroupement: { select: CHAMPS_FICHE_CLIENT },
         allLignesDevis: {
           select: CHAMPS_LIGNE,
@@ -194,6 +198,8 @@ export class DevisService {
       Remise: devis.Remise.toNumber(),
       RemiseCalculee,
       Remarque: devis.Remarque ?? '',
+      CodeService: devis.CodeService,
+      NumeroEngagement: devis.NumeroEngagement,
       Client: publierClient(devis.oneRegroupement),
       Lignes,
       Totaux: enEuros(
@@ -219,6 +225,8 @@ export class DevisService {
           DateEmission: lireDate(aujourdhui()),
           ValidTo,
           Remarque: dto.Remarque,
+          CodeService: dto.CodeService ?? '',
+          NumeroEngagement: dto.NumeroEngagement ?? '',
           ...prepare.champs,
         },
       });
@@ -254,7 +262,13 @@ export class DevisService {
       await exigerBrouillon(tx, id);
       await tx.devis.update({
         where: { PK_UUID: id },
-        data: { ValidTo, Remarque: dto.Remarque, ...prepare.champs },
+        data: {
+          ValidTo,
+          Remarque: dto.Remarque,
+          CodeService: dto.CodeService,
+          NumeroEngagement: dto.NumeroEngagement,
+          ...prepare.champs,
+        },
       });
       await tx.lignesDevis.deleteMany({ where: { DevisUUID: id } });
       await ecrireLignes(tx, id, prepare.lignes);
@@ -397,8 +411,17 @@ async function ecrireLignes(
 }
 
 /** Lignes et remise, à reprendre dans un autre devis ou une facture. */
-function pourCopie({ Lignes, Remise, RemiseCalculee }: FicheDevis) {
+/** Contenu repris par une copie du devis et par la facture d'un devis accepté. */
+function pourCopie({
+  Lignes,
+  Remise,
+  RemiseCalculee,
+  CodeService,
+  NumeroEngagement,
+}: FicheDevis) {
   return {
+    CodeService,
+    NumeroEngagement,
     Lignes: Lignes.map((l) => ({
       CodeActivite: l.CodeActivite,
       Description: l.Description,

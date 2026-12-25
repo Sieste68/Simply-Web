@@ -35,6 +35,8 @@ const CHAMPS = {
   ValidTo: true,
   RemiseCalculee: true,
   Remarque: true,
+  CodeService: true,
+  NumeroEngagement: true,
   oneRegroupement: { select: CHAMPS_CLIENT_DOCUMENT },
   allLignesDevis: {
     select: CHAMPS_LIGNE_DOCUMENT,
@@ -234,8 +236,6 @@ export class EmissionDevisService {
       ...devis,
       Type: TYPE_DEVIS,
       Acompte: new Prisma.Decimal(0),
-      CodeService: '',
-      NumeroEngagement: '',
       oneOrigine: null,
       allAcomptesDeduits: [],
       allLignesFactures: allLignesDevis,

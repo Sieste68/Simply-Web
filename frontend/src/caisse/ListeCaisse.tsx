@@ -15,6 +15,14 @@ import {
 import { useEffect, useState } from 'react';
 import type { Key } from 'react';
 import { appeler, messageErreur } from '../api';
+import { ChoixColonnes } from '../ChoixColonnes';
+import {
+  type Colonne,
+  colonneMontant,
+  exporterColonnes,
+  imprimerColonnes,
+  titreListe,
+} from '../colonnes';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { FenetreDon } from '../dons/FenetreDon';
@@ -121,6 +129,7 @@ export function ListeCaisse() {
   const [recherche, setRecherche] = useState('');
   const [fenetre, setFenetre] = useState<Fenetre>();
   const [choisis, setChoisis] = useState<Key[]>([]);
+  const [colonnes, setColonnes] = useState(false);
   const [version, setVersion] = useState(0);
   const imputations = useImputations(version);
   const criteres = { filtre, ...periode, imputation, recherche };
@@ -198,6 +207,13 @@ export function ListeCaisse() {
             }
           >
             Imprimer le journal
+          </Button>
+          <Button
+            icon={ICONES.colonnes}
+            disabled={chargement || !lignes.length}
+            onClick={() => setColonnes(true)}
+          >
+            Colonnes au choix
           </Button>
           <Button
             icon={ICONES.present}
@@ -482,6 +498,34 @@ export function ListeCaisse() {
       {fenetre?.genre === 'corrections' && (
         <Corrections surFermeture={fermer} />
       )}
+      {colonnes && (
+        <ChoixColonnes
+          liste="caisse"
+          catalogue={COLONNES_CAISSE}
+          defaut={COLONNES_CAISSE_DEFAUT}
+          surFermeture={() => setColonnes(false)}
+          surExporter={async (cles) =>
+            exporterColonnes('Caisse', lignes, COLONNES_CAISSE, cles)
+          }
+          surImprimer={(cles) =>
+            imprimerColonnes({
+              titre: titreListe('Caisse', [
+                FILTRES.find((f) => f.value === filtre)?.label,
+                periode.du && `à partir du ${dateFr(periode.du)}`,
+                periode.au && `jusqu'au ${dateFr(periode.au)}`,
+                imputation && `imputation « ${imputation} »`,
+                recherche && `recherche « ${recherche} »`,
+              ]),
+              lignes,
+              catalogue: COLONNES_CAISSE,
+              cles,
+              compte: `${lignes.length} mouvement${lignes.length > 1 ? 's' : ''} (dépenses en négatif dans les totaux HT, TVA et TTC)`,
+            }).catch((e: unknown) => {
+              message.error(messageErreur(e));
+            })
+          }
+        />
+      )}
     </Card>
   );
 }
@@ -591,3 +635,66 @@ function exporter(mouvements: Mouvement[]): void {
     ]),
   );
 }
+
+/** Colonnes proposées pour la caisse ; HT, TVA et TTC signés (dépense en négatif), recettes et dépenses à part. */
+const COLONNES_CAISSE: Colonne<Mouvement>[] = [
+  { cle: 'Date', titre: 'Date', csv: (m) => dateFr(m.DateEmission) },
+  { cle: 'Sens', titre: 'Sens', csv: nature },
+  { cle: 'Description', titre: 'Description', csv: (m) => m.Description },
+  colonneMontant('Recette', 'Recette TTC', (m) =>
+    m.Recette ? m.MontantTTC : null,
+  ),
+  colonneMontant('Depense', 'Dépense TTC', (m) =>
+    m.Recette ? null : m.MontantTTC,
+  ),
+  colonneMontant('HT', 'Total HT', (m) => valeur(m, 'MontantHT')),
+  colonneMontant('TVA', 'TVA', (m) => valeur(m, 'MontantTVA')),
+  colonneMontant('TTC', 'Total TTC', (m) => valeur(m, 'MontantTTC')),
+  { cle: 'Paiement', titre: 'Paiement', csv: (m) => m.TypePaiement },
+  { cle: 'Cheque', titre: 'N° de chèque', csv: (m) => m.NumeroCheque },
+  { cle: 'Imputation', titre: 'Imputation', csv: (m) => m.CodeImputation },
+  { cle: 'Piece', titre: 'N° de pièce', csv: (m) => m.PieceNumero },
+  {
+    cle: 'Origine',
+    titre: 'Origine',
+    csv: (m) =>
+      m.Facture
+        ? `Facture ${m.Facture.IDFacture || '(brouillon)'}`
+        : m.Don
+          ? `Don n° ${m.Don.ID_Don}`
+          : '',
+  },
+  {
+    cle: 'Cotisation',
+    titre: 'Soumis à cotisation',
+    csv: (m) => m.CotisationSociale,
+    centre: true,
+  },
+  {
+    cle: 'Verification',
+    titre: 'Vérifié le',
+    csv: (m) => dateFr(m.DateVerification) || (m.Verifie ? 'Oui' : ''),
+  },
+  {
+    cle: 'Annule',
+    titre: 'Annulé',
+    csv: (m) => m.Annulation === 'annule',
+    centre: true,
+  },
+  {
+    cle: 'Justificatifs',
+    titre: 'Justificatifs',
+    csv: (m) => m.NbJustificatifs,
+    centre: true,
+  },
+];
+
+const COLONNES_CAISSE_DEFAUT = [
+  'Date',
+  'Description',
+  'Recette',
+  'Depense',
+  'Paiement',
+  'Imputation',
+  'Piece',
+];

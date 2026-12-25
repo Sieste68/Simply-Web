@@ -296,6 +296,38 @@ describe('Devis (e2e)', () => {
     expect(await prisma.factures.count()).toBe(1);
   });
 
+  it('code service et n° d’engagement : gardés, copiés, repris par la facture', async () => {
+    const devis = await creer(await preparer(), {
+      CodeService: ' SERV-1 ',
+      NumeroEngagement: 'EJ-42',
+    });
+    expect(devis).toMatchObject({
+      CodeService: 'SERV-1',
+      NumeroEngagement: 'EJ-42',
+    });
+    const chemin = `/devis/${devis.PK_UUID}`;
+    // Absents : inchangés
+    const { body } = await appel('put', chemin, saisie()).expect(200);
+    expect(body).toMatchObject({ CodeService: 'SERV-1' });
+    await appel('put', chemin, saisie({ CodeService: 'X'.repeat(101) })).expect(
+      400,
+    );
+    const copie = (await appel('post', `${chemin}/duplication`).expect(201))
+      .body;
+    expect(copie).toMatchObject({
+      CodeService: 'SERV-1',
+      NumeroEngagement: 'EJ-42',
+    });
+    await emettre(devis.PK_UUID, 199.45);
+    const { Facture } = (
+      await appel('post', `${chemin}/acceptation`).expect(200)
+    ).body;
+    expect(Facture).toMatchObject({
+      CodeService: 'SERV-1',
+      NumeroEngagement: 'EJ-42',
+    });
+  });
+
   it('refusé : sans retour, mais se duplique', async () => {
     const devis = await creer(await preparer(), { Remarque: 'Du devis' });
     const chemin = `/devis/${devis.PK_UUID}`;

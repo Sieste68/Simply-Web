@@ -18,6 +18,7 @@ export const ICONES = {
   calculer: <Icones.CalculatorOutlined aria-hidden />,
   carte: <Icones.EnvironmentOutlined aria-hidden />,
   classer: <Icones.TagOutlined aria-hidden />,
+  colonnes: <Icones.InsertRowRightOutlined aria-hidden />,
   connexion: <Icones.LoginOutlined aria-hidden />,
   contact: <Icones.PhoneOutlined aria-hidden />,
   controle: <Icones.AuditOutlined aria-hidden />,

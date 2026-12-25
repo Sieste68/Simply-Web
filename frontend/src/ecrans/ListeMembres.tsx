@@ -23,8 +23,11 @@ import { ImportMembres } from '../membre/ImportMembres';
 import { BandeauAnniversaires } from '../membre/Anniversaires';
 import { FenetreGroupes, type Groupe } from '../membre/Groupes';
 import { FenetrePublipostage } from '../membre/Publipostage';
-import { ChoixColonnes } from '../membre/ChoixColonnes';
+import { ChoixColonnes } from '../ChoixColonnes';
+import { FenetreEtiquettes } from '../membre/Etiquettes';
 import {
+  COLONNES_DEFAUT,
+  COLONNES_MEMBRES,
   exporterColonnes,
   exporterMembres,
   imprimerAnnuaire,
@@ -68,6 +71,7 @@ export function ListeMembres() {
   const [fenetreGroupes, setFenetreGroupes] = useState(false);
   const [publipostage, setPublipostage] = useState(false);
   const [choixColonnes, setChoixColonnes] = useState(false);
+  const [etiquettes, setEtiquettes] = useState(false);
   const { message } = App.useApp();
 
   /** Filtre, recherche et groupe de la liste affichée, tels que le serveur les attend. */
@@ -192,11 +196,14 @@ export function ListeMembres() {
                 { key: 'liste', label: 'Liste des membres' },
                 { key: 'colonnes', label: 'Liste avec colonnes au choix…' },
                 { key: 'annuaire', label: 'Annuaire avec photos' },
+                { key: 'etiquettes', label: "Étiquettes d'adresses…" },
               ],
               onClick: ({ key }) =>
                 key === 'colonnes'
                   ? setChoixColonnes(true)
-                  : void sortir(key as 'liste' | 'annuaire'),
+                  : key === 'etiquettes'
+                    ? setEtiquettes(true)
+                    : void sortir(key as 'liste' | 'annuaire'),
             }}
           >
             <Button icon={ICONES.imprimer} loading={sortie}>
@@ -343,9 +350,19 @@ export function ListeMembres() {
       )}
       {choixColonnes && (
         <ChoixColonnes
+          liste="membres"
+          catalogue={COLONNES_MEMBRES}
+          defaut={COLONNES_DEFAUT}
           surFermeture={() => setChoixColonnes(false)}
           surImprimer={(cles) => sortir('liste', cles)}
           surExporter={(cles) => sortir('export', cles)}
+        />
+      )}
+      {etiquettes && (
+        <FenetreEtiquettes
+          selection={selection}
+          description={description}
+          surFermeture={() => setEtiquettes(false)}
         />
       )}
       {publipostage && (

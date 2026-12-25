@@ -9,34 +9,40 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
-import { appeler, messageErreur } from '../api';
-import { ICONES } from '../icones';
-import { COLONNES_DEFAUT, COLONNES_MEMBRES } from './sortiesMembres';
-
-const TOUTES = COLONNES_MEMBRES.map((c) => c.cle);
-const titre = (cle: string) =>
-  COLONNES_MEMBRES.find((c) => c.cle === cle)?.titre ?? cle;
-
-/** Ordre affiché : les colonnes retenues dans leur ordre, puis les autres dans l'ordre du catalogue. */
-const ordonner = (retenues: string[]) => {
-  const connues = retenues.filter((c) => TOUTES.includes(c));
-  return [...connues, ...TOUTES.filter((c) => !connues.includes(c))];
-};
+import { appeler, messageErreur } from './api';
+import type { ListeColonnes } from './colonnes';
+import { ICONES } from './icones';
 
 /**
  * Colonnes de la liste imprimée ou exportée (ListeStandard de 4D) : cochées et ordonnées, retenues pour
  * l'utilisateur connecté sur le serveur.
  */
 export function ChoixColonnes({
+  liste,
+  catalogue,
+  defaut,
   surFermeture,
   surImprimer,
   surExporter,
 }: {
+  liste: ListeColonnes;
+  /** Toutes les colonnes proposées, dans l'ordre de la fenêtre. */
+  catalogue: { cle: string; titre: string }[];
+  /** Colonnes proposées tant que l'utilisateur n'a rien choisi. */
+  defaut: string[];
   surFermeture: () => void;
   surImprimer: (cles: string[]) => Promise<void>;
   surExporter: (cles: string[]) => Promise<void>;
 }) {
   const { message } = App.useApp();
+  const toutes = catalogue.map((c) => c.cle);
+  const titre = (cle: string) =>
+    catalogue.find((c) => c.cle === cle)?.titre ?? cle;
+  /** Ordre affiché : les colonnes retenues dans leur ordre, puis les autres dans l'ordre du catalogue. */
+  const ordonner = (retenues: string[]) => {
+    const connues = retenues.filter((c) => toutes.includes(c));
+    return [...connues, ...toutes.filter((c) => !connues.includes(c))];
+  };
   const [ordre, setOrdre] = useState<string[]>();
   const [coches, setCoches] = useState<string[]>([]);
   const [erreur, setErreur] = useState<string>();
@@ -44,19 +50,20 @@ export function ChoixColonnes({
 
   const appliquer = (retenues: string[]) => {
     setOrdre(ordonner(retenues));
-    setCoches(retenues.filter((c) => TOUTES.includes(c)));
+    setCoches(retenues.filter((c) => toutes.includes(c)));
   };
 
   useEffect(() => {
     appeler<{ Colonnes: string[] | null }>(
       'GET',
-      '/preferences/colonnes/membres',
+      `/preferences/colonnes/${liste}`,
     )
-      .then(({ Colonnes }) => appliquer(Colonnes ?? COLONNES_DEFAUT))
+      .then(({ Colonnes }) => appliquer(Colonnes ?? defaut))
       .catch((e: unknown) => {
         setErreur(messageErreur(e));
-        appliquer(COLONNES_DEFAUT);
+        appliquer(defaut);
       });
+    // Lu une fois à l'ouverture de la fenêtre
   }, []);
 
   const retenues = (ordre ?? []).filter((c) => coches.includes(c));
@@ -77,7 +84,7 @@ export function ChoixColonnes({
     setAction(quoi);
     try {
       // Choix retenu même si l'impression échoue ensuite
-      await appeler('PUT', '/preferences/colonnes/membres', {
+      await appeler('PUT', `/preferences/colonnes/${liste}`, {
         Colonnes: retenues,
       }).catch(() =>
         message.warning(
@@ -98,9 +105,7 @@ export function ChoixColonnes({
       onCancel={surFermeture}
       footer={
         <Flex gap={8} wrap justify="end">
-          <Button onClick={() => appliquer(COLONNES_DEFAUT)}>
-            Colonnes par défaut
-          </Button>
+          <Button onClick={() => appliquer(defaut)}>Colonnes par défaut</Button>
           <Button onClick={surFermeture}>Fermer</Button>
           <Button
             icon={ICONES.exporter}

@@ -94,6 +94,22 @@ describe('Préférences de colonnes (e2e)', () => {
     await ecrire(simple.cookie, ['Telephone']).expect(200);
     expect((await lire(admin.cookie)).body.Colonnes).toEqual(['Nom', 'Ville']);
     expect((await lire(simple.cookie)).body.Colonnes).toEqual(['Telephone']);
+    // Chaque liste a son choix, dans la même fiche
+    await http()
+      .put('/preferences/colonnes/caisse')
+      .set('Cookie', admin.cookie)
+      .send({ Colonnes: ['Date', 'Recette'] })
+      .expect(200);
+    expect((await lire(admin.cookie, 'caisse')).body.Colonnes).toEqual([
+      'Date',
+      'Recette',
+    ]);
+    expect((await lire(admin.cookie)).body.Colonnes).toEqual(['Nom', 'Ville']);
+    for (const liste of ['factures', 'activites']) {
+      expect((await lire(admin.cookie, liste).expect(200)).body).toEqual({
+        Colonnes: null,
+      });
+    }
     // Liste vide : aucune colonne retenue, différent de « jamais choisi »
     await ecrire(simple.cookie, []).expect(200);
     expect((await lire(simple.cookie)).body.Colonnes).toEqual([]);

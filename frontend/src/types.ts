@@ -251,7 +251,14 @@ export interface FicheDevis
     DevisListe,
     Pick<
       FicheFacture,
-      'Remise' | 'RemiseCalculee' | 'Remarque' | 'Client' | 'Lignes' | 'Totaux'
+      | 'Remise'
+      | 'RemiseCalculee'
+      | 'Remarque'
+      | 'CodeService'
+      | 'NumeroEngagement'
+      | 'Client'
+      | 'Lignes'
+      | 'Totaux'
     > {
   /** Devis accepté : la facture qui en vient, si elle n'a pas été supprimée. */
   Facture: Pick<FactureListe, 'PK_UUID' | 'IDFacture' | 'Statut'> | null;

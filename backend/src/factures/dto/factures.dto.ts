@@ -21,7 +21,7 @@ import { nettoyer } from '../../utilisateurs/utilisateurs.regles';
 import { TYPES_FACTURE } from '../factures.regles';
 
 /** Zone absente acceptée, mais null refusé (contrairement à IsOptional). */
-const Facultatif = () =>
+export const Facultatif = () =>
   ValidateIf((_objet: object, valeur: unknown) => valeur !== undefined);
 
 export const Transformer = (fonction: (valeur: string) => string) =>
@@ -125,6 +125,7 @@ export class ModifierFactureDto extends CalculerFactureDto {
   Remarque: string;
 
   /** Acheteur public (Chorus Pro) : code service, BT-10 ; absent : inchangé (vide à la création). */
+  // Mêmes zones dans ModifierDevisDto
   @Facultatif()
   @Transformer((v) => v.trim())
   @IsString()

@@ -238,12 +238,24 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   `PhotoEnregistree`. Écran (`membre/sortiesMembres.ts`) : bouton « Imprimer » (liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à
   l'image ; ou annuaire avec photos, deux cartes par ligne) et « Exporter » (CSV, toutes les informations). Photos imprimées telles qu'enregistrées (non réduites : une longue liste
   peut être lourde). Tests : `test/membres.e2e-spec.ts` ; parcours `impression-membres.mjs`.
-  **Colonnes au choix** (25/12/2026, inventaire 4D n° 9 ; `LBImpressionListe`, `ZLBColonnes*` de 4D) : « Imprimer », « Liste avec colonnes au choix… » (`membre/ChoixColonnes.tsx`) :
+  **Colonnes au choix** (25/12/2026, inventaire 4D n° 9 ; `LBImpressionListe`, `ZLBColonnes*` de 4D) : « Imprimer », « Liste avec colonnes au choix… » (`ChoixColonnes.tsx`, moteur commun `colonnes.ts`) :
   27 colonnes (`COLONNES_MEMBRES` de `sortiesMembres.ts` : nom, état, photo, dates, adresse ou ses parties, contacts, pièces du dossier, rattachements, signature…), cochées
   et ordonnées par flèches, puis Imprimer (paysage au-delà de 6 colonnes) ou Exporter (CSV des mêmes colonnes, sans la signature). Par défaut : celles de la « Liste des membres ».
   Choix gardé **par utilisateur** (`src/preferences` : `GET`, `PUT /preferences/colonnes/:liste`, seule liste `membres` ; 60 clés au plus ; permis en lecture seule de la licence ;
   fiche XData « Préférences de listes <id> », `XType` « Préférences », effacée avec l'utilisateur ; aucune migration). Clé inconnue d'une version à l'autre : ignorée.
   Tableau à l'écran inchangé. Tests : `test/preferences.e2e-spec.ts` ; parcours `impression-membres.mjs`.
+  **Autres listes** (25/12/2026) : bouton « Colonnes au choix » des **factures**, des **activités** et de la **caisse** (listes `factures`, `activites`, `caisse` de
+  `/preferences/colonnes/:liste`, un choix par liste dans la même fiche). Même fenêtre (`frontend/src/ChoixColonnes.tsx`) et même moteur (`frontend/src/colonnes.ts` :
+  `imprimerColonnes`, `exporterColonnes`, `colonneMontant`) : montants alignés à droite et **totalisés en bas** de la liste imprimée (en centimes). Factures : avoirs en négatif,
+  reste vide pour un brouillon ; caisse : « Recette TTC » et « Dépense TTC » séparées, HT, TVA, TTC signés (dépense en négatif), origine (facture, don). Données de la liste
+  affichée (filtres compris), aucune route nouvelle. Les impressions existantes (liste des factures et journal de caisse avec l'empreinte des sceaux) restent à part, inchangées.
+  Parcours `colonnes.mjs`.
+  **Étiquettes d'adresses** (25/12/2026, absentes de 4D ; `membre/Etiquettes.tsx`, aucune route) : « Imprimer », « Étiquettes d'adresses… », d'après la liste affichée. Planches A4
+  (`FORMATS` : 3 × 8 en 70 × 37 et 70 × 36, 3 × 7 en 63,5 × 38,1, 2 × 7 en 99,1 × 38,1 ; cotes des fabricants **non mesurées** : essai sur papier ordinaire conseillé à l'écran,
+  impression à 100 %), case de départ (planche entamée), décalage vertical et horizontal (± 20 mm) ; réglages gardés **par le navigateur** (`localStorage`, propres à l'imprimante
+  du poste ; la case de départ revient à 1). Adresse de courrier (celle du « Facturation à »), localité et pays en majuscules (norme postale), nom « M. / Mme Prénom NOM »
+  (entreprise : dénomination, puis la personne si elle a un prénom). **Une étiquette par foyer** (cochée d'office) : membres facturés à un même membre réunis, à son nom.
+  Membres sans adresse écartés et comptés. Parcours `impression-membres.mjs`.
 - **Groupes** (25/12/2026, inventaire 4D n° 1 ; bouton « Groupes » de 4D, tables `Groupes` et `Associations` sans migration, `src/groupes`) : `GET`, `POST /groupes`,
   `PUT`, `DELETE /groupes/:id` (membres non touchés), `POST /groupes/:id/duplication` (`Nom` ; mêmes membres), `GET /groupes/:id/membres`, `POST /groupes/:id/membres` (`Membres` ;
   déjà présents, supprimés et inconnus ignorés ; `Ajoutes`), `POST /groupes/:id/membres/retrait` (`Retires`). Ouvert à tous. Nom obligatoire et unique (casse et accents ignorés,
@@ -636,12 +648,14 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   **SIREN tiré du SIRET** (SIREN différent : 400 ; effacé : remis), **effacé quand la fiche cesse d'être un prospect** et à la suppression du membre. Écran : champ SIRET de la fiche d'un
   prospect, SIREN rempli et grisé. Colonne « SIRET » des impressions et exports au choix.
 - **Code service** (100 car.) et **n° d'engagement** (50 car., ou n° de bon de commande) : facultatifs, sur le brouillon (`POST`, `PUT /factures` : absents = inchangés, vides à la création ;
-  repris par « Refaire ») ; écran : section repliable « Organisme public (Chorus Pro) » de la facture, dépliée s'ils sont remplis. **Pas sur les devis** (non repris à l'acceptation).
+  repris par « Refaire ») ; écran : section repliable « Organisme public (Chorus Pro) » de la facture, dépliée s'ils sont remplis (`factures/AcheteurPublic.tsx`).
+  **Devis** (même jour, migration `devis_chorus_pro`, ajout seul) : mêmes zones sur `Devis` (**à conserver si le schéma est régénéré**), `POST`, `PUT /devis` (mêmes règles), copiées par la
+  duplication et **reprises par la facture à l'acceptation** ; imprimées sur le PDF du devis. Même section dans la fenêtre du devis.
 - XML : code service = `BuyerReference` (BT-10), n° d'engagement = `BuyerOrderReferencedDocument` (BT-13), SIRET d'un prospect = `GlobalID` schemeID 0009 de l'acheteur
   (BT-46 ; BR-FR-09 : commence par le SIREN, qui reste en BT-47). Usage pour Chorus Pro lu chez un éditeur, **non relu dans la documentation officielle de Chorus Pro**. Validé
   (schéma Factur-X 1.09, EN 16931, BR-FR) sur l'essai et sur une facture émise. PDF : SIRET (au lieu du SIREN), code service et n° d'engagement sous l'adresse du client.
   Hors du sceau (composition inchangée) mais imprimés sur le PDF scellé.
-- Tests : `emission.spec.ts`, `test/membres.e2e-spec.ts`, `test/factures.e2e-spec.ts` ; parcours `chorus.mjs`.
+- Tests : `emission.spec.ts`, `test/membres.e2e-spec.ts`, `test/factures.e2e-spec.ts`, `test/devis.e2e-spec.ts` ; parcours `chorus.mjs`.
 
 ## Plateforme agréée (réglages faits le 25/12/2026, `src/plateforme`, `frontend/src/parametres/Plateforme.tsx`)
 - Demandé par l'utilisateur : préparer le raccordement à une plateforme agréée (facture électronique). **Envoi des factures non fait** (plus tard, avec une plateforme précise).

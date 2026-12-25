@@ -100,6 +100,28 @@ try {
   assert.ok(xml.includes('<ram:IssuerAssignedID>EJ-2026-0042</ram:IssuerAssignedID>'), 'BT-13 absent');
   await writeFile('vues/chorus-facture.xml', xml.slice(xml.indexOf('<?xml'), xml.indexOf('</rsm:CrossIndustryInvoice>') + 27));
   ok('émise : SIRET (BT-46), code service (BT-10) et n° d’engagement (BT-13) dans le XML joint');
+  await page.locator('.ant-drawer-close').click();
+  await page.locator('.ant-drawer').waitFor({ state: 'hidden' });
+
+  // Devis : même section, reprise par la facture à l'acceptation
+  await page.getByRole('menuitem', { name: 'Devis' }).click();
+  await bouton('Nouveau devis').click();
+  await zone('Client').fill('mairie');
+  await page.locator('.ant-select-item-option', { hasText: /Mairie/i }).click();
+  await tiroir.getByLabel('Ajouter une activité au devis').click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'YOGA' }).first().click();
+  await tiroir.getByText('Organisme public (Chorus Pro)').click();
+  await tiroir.getByText('repris par la facture').waitFor();
+  await zone('Code service').fill('SERVICE-CULTURE');
+  await zone("Numéro d'engagement").fill('BC-7');
+  await bouton('Enregistrer le brouillon').click();
+  await page.locator('.ant-drawer').waitFor({ state: 'hidden' });
+  const [devis] = await api('GET', '/devis');
+  await api('POST', `/devis/${devis.PK_UUID}/emission`, { TTC: 36 });
+  const { Facture } = await api('POST', `/devis/${devis.PK_UUID}/acceptation`);
+  assert.equal(Facture.CodeService, 'SERVICE-CULTURE');
+  assert.equal(Facture.NumeroEngagement, 'BC-7');
+  ok('devis : code service et n° d’engagement saisis, repris par la facture à l’acceptation');
 
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');

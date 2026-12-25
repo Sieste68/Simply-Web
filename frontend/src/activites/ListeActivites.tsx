@@ -12,6 +12,14 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { ChoixColonnes } from '../ChoixColonnes';
+import {
+  type Colonne,
+  colonneMontant,
+  exporterColonnes,
+  imprimerColonnes,
+  titreListe,
+} from '../colonnes';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
@@ -43,6 +51,7 @@ export function ListeActivites() {
   /** Fiche ouverte ; sans PK_UUID : création, vide ou par duplication. */
   const [ouverte, setOuverte] = useState<Partial<Activite>>();
   const [participants, setParticipants] = useState<Activite>();
+  const [colonnes, setColonnes] = useState(false);
 
   // Recherche lancée après une courte pause dans la frappe
   useEffect(() => {
@@ -113,6 +122,13 @@ export function ListeActivites() {
             onClick={() => exporter(activites)}
           >
             Exporter la liste
+          </Button>
+          <Button
+            icon={ICONES.colonnes}
+            disabled={chargement || !activites.length}
+            onClick={() => setColonnes(true)}
+          >
+            Colonnes au choix
           </Button>
           <Button
             type="primary"
@@ -232,6 +248,36 @@ export function ListeActivites() {
           },
         ]}
       />
+      {colonnes && (
+        <ChoixColonnes
+          liste="activites"
+          catalogue={COLONNES_ACTIVITES}
+          defaut={COLONNES_ACTIVITES_DEFAUT}
+          surFermeture={() => setColonnes(false)}
+          surExporter={async (cles) =>
+            exporterColonnes(
+              'Liste des activités',
+              activites,
+              COLONNES_ACTIVITES,
+              cles,
+            )
+          }
+          surImprimer={(cles) =>
+            imprimerColonnes({
+              titre: titreListe('Activités et prestations', [
+                FILTRES.find((f) => f.value === filtre)?.label,
+                recherche && `recherche « ${recherche} »`,
+              ]),
+              lignes: activites,
+              catalogue: COLONNES_ACTIVITES,
+              cles,
+              compte: `${activites.length} activité${activites.length > 1 ? 's' : ''}`,
+            }).catch((e: unknown) => {
+              message.error(messageErreur(e));
+            })
+          }
+        />
+      )}
       {participants && (
         <Participants
           activite={participants}
@@ -296,3 +342,53 @@ function periode({ DateDebut, DateFin }: Activite): string {
     ? `le ${dateFr(DateDebut)}`
     : `${dateFr(DateDebut)} - ${dateFr(DateFin)}`;
 }
+
+/** Colonnes proposées pour la liste des activités. */
+const COLONNES_ACTIVITES: Colonne<Activite>[] = [
+  { cle: 'Code', titre: 'Code', csv: (a) => a.Code },
+  { cle: 'Description', titre: 'Description', csv: (a) => a.Description },
+  {
+    cle: 'Nature',
+    titre: 'Nature',
+    csv: (a) => (a.Prestation ? 'Prestation' : 'Activité'),
+  },
+  {
+    cle: 'Periode',
+    titre: 'Période',
+    csv: (a) => (a.Prestation ? '' : periode(a)),
+  },
+  {
+    cle: 'Debut',
+    titre: 'Date de début',
+    csv: (a) => a.DateDebut && dateFr(a.DateDebut),
+  },
+  {
+    cle: 'Fin',
+    titre: 'Date de fin',
+    csv: (a) => a.DateFin && dateFr(a.DateFin),
+  },
+  { cle: 'Quantite', titre: 'Quantité', csv: (a) => a.Duree, centre: true },
+  colonneMontant('Tarif', 'Tarif HT', (a) => a.Tarif),
+  { cle: 'TVA', titre: 'TVA', csv: (a) => formaterTVA(a) },
+  {
+    cle: 'Inscrits',
+    titre: 'Inscrits',
+    csv: (a) => a.NbParticipations,
+    centre: true,
+  },
+  {
+    cle: 'CotisationRecu',
+    titre: 'Cotisation avec reçu fiscal',
+    csv: (a) => a.CotisationRecu,
+    centre: true,
+  },
+];
+
+const COLONNES_ACTIVITES_DEFAUT = [
+  'Code',
+  'Description',
+  'Periode',
+  'Tarif',
+  'TVA',
+  'Inscrits',
+];

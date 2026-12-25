@@ -8,6 +8,7 @@ import {
 } from 'class-validator';
 import {
   CalculerFactureDto,
+  Facultatif,
   Identifiant,
   Transformer,
 } from '../../factures/dto/factures.dto';
@@ -52,6 +53,21 @@ export class ModifierDevisDto extends CalculerFactureDto {
   @IsString()
   @MaxLength(1000, { message: 'La remarque fait 1 000 caractères au plus' })
   Remarque: string;
+
+  /** Acheteur public (Chorus Pro), repris par la facture ; absent : inchangé (vide à la création). */
+  @Facultatif()
+  @Transformer((v) => v.trim())
+  @IsString()
+  @MaxLength(100, { message: 'Le code service fait 100 caractères au plus' })
+  CodeService?: string;
+
+  @Facultatif()
+  @Transformer((v) => v.trim())
+  @IsString()
+  @MaxLength(50, {
+    message: "Le numéro d'engagement fait 50 caractères au plus",
+  })
+  NumeroEngagement?: string;
 }
 
 export class CreerDevisDto extends ModifierDevisDto {

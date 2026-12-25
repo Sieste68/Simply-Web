@@ -1,5 +1,10 @@
 import { appeler } from '../api';
-import { telechargerCsv, type ValeurCsv } from '../csv';
+import {
+  type Colonne,
+  exporterColonnes as exporterGenerique,
+  imprimerColonnes,
+} from '../colonnes';
+import { telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { echapper, imprimer } from '../impression';
 import type { MembreDetail } from '../types';
@@ -33,9 +38,6 @@ const lignesAdresse = (m: MembreDetail) =>
 /** Contact du type demandé (« Tél », « Mail »), le principal d'abord. */
 const premier = (m: MembreDetail, type: string) =>
   m.Contacts.find((c) => c.Nature.startsWith(type))?.Coordonnee ?? '';
-
-/** Coche imprimée d'une information oui / non. */
-const coche = (oui: boolean) => (oui ? '✔' : '');
 
 /** Export CSV de la liste affichée, toutes pages. */
 export function exporterMembres(membres: MembreDetail[]): void {
@@ -106,23 +108,8 @@ export function exporterMembres(membres: MembreDetail[]): void {
   );
 }
 
-/** Colonne possible de la liste imprimée ou exportée (ListeStandard de 4D : colonnes au choix). */
-export interface ColonneMembre {
-  cle: string;
-  titre: string;
-  /** Valeur exportée. */
-  csv: (m: MembreDetail) => ValeurCsv;
-  /** Contenu imprimé, déjà échappé ; à défaut, la valeur exportée en texte. */
-  html?: (m: MembreDetail) => string;
-  centre?: boolean;
-}
-
-const texte = (v: ValeurCsv) =>
-  v === null || v === undefined
-    ? ''
-    : typeof v === 'boolean'
-      ? coche(v)
-      : echapper(String(v));
+/** Colonne possible de la liste imprimée ou exportée des membres. */
+export type ColonneMembre = Colonne<MembreDetail>;
 
 /** Toutes les colonnes proposées, dans l'ordre de la fenêtre de choix. */
 export const COLONNES_MEMBRES: ColonneMembre[] = [
@@ -228,6 +215,7 @@ export const COLONNES_MEMBRES: ColonneMembre[] = [
   {
     cle: 'Signature',
     titre: 'Signature',
+    sansExport: true,
     csv: () => '',
     html: () => '<div class="signature"></div>',
   },
@@ -244,47 +232,25 @@ export const COLONNES_DEFAUT = [
   'DroitImage',
 ];
 
-/** Colonnes connues, dans l'ordre donné (une clé disparue d'une version à l'autre est ignorée). */
-export const colonnesDe = (cles: string[]) =>
-  cles.flatMap((c) => COLONNES_MEMBRES.filter((x) => x.cle === c));
-
 /** Export CSV des colonnes choisies. */
-export function exporterColonnes(
-  membres: MembreDetail[],
-  cles: string[],
-): void {
-  const colonnes = colonnesDe(cles).filter((c) => c.cle !== 'Signature');
-  telechargerCsv(
-    'Membres',
-    colonnes.map((c) => c.titre),
-    membres.map((m) => colonnes.map((c) => c.csv(m))),
-  );
-}
+export const exporterColonnes = (membres: MembreDetail[], cles: string[]) =>
+  exporterGenerique('Membres', membres, COLONNES_MEMBRES, cles);
 
 /** Liste imprimée (Membres_impression_form de 4D) avec les colonnes choisies ; paysage au-delà de 6 colonnes. */
-export function imprimerListe(
+export const imprimerListe = (
   membres: MembreDetail[],
   titre: string,
   cles: string[] = COLONNES_DEFAUT,
-): Promise<void> {
-  const colonnes = colonnesDe(cles);
-  const cellule = (c: ColonneMembre, m: MembreDetail) =>
-    `<td${c.centre ? ' class="centre"' : ''}>${c.html ? c.html(m) : texte(c.csv(m))}</td>`;
-  const lignes = membres
-    .map(
-      (m) =>
-        `<tr class="ligne">${colonnes.map((c) => cellule(c, m)).join('')}</tr>`,
-    )
-    .join('');
-  return imprimer({
+): Promise<void> =>
+  imprimerColonnes({
     titre,
-    paysage: colonnes.length > 6,
-    avant: `<p class="petit">${membres.length} fiche${membres.length > 1 ? 's' : ''}</p>`,
-    styles: `.petit { font-size: 11px; color: #555; } .centre { text-align: center; } td { font-size: 12px; vertical-align: top; }
-img.photo { width: 40px; height: 48px; object-fit: cover; } .signature { min-width: 110px; height: 28px; }`,
-    tableau: `<thead><tr>${colonnes.map((c) => `<th>${echapper(c.titre)}</th>`).join('')}</tr></thead><tbody>${lignes}</tbody>`,
+    lignes: membres,
+    catalogue: COLONNES_MEMBRES,
+    cles,
+    compte: `${membres.length} fiche${membres.length > 1 ? 's' : ''}`,
+    styles:
+      'img.photo { width: 40px; height: 48px; object-fit: cover; } .signature { min-width: 110px; height: 28px; }',
   });
-}
 
 /** Annuaire avec photos (Membres_impression_liste de 4D) : une carte par membre. */
 export function imprimerAnnuaire(
