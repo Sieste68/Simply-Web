@@ -531,7 +531,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   - Tests : `depot-reprise.spec.ts`, `test/reprise.e2e-spec.ts` (droits, aperçu sans écriture, dossier incomplet, reprise complète : photo, adresse par défaut, RIB relu,
     PDF de 4D gardé et 4 reconstitués, sceaux chaînés par-dessus un sceau 4D sans anomalie, règlement orphelin, don, utilisateur 4D connecté avec son mot de passe, seconde refusée ;
     base déjà utilisée).
-  - Reste : **essai par l'utilisateur** sur une installation neuve (NAS) ; méthode 4D `Export_Reprise` à garder pour la reprise de chaque association (`outils/reprise-4d`).
+  - **Reprise de données fonctionnelle.** Méthode 4D `Export_Reprise` à garder pour la reprise de chaque association (`outils/reprise-4d`).
 
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**
