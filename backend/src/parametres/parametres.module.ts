@@ -25,6 +25,11 @@ import { VeilleFormulairesService } from './veille-formulaires';
     VeilleFormulairesService,
     FichiersService,
   ],
-  exports: [ParametresService, ImagesParametresService, RecusFiscauxService],
+  exports: [
+    ParametresService,
+    ImagesParametresService,
+    RecusFiscauxService,
+    FichesXDataService,
+  ],
 })
 export class ParametresModule {}

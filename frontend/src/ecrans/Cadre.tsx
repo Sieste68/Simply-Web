@@ -21,6 +21,7 @@ import { useOptions } from '../options';
 import { Parametres } from '../parametres/Parametres';
 import { PostIt } from '../postit/PostIt';
 import { useAvisVersion } from '../parametres/Version';
+import { Assistant } from '../assistant/Assistant';
 import { BandeauLicence } from '../licence/BandeauLicence';
 import { useLicence } from '../licence/licence';
 import { Connecte } from '../connecte';
@@ -64,8 +65,10 @@ export function Cadre({
       setRubrique('parametres');
     }, []),
   );
-  // Relu à chaque rubrique : l'option a pu changer dans les paramètres
-  const options = useOptions(rubrique);
+  // Relu à chaque rubrique (et après l'assistant) : l'option a pu changer dans les paramètres
+  const [relecture, setRelecture] = useState(0);
+  const options = useOptions(`${rubrique}-${relecture}`);
+  const relireOptions = useCallback(() => setRelecture((n) => n + 1), []);
   const licence = useLicence(rubrique);
   const ouvrirLicence = useCallback(() => {
     setOnglet({ cle: 'licence', ouverture: Date.now() });
@@ -166,6 +169,7 @@ export function Cadre({
       <Layout.Content style={{ padding: 24 }}>
         <BandeauLicence etat={licence} ouvrir={ouvrirLicence} />
         <Connecte.Provider value={utilisateur}>
+          <Assistant utilisateur={utilisateur} surFermeture={relireOptions} />
           {rubrique === 'membres' && <ListeMembres />}
           {rubrique === 'activites' && <ListeActivites />}
           {rubrique === 'devis' && <ListeDevis />}

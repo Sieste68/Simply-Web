@@ -705,13 +705,20 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
   Essayé le 23/12/2026 : `compose.yaml` seul dans un dossier vide (sans `.env`, étiquette `0`) ; relais HTTPS nginx à certificat auto-signé devant l'application,
   dans le pire cas (nom d'hôte d'origine non transmis) : premier utilisateur, connexion (cookie Secure), écriture acceptée par la protection CSRF.
 - Cookie de session toujours `Secure` : marche derrière l'HTTPS du relais et sur localhost, **pas** en HTTP depuis le réseau (ou alors `COOKIE_SECURE=false`, déconseillé).
-- Reste à faire : licence (**`docs/ANALYSE_LICENCE.md` : décisions A à H prises le 24/12/2026 ; étapes 1 et 2 faites (clé signée Ed25519 `backend/src/licence/cle-licence.ts`, script de l'éditeur `outils/licence/licence.sh` exclu de l'image ; essai, `GET`/`PUT /licence`, lecture seule par intercepteur global et liste figée des routes permises) ; étape 3 faite (onglet Licence, bandeau, bon de commande, e-mail de commande ; éditeur confirmé ; tarif publié signé dans le dépôt public `Sieste68/simply-asso-web-tarif`, lu une fois par jour, sinon 250 € intégré) ; étape 4 faite (conditions d'utilisation acceptées au premier utilisateur, fiche XData « Conditions d'utilisation », relisibles dans Paramètres, Version ; texte à faire relire par un juriste) ; étape 5 faite (guide, section « Licence et période d'essai » ; fiche de l'éditeur `outils/licence/LISEZMOI.md`) ; **licence terminée, image à publier** : les installations existantes entrent alors dans l'essai de 60 jours**), assistant de première ouverture, découpage de l'interface (1,6 Mo).
+- Reste à faire : licence (**`docs/ANALYSE_LICENCE.md` : décisions A à H prises le 24/12/2026 ; étapes 1 et 2 faites (clé signée Ed25519 `backend/src/licence/cle-licence.ts`, script de l'éditeur `outils/licence/licence.sh` exclu de l'image ; essai, `GET`/`PUT /licence`, lecture seule par intercepteur global et liste figée des routes permises) ; étape 3 faite (onglet Licence, bandeau, bon de commande, e-mail de commande ; éditeur confirmé ; tarif publié signé dans le dépôt public `Sieste68/simply-asso-web-tarif`, lu une fois par jour, sinon 250 € intégré) ; étape 4 faite (conditions d'utilisation acceptées au premier utilisateur, fiche XData « Conditions d'utilisation », relisibles dans Paramètres, Version ; texte à faire relire par un juriste) ; étape 5 faite (guide, section « Licence et période d'essai » ; fiche de l'éditeur `outils/licence/LISEZMOI.md`) ; **licence terminée, publiée en 0.5.0 le 24/12/2026, licence saisie sur le NAS de l'utilisateur**), découpage de l'interface (1,6 Mo).
 - **En-têtes de sécurité** (faits le 23/12/2026, `src/securite/en-tetes.ts`, posés par `configurerApplication`) : sur toute réponse `nosniff`,
   `X-Frame-Options: SAMEORIGIN` (les aperçus PDF sont dans des cadres du site), `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Permissions-Policy` ;
   données (`/api` en Docker, tout en développement) : `Cache-Control: no-store` (une route peut le remplacer) et CSP `frame-ancestors 'self'` ; interface : CSP
   complète (scripts du site seuls, styles en ligne permis pour Ant Design, services d'adresses IGN, geo.api.gouv.fr et Nominatim, carte OpenStreetMap en cadre).
   **Pas de HSTS** : avec le certificat du NAS, il interdirait de « continuer vers le site ». Un nouveau service extérieur appelé par l'interface doit être ajouté
   à `SERVICES_ADRESSES` (sinon le navigateur le bloque). Essayé dans l'image Docker : rubriques, onglets des paramètres, services, carte, cadres d'impression, aucun blocage.
+
+## Assistant de première ouverture (fait le 25/12/2026, `src/assistant`, `frontend/src/assistant`)
+- Lire `docs/ANALYSE_ASSISTANT.md` (4D : formulaire `wizard`, 6 pages ; décisions A à D du 25/12/2026, toutes selon la recommandation).
+- Ouvert après la création du premier utilisateur, puis à chaque connexion d'un administrateur tant qu'il n'est ni terminé ni écarté ; jamais pour les
+  autres. Installation existante (association déjà nommée, pas de fiche « Assistant ») : rien ne s'ouvre. Aucune étape obligatoire. Relance : Paramètres, Version.
+- Étapes : Bienvenue, Association, Logo, Facturation, Modules, Messagerie, Sauvegardes, Fin (manques, phrase des sauvegardes, clé de chiffrement, essai).
+  Écrans des Paramètres réutilisés tels quels ; **un nouvel écran construit sur `Formulaire` signale aussi sa saisie à l'assistant** (contexte `SuiviSaisie`).
 
 ## Module Post-it (fait le 23/12/2026, `src/post-it`, `frontend/src/postit/PostIt.tsx`)
 - 4D (« News », lu en lecture seule) : notes partagées par tous, fiches XData `XType` « MsgNews » (`XNom` « News de … », `XAlpha` auteur, `XDate`, `XTexteSup`
@@ -773,7 +780,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
-3. Assistant de première ouverture (écran ; la route du premier utilisateur est faite) + ~~Paramètres~~.
+3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (étape 1 faite : `docs/ANALYSE_DONS.md`) → autres.
 5. Interface React + Ant Design, en parallèle à partir de la connexion.
 6. Distribution Docker (préparée, voir ce titre ; publication à faire), licence (~~sauvegarde~~ faite) ; 7. Reprise des données 4D.

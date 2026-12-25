@@ -5,6 +5,7 @@ import { useAdministrateur } from '../connecte';
 import { ICONES } from '../icones';
 import { libelleIdentifiant, useLicence } from '../licence/licence';
 import { BoutonConditions } from '../licence/Conditions';
+import { OUVRIR_ASSISTANT } from '../assistant/suivi';
 
 export interface EtatVersion {
   Installee: string;
@@ -59,6 +60,7 @@ export function ConsignesMiseAJour({ etat }: { etat: EtatVersion }) {
 /** Onglet Paramètres, Version : version installée ; administrateurs : recherche d'une nouvelle version. */
 export function Version() {
   const administrateur = useAdministrateur();
+  const { message } = App.useApp();
   const [etat, setEtat] = useState<EtatVersion>();
   const [recherche, setRecherche] = useState(false);
   const [erreur, setErreur] = useState<string>();
@@ -170,9 +172,21 @@ export function Version() {
           </Button>
         </div>
       )}
-      <div>
+      <Flex gap={8} wrap>
         <BoutonConditions />
-      </div>
+        {administrateur && (
+          <Button
+            icon={ICONES.parametres}
+            onClick={() => {
+              appeler('PUT', '/assistant', { Etat: 'en-cours' })
+                .then(() => window.dispatchEvent(new Event(OUVRIR_ASSISTANT)))
+                .catch((e: unknown) => message.error(messageErreur(e)));
+            }}
+          >
+            Relancer l’assistant
+          </Button>
+        )}
+      </Flex>
       <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
         La recherche lit seulement la liste publique des versions sur le site de
         publication (GitHub), une fois par jour au plus : rien n’est envoyé.

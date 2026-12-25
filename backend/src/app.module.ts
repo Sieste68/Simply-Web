@@ -7,6 +7,7 @@ import { MailModule } from '@nestjs/mail';
 import { ActivitesModule } from './activites/activites.module';
 import { AppController } from './app.controller';
 import { PostItModule } from './post-it/post-it.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { VersionController } from './version/version.controller';
 import { VersionService } from './version/version.service';
 import { AppService } from './app.service';
@@ -66,6 +67,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     SauvegardesModule,
     BureauModule,
     PostItModule,
+    AssistantModule,
     LicenceModule,
   ],
   controllers: [AppController, VersionController],

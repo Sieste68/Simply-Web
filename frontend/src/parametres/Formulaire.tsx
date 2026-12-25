@@ -8,11 +8,12 @@ import {
   Spin,
   Typography,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { appeler, messageErreur } from '../api';
 import { useAdministrateur } from '../connecte';
 import { ICONES } from '../icones';
+import { SuiviSaisie } from '../assistant/suivi';
 
 /** Page de réglages : lecture, saisie et enregistrement d'une fiche. */
 export function Formulaire<T extends object>({
@@ -42,6 +43,12 @@ export function Formulaire<T extends object>({
   const [modifie, setModifie] = useState(false);
   const [erreur, setErreur] = useState<string>();
   const [envoi, setEnvoi] = useState(false);
+  // Dans l'assistant : une saisie non enregistrée fait demander confirmation avant de changer d'étape
+  const suivi = useContext(SuiviSaisie);
+
+  useEffect(() => {
+    suivi?.(modifie);
+  }, [suivi, modifie]);
 
   useEffect(() => {
     const annulation = new AbortController();

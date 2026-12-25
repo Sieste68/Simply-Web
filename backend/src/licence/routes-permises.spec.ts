@@ -35,6 +35,7 @@ const PERMISES = [
   'POST utilisateurs',
   'POST licence/commande',
   'PUT licence',
+  'PUT assistant',
   'PUT parametres/association',
   'PUT parametres/facturation',
   'PUT parametres/images/:nom',
