@@ -79,7 +79,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (changem
     `GET fichiers/:nom`, `POST maintenant` ; restauration (`POST depot`, `controle`, lancement) ; `POST /parametres/cle-sceaux`. Les lectures restent ouvertes.
   - `PATCH /utilisateurs/:id` et `.../mot-de-passe` : règle `gererUtilisateur` (soi-même, ou un administrateur) ; changer le champ `Administrateur` : administrateur seulement (403).
   - Le rôle est relu dans la base à chaque requête (`SessionAuth.validate`) : un retrait vaut aussitôt, sans reconnexion.
-  - Interface : `frontend/src/connecte.ts` (`useAdministrateur`) ; réglages grisés avec un bandeau (`Formulaire`, `ZoneAdministrateur`) ; écran Utilisateurs :
+  - Interface : `frontend/src/connecte.ts` (`useAdministrateur`) ; réglages grisés avec un bandeau (`Formulaire`, `ZoneAdministrateur`) ; **tout contrôle grisé sous certaines conditions écrit `disabled={(condition) || undefined}`** : un `disabled={false}` explicite l'emporte sur le grisé d'ensemble (interrupteurs des Options, corbeilles des taux et image de signature restaient actifs, corrigé le 25/12/2026). Restent actifs pour un non-administrateur : contrôle des sceaux, copie, bon de commande, conditions (lecture seule) ; écran Utilisateurs :
     colonne « Rôle », case « Administrateur », non-administrateur limité à sa propre fiche. Tests : `test/administrateur.e2e-spec.ts`.
 
 ## Module Connexion (fait, `src/connexion`)

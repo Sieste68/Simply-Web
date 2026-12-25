@@ -279,7 +279,7 @@ function Essai({ email, possible }: { email: string; possible: boolean }) {
     >
       <Button
         icon={ICONES.envoyer}
-        disabled={!possible}
+        disabled={!possible || undefined}
         loading={envoi}
         onClick={envoyer}
       >

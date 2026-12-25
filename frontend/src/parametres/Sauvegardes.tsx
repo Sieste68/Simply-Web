@@ -143,7 +143,7 @@ export function Sauvegardes() {
       <div>
         <Button
           icon={ICONES.exporter}
-          disabled={!etat.Cle.Active}
+          disabled={!etat.Cle.Active || undefined}
           href={etat.Cle.Active ? `${RACINE}/telechargement` : undefined}
           download
           onClick={() => message.info('Préparation de la sauvegarde…')}
@@ -195,7 +195,7 @@ export function Sauvegardes() {
       <div>
         <Button
           icon={ICONES.enregistrer}
-          disabled={!etat.Cle.Active}
+          disabled={!etat.Cle.Active || undefined}
           loading={enCours}
           onClick={() => void maintenant()}
           style={{ maxWidth: '100%', height: 'auto', whiteSpace: 'normal' }}

@@ -286,7 +286,7 @@ function TauxTVA() {
                     icon={ICONES.supprimer}
                     aria-label={`Retirer le taux ${name + 1}`}
                     title="Retirer ce taux"
-                    disabled={lignes.length === 1}
+                    disabled={lignes.length === 1 || undefined}
                     onClick={() => remove(name)}
                   />
                 </Flex>

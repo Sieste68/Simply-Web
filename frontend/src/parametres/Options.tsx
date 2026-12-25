@@ -106,7 +106,7 @@ function Interrupteur({
       colon={false}
       style={{ marginBottom: 16 }}
     >
-      <Switch disabled={selon !== undefined && !active} />
+      <Switch disabled={(selon !== undefined && !active) || undefined} />
     </Form.Item>
   );
 }

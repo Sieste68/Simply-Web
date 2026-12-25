@@ -146,14 +146,21 @@ export function ReserveAdministrateur() {
 }
 
 /** Écran réservé hors formulaire : tout y est grisé pour un non-administrateur. */
-export function ZoneAdministrateur({ children }: { children: ReactNode }) {
+export function ZoneAdministrateur({
+  children,
+  avis = true,
+}: {
+  children: ReactNode;
+  /** Faux : pas de bandeau (déjà affiché plus haut dans l'onglet). */
+  avis?: boolean;
+}) {
   const administrateur = useAdministrateur();
 
   if (administrateur) return children;
 
   return (
     <>
-      <ReserveAdministrateur />
+      {avis && <ReserveAdministrateur />}
       <ConfigProvider componentDisabled>{children}</ConfigProvider>
     </>
   );

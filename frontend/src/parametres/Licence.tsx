@@ -306,7 +306,7 @@ export function Licence() {
             htmlType="submit"
             icon={ICONES.enregistrer}
             loading={enregistrement}
-            disabled={!cle.trim()}
+            disabled={!cle.trim() || undefined}
           >
             Enregistrer la clé
           </Button>
@@ -357,7 +357,7 @@ export function Licence() {
             {administrateur && (
               <Button
                 icon={ICONES.commande}
-                disabled={commande.Manques.length > 0}
+                disabled={commande.Manques.length > 0 || undefined}
                 onClick={() => setFenetre(true)}
               >
                 Envoyer la commande par e-mail

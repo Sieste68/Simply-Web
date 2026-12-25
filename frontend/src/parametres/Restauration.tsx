@@ -167,7 +167,7 @@ export function Restauration({
         <Button
           danger
           icon={ICONES.restaurer}
-          disabled={!nom || !phrase}
+          disabled={!nom || !phrase || undefined}
           loading={verification}
           onClick={() => void controler()}
         >

@@ -11,7 +11,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ChampDate, dateFr } from '../dates';
-import { Formulaire } from './Formulaire';
+import { Formulaire, ZoneAdministrateur } from './Formulaire';
 import type { Presentes } from './Images';
 import { Image } from './Images';
 
@@ -154,14 +154,16 @@ export function RecusFiscaux() {
       </Formulaire>
       {presentes && (
         <div style={{ marginTop: 32, maxWidth: 640 }}>
-          <Image
-            nom="signature"
-            titre="Signature"
-            article="la signature"
-            aide="Facultative : imprimée sur les reçus, sous le nom du signataire. Sans elle, le reçu se signe à la main."
-            presente={presentes.signature}
-            surChangement={async () => relire()}
-          />
+          <ZoneAdministrateur avis={false}>
+            <Image
+              nom="signature"
+              titre="Signature"
+              article="la signature"
+              aide="Facultative : imprimée sur les reçus, sous le nom du signataire. Sans elle, le reçu se signe à la main."
+              presente={presentes.signature}
+              surChangement={async () => relire()}
+            />
+          </ZoneAdministrateur>
         </div>
       )}
     </>
@@ -279,19 +281,21 @@ function Zones({ types, fiche }: { types: TypeOrganisme[]; fiche?: Fiche }) {
         }
       >
         <Form.Item name="Article200" valuePropName="checked" noStyle>
-          <Checkbox disabled={!type?.Particuliers}>
+          <Checkbox disabled={!type?.Particuliers || undefined}>
             Article 200 (particuliers, impôt sur le revenu)
           </Checkbox>
         </Form.Item>
         <br />
         <Form.Item name="Article978" valuePropName="checked" noStyle>
-          <Checkbox disabled={!type?.Particuliers || type.IFI === 'non'}>
+          <Checkbox
+            disabled={!type?.Particuliers || type.IFI === 'non' || undefined}
+          >
             Article 978 (particuliers, fortune immobilière)
           </Checkbox>
         </Form.Item>
         <br />
         <Form.Item name="Article238" valuePropName="checked" noStyle>
-          <Checkbox disabled={!type?.Entreprises}>
+          <Checkbox disabled={!type?.Entreprises || undefined}>
             Article 238 bis (entreprises)
           </Checkbox>
         </Form.Item>
