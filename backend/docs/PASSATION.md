@@ -55,8 +55,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 
 ## Décisions fonctionnelles
 - **Membres** : pas de suppression physique ; **anonymisation** ; factures et devis émis gardés, leur PDF porte seul le nom et l'adresse du client.
-- **XData.XBlob** : conservé ; converti par des méthodes 4D d'export (Export_XData*, déjà écrites, non encore
-  compilées par l'utilisateur). Clé RSA « mes données privées » non exportée. XTachesDeFond.BlobTdF non repris.
+- **XData.XBlob** : conservé ; converti par les méthodes 4D d'export `Export_XData*` (introuvables le 25/12/2026, **réécrites** dans `outils/reprise-4d`,
+  voir son LISEZMOI : ensembles → PK_UUID, images en PNG, BLOB bruts ; non encore compilées par l'utilisateur). Clé RSA « mes données privées » non exportée. XTachesDeFond.BlobTdF non repris.
 - Reprise des données 4D : **à la fin** ; le développement part d'une base vide.
 
 ## Module Utilisateurs (fait, `src/utilisateurs`)
