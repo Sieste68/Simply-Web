@@ -82,13 +82,13 @@ const MO = 1024 * 1024;
 const TAILLE_MAX = 10 * MO;
 const PIECES_MAX = 10;
 
-function duree(secondes: number): string {
+export function duree(secondes: number): string {
   return secondes < 60
     ? `environ ${Math.max(secondes, 1)} s`
     : `environ ${Math.ceil(secondes / 60)} min`;
 }
 
-function heure(secondes: number | null): string {
+export function heure(secondes: number | null): string {
   if (secondes === null) return '';
   const h = Math.floor(secondes / 3600);
   const m = Math.floor((secondes % 3600) / 60);
@@ -499,12 +499,15 @@ export function FenetreConvocation({
   );
 }
 
-/** Avancement et résultat de l'envoi. */
-function Avancement({
+/** Avancement et résultat d'un envoi en série (convocation, e-mail aux membres). */
+export function Avancement({
   etat,
   maintenant,
 }: {
-  etat: EtatConvocation;
+  etat: Pick<
+    EtatConvocation,
+    'Etape' | 'Fait' | 'Total' | 'Reussis' | 'Echecs' | 'PauseJusqua'
+  >;
   maintenant: number;
 }) {
   const pause = etat.PauseJusqua

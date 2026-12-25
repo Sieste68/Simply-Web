@@ -1,66 +1,27 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { ecrireDate, nomComplet } from '../membres/membres.regles';
 import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  PayloadTooLargeException,
-} from '@nestjs/common';
-import type { MailAttachmentInput } from '@nestjs/mail';
-import {
-  aujourdhui,
-  ecrireDate,
-  lireDate,
-  nomComplet,
-} from '../membres/membres.regles';
+  type EtatSerie,
+  EnvoiSerieService,
+  type PieceRecue,
+} from '../messagerie/envoi-serie.service';
 import { MessagerieService } from '../messagerie/messagerie.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
-  attenteAvant,
   type Convoque,
   dureeEstimee,
-  ECHECS_DE_SUITE_MAX,
-  type Envoi,
-  JETON_RYTHME,
-  messageEchec,
   type Population,
   regrouperParAdresse,
-  type Rythme,
-  TAILLE_PIECES_MAX,
 } from './convocation.regles';
 import { libelleFonction, rangFonction } from './fonctions';
 
-/** Pièce jointe reçue en mémoire (multipart). */
-export interface PieceRecue {
-  originalname: string;
-  mimetype: string;
-  buffer: Buffer;
-}
+export type { Echec, PieceRecue } from '../messagerie/envoi-serie.service';
 
-export interface Echec {
-  Adresse: string;
-  /** Membres qui partagent cette adresse. */
-  Noms: string;
-  Message: string;
-}
-
-/** Envoi en cours ou dernier envoi depuis le démarrage du serveur (gardé en mémoire). */
-export interface EtatConvocation {
-  /** `aucun` : rien depuis le démarrage ; `interrompu` : trop d'échecs de suite. */
-  Etape: 'aucun' | 'envoi' | 'termine' | 'arrete' | 'interrompu';
+/** Envoi en cours ou dernier envoi depuis le démarrage du serveur ; `MandatUUID` : mandat d'une convocation. */
+export type EtatConvocation = Omit<EtatSerie, 'Nature' | 'Ref'> & {
   MandatUUID: string | null;
-  Objet: string;
-  /** Nombre de messages (un par adresse). */
-  Total: number;
-  Fait: number;
-  Reussis: number;
-  Echecs: Echec[];
-  /** Pause longue en cours : fin prévue (ISO), sinon null. */
-  PauseJusqua: string | null;
-}
+};
 
 export interface ConvocationPassee {
   PK_UUID: string;
@@ -96,17 +57,6 @@ export interface DemandeConvocation {
   Membres?: string[];
 }
 
-const ETAT_VIDE: EtatConvocation = {
-  Etape: 'aucun',
-  MandatUUID: null,
-  Objet: '',
-  Total: 0,
-  Fait: 0,
-  Reussis: 0,
-  Echecs: [],
-  PauseJusqua: null,
-};
-
 const MAIL_PRINCIPAL = {
   where: { Nature: { startsWith: 'Mail' } },
   select: { Coordonnee: true },
@@ -116,24 +66,20 @@ const MAIL_PRINCIPAL = {
 
 /**
  * Convocation par e-mail à une réunion du bureau ou à une assemblée générale (absente de 4D, demandée le 24/12/2026).
- * Un message par adresse, au rythme de l'envoi groupé des reçus ; envoi en arrière-plan, un seul à la fois.
+ * Un message par adresse ; envoi par `EnvoiSerieService` (arrière-plan, un seul envoi à la fois avec le publipostage).
  */
 @Injectable()
 export class ConvocationService {
-  private readonly journal = new Logger(ConvocationService.name);
-  private etatCourant: EtatConvocation = ETAT_VIDE;
-  private arretDemande = false;
-  private reveiller: (() => void) | null = null;
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly parametres: ParametresService,
     private readonly messagerie: MessagerieService,
-    @Inject(JETON_RYTHME) private readonly rythme: Rythme,
+    private readonly serie: EnvoiSerieService,
   ) {}
 
   etat(): EtatConvocation {
-    return { ...this.etatCourant, Echecs: [...this.etatCourant.Echecs] };
+    const { Nature, Ref, ...etat } = this.serie.etat();
+    return { ...etat, MandatUUID: Nature === 'convocation' ? Ref : null };
   }
 
   async preparer(
@@ -155,7 +101,9 @@ export class ConvocationService {
       Association: association.Nom ?? '',
       Convoques,
       Messages,
-      DureeSecondes: Math.ceil(dureeEstimee(Messages, this.rythme) / 1000),
+      DureeSecondes: Math.ceil(
+        dureeEstimee(Messages, this.serie.rythme) / 1000,
+      ),
       Historique,
       Etat: this.etat(),
     };
@@ -167,28 +115,8 @@ export class ConvocationService {
     demande: DemandeConvocation,
     pieces: PieceRecue[],
   ): Promise<EtatConvocation> {
-    if (this.etatCourant.Etape === 'envoi') {
-      throw new ConflictException(
-        'Une convocation est déjà en cours d’envoi : attendez la fin ou arrêtez-la',
-      );
-    }
-
+    await this.serie.exigerLibre();
     await this.exigerMandat(id);
-
-    if (!(await this.messagerie.estReglee())) {
-      throw new ConflictException(
-        'La messagerie n’est pas réglée (Paramètres, Messagerie) : rien ne peut partir',
-      );
-    }
-
-    const taille = pieces.reduce((t, p) => t + p.buffer.length, 0);
-
-    if (taille > TAILLE_PIECES_MAX) {
-      throw new PayloadTooLargeException(
-        'Les pièces jointes dépassent 10 Mo au total',
-      );
-    }
-
     let convoques = await this.convoques(
       id,
       demande.Population,
@@ -200,162 +128,21 @@ export class ConvocationService {
       convoques = convoques.filter((c) => retenus.has(c.MembreUUID));
     }
 
-    const envois = regrouperParAdresse(convoques);
-
-    if (envois.length === 0) {
-      throw new BadRequestException(
-        'Aucune personne retenue n’a d’adresse e-mail : rien à envoyer',
-      );
-    }
-
-    const PK_UUID = nouvelUuid();
-    const heure = new Date();
-    await this.prisma.messages.create({
-      data: {
-        PK_UUID,
-        MembreUUID: null,
-        RefUUID: id,
-        ObjetMessage: demande.Objet,
-        Texte: demande.Texte,
-        DateEnvoi: lireDate(aujourdhui()),
-        HeureEnvoi:
-          heure.getHours() * 3600 +
-          heure.getMinutes() * 60 +
-          heure.getSeconds(),
-        NbPJ: pieces.length,
-      },
-    });
-
-    this.arretDemande = false;
-    this.etatCourant = {
-      ...ETAT_VIDE,
-      Etape: 'envoi',
-      MandatUUID: id,
+    await this.serie.lancer({
+      Nature: 'convocation',
+      Ref: id,
       Objet: demande.Objet,
-      Total: envois.length,
-      Echecs: [],
-    };
-    const jointes: MailAttachmentInput[] = pieces.map((p) => ({
-      filename: p.originalname,
-      content: p.buffer,
-      contentType: p.mimetype || 'application/octet-stream',
-    }));
-    void this.envoyerTous(PK_UUID, demande, envois, jointes).catch(
-      (erreur: unknown) => {
-        // Erreur imprévue (base indisponible) : l'envoi s'arrête, l'état le dit
-        this.journal.error('Convocation interrompue', erreur);
-        this.etatCourant = {
-          ...this.etatCourant,
-          Etape: 'interrompu',
-          PauseJusqua: null,
-        };
-      },
-    );
+      Texte: demande.Texte,
+      Envois: regrouperParAdresse(convoques),
+      Pieces: pieces,
+    });
     return this.etat();
   }
 
   /** Demande l'arrêt : le message en cours finit de partir, les suivants ne partent pas. */
   arreter(): EtatConvocation {
-    if (this.etatCourant.Etape === 'envoi') {
-      this.arretDemande = true;
-      this.reveiller?.();
-    }
-
+    this.serie.arreter('convocation');
     return this.etat();
-  }
-
-  private async envoyerTous(
-    MessageUUID: string,
-    demande: DemandeConvocation,
-    envois: Envoi[],
-    jointes: MailAttachmentInput[],
-  ): Promise<void> {
-    let echecsDeSuite = 0;
-
-    for (const [rang, envoi] of envois.entries()) {
-      const attente = attenteAvant(rang, this.rythme);
-
-      if (attente > 0) {
-        this.etatCourant.PauseJusqua =
-          attente >= this.rythme.pauseLot
-            ? new Date(Date.now() + attente).toISOString()
-            : null;
-        await this.attendre(attente);
-        this.etatCourant.PauseJusqua = null;
-      }
-
-      if (this.arretDemande) {
-        this.etatCourant.Etape = 'arrete';
-        return;
-      }
-
-      let echec: string | null = null;
-
-      try {
-        await this.messagerie.envoyerUneFois(
-          envoi.Adresse,
-          demande.Objet,
-          demande.Texte,
-          jointes,
-        );
-      } catch (erreur) {
-        echec = messageEchec(erreur);
-      }
-
-      await this.prisma.destinataires.createMany({
-        data: envoi.Membres.map((m) => ({
-          PK_UUID: nouvelUuid(),
-          MembreUUID: m.MembreUUID,
-          MessageUUID,
-          Adresse: envoi.Adresse,
-          onError: echec !== null,
-        })),
-      });
-      this.etatCourant.Fait++;
-
-      if (echec === null) {
-        echecsDeSuite = 0;
-        this.etatCourant.Reussis++;
-
-        if (this.etatCourant.Reussis === 1) {
-          await this.prisma.messages.update({
-            where: { PK_UUID: MessageUUID },
-            data: { EnvoiRealise: true },
-          });
-        }
-      } else {
-        echecsDeSuite++;
-        this.etatCourant.Echecs.push({
-          Adresse: envoi.Adresse,
-          Noms: envoi.Membres.map((m) => m.Nom).join(', '),
-          Message: echec,
-        });
-
-        if (echecsDeSuite >= ECHECS_DE_SUITE_MAX) {
-          this.etatCourant.Etape = 'interrompu';
-          return;
-        }
-      }
-    }
-
-    this.etatCourant.Etape = 'termine';
-  }
-
-  /** Attente interrompue par une demande d'arrêt. */
-  private attendre(ms: number): Promise<void> {
-    return new Promise((fini) => {
-      const minuterie = setTimeout(fin, ms);
-
-      function fin() {
-        clearTimeout(minuterie);
-        fini();
-      }
-
-      this.reveiller = () => {
-        this.reveiller = null;
-        fin();
-      };
-    });
   }
 
   /** Personnes de la population, avec leur adresse ; triées comme à l'écran. */

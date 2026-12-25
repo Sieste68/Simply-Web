@@ -1,0 +1,138 @@
+// Groupes de membres et e-mail aux membres de la liste affichée (interface de développement, port 5199), faux serveur SMTP.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:net';
+
+// Faux serveur SMTP : garde les messages
+const recus = [];
+const smtp = createServer((s) => {
+  let tampon = '', donnees = false, rcpt = [];
+  const r = (l) => s.write(l + '\r\n');
+  s.on('error', () => s.destroy());
+  r('220 faux');
+  s.on('data', (m) => {
+    tampon += m.toString('utf8');
+    for (;;) {
+      const fin = tampon.indexOf(donnees ? '\r\n.\r\n' : '\r\n');
+      if (fin < 0) return;
+      const l = tampon.slice(0, fin); tampon = tampon.slice(fin + (donnees ? 5 : 2));
+      if (donnees) { donnees = false; recus.push({ rcpt, contenu: l }); rcpt = []; r('250 OK'); }
+      else if (/^EHLO/i.test(l)) r('250-faux\r\n250 AUTH PLAIN');
+      else if (/^AUTH/i.test(l)) r('235 OK');
+      else if (/^RCPT TO:/i.test(l)) { rcpt.push(/<(.*?)>/.exec(l)?.[1]); r('250 OK'); }
+      else if (/^DATA/i.test(l)) { donnees = true; r('354 OK'); }
+      else if (/^QUIT/i.test(l)) { r('221 bye'); s.end(); }
+      else r('250 OK');
+    }
+  });
+});
+await new Promise((ok) => smtp.listen(0, '127.0.0.1', ok));
+const portSmtp = smtp.address().port;
+
+const base = 'http://localhost:5199';
+const nav = await chromium.launch();
+const page = await (await nav.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+page.setDefaultTimeout(15000);
+const erreurs = [];
+page.on('pageerror', (e) => erreurs.push(e.message));
+const api = (m, c, d) => page.evaluate(async ([m, c, d]) => { const r = await fetch('/api' + c, { method: m, headers: { 'Content-Type': 'application/json' }, body: d && JSON.stringify(d) }); const t = await r.text(); if (!r.ok) throw new Error(c + ' ' + r.status + t); return t && JSON.parse(t); }, [m, c, d]);
+const ok = (t) => console.log('OK    ' + t);
+const membre = async (corps, email) => { const m = await api('POST', '/membres', { Actif: true, ...corps }); if (email) await api('POST', `/membres/${m.PK_UUID}/contacts`, { Nature: 'Mail perso', Coordonnee: email, Principal: true }); return m.PK_UUID; };
+try {
+  await page.goto(base + '/');
+  await page.getByText('Premier utilisateur', { exact: true }).waitFor();
+  await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'AD', Nom: 'Admin', Prenom: 'Anne', Email: 'a@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
+  await page.goto(base + '/');
+  await page.getByLabel('Initiales').fill('AD');
+  await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
+  await page.getByRole('button', { name: /connecter/i }).click();
+  { const a = page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' }); await a.getByRole('button', { name: 'Commencer' }).click(); await a.getByLabel("Nom de l'association").fill('Club Essai'); await a.getByRole('button', { name: /Enregistrer/ }).click(); await page.getByText('Paramètres enregistrés').waitFor(); await a.getByRole('button', { name: 'Ne plus afficher' }).click(); await a.waitFor({ state: 'hidden' }); }
+  await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: portSmtp, Utilisateur: 'asso', MotDePasse: 'mdp', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club Essai' });
+  const anne = await membre({ Nom: 'Martin', Prenom: 'Anne', Civilite: false }, 'anne@exemple.fr');
+  await membre({ Nom: 'Martin', Prenom: 'Léo', Regroupement: anne });
+  await membre({ Nom: 'Durand', Prenom: 'Luc' });
+  await membre({ Nom: 'Petit', Prenom: 'Inès', Civilite: false }, 'ines@exemple.fr');
+  await membre({ Nom: 'Bernard', Prenom: 'Zoé', Civilite: false }, 'zoe@exemple.fr');
+  await page.reload();
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+
+  // Groupes : création, ajout de la liste affichée (recherche « martin »), ajout par recherche, retrait
+  await page.getByLabel('Rechercher un membre').fill('martin');
+  await page.getByRole('button', { name: 'PETIT Inès' }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Groupes', exact: true }).click();
+  const fen = page.getByRole('dialog', { name: 'Groupes de membres' });
+  await fen.getByRole('button', { name: 'Nouveau groupe' }).click();
+  await page.getByLabel('Nom du groupe').fill('Chorale');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByText('Groupe créé').waitFor();
+  await fen.getByText('Aucun membre dans ce groupe').waitFor();
+  await fen.getByRole('button', { name: 'Ajouter la liste affichée (2)' }).click();
+  await page.getByRole('tooltip').getByRole('button', { name: 'Ajouter' }).click();
+  await page.getByText('2 membres ajoutés').waitFor();
+  await fen.getByLabel('Membres à ajouter').fill('pet');
+  await page.locator('.ant-select-item-option', { hasText: 'PETIT Inès' }).click();
+  await fen.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await page.getByText('1 membre ajouté').waitFor();
+  await fen.getByRole('row', { name: /MARTIN Léo/ }).getByRole('checkbox').check();
+  await fen.getByRole('button', { name: 'Retirer du groupe (1)' }).click();
+  await page.getByText('1 membre retiré du groupe').waitFor();
+  assert.equal(await fen.getByRole('row', { name: /Chorale/ }).getByText('2').count(), 1);
+  await page.screenshot({ path: 'vues/groupes.png' });
+  await fen.getByRole('button', { name: 'Copier' }).click();
+  await page.getByLabel('Nom du groupe').fill('Chorale 2027');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByText('Groupe copié').waitFor();
+  await fen.getByRole('button', { name: 'Renommer' }).click();
+  await page.getByLabel('Nom du groupe').fill('chorale');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByText("Un groupe s'appelle déjà « chorale »").waitFor();
+  await page.keyboard.press('Escape');
+  await fen.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('tooltip').getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByText('Groupe supprimé').waitFor();
+  await fen.getByRole('button', { name: 'Fermer' }).last().click();
+  ok('groupes : création, liste affichée ajoutée, ajout par recherche, retrait, copie, nom unique, suppression');
+
+  // Filtre par groupe
+  await page.getByLabel('Rechercher un membre').fill('');
+  await page.getByLabel('Groupe').click();
+  await page.locator('.ant-select-item-option', { hasText: 'Chorale (2)' }).click();
+  await page.getByRole('button', { name: 'PETIT Inès' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'DURAND Luc' }).count(), 0);
+  ok('liste des membres filtrée par groupe');
+
+  // E-mail au groupe
+  await page.getByRole('button', { name: 'E-mail', exact: true }).click();
+  const pub = page.getByRole('dialog', { name: 'Envoyer un e-mail aux membres' });
+  await pub.getByText('Destinataires : Membres, groupe « Chorale »').waitFor();
+  await pub.getByText('MARTIN Anne').waitFor();
+  assert.match(await pub.getByLabel('Texte').inputValue(), /Cordialement,\nClub Essai$/);
+  await pub.getByLabel('Objet').fill('Répétition jeudi');
+  await pub.getByLabel('Texte').fill('Bonjour,\nRépétition jeudi à 20 h.\nClub Essai');
+  await pub.locator('input[type=file]').setInputFiles({ name: 'partition.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 essai') });
+  await pub.getByRole('button', { name: 'Envoyer 2 messages' }).click();
+  await page.getByRole('dialog', { name: 'Envoyer 2 messages ?' }).getByRole('button', { name: 'Envoyer' }).click();
+  await pub.getByText(/Envoi terminé : 2 messages partis sur 2/).waitFor({ timeout: 30000 });
+  assert.deepEqual(recus.map((r) => r.rcpt).sort(), [['anne@exemple.fr'], ['ines@exemple.fr']]);
+  assert.ok(recus[0].contenu.includes('partition.pdf'));
+  await pub.getByText('Messages déjà envoyés').waitFor();
+  await page.screenshot({ path: 'vues/publipostage.png' });
+  ok('e-mail au groupe : 2 messages, pièce jointe, historique');
+
+  await pub.getByRole('button', { name: 'Voir' }).click();
+  const det = page.getByRole('dialog', { name: 'Répétition jeudi' });
+  await det.getByText('Répétition jeudi à 20 h.').waitFor();
+  await det.getByText('2 destinataires').waitFor();
+  await det.getByRole('button', { name: "Reprendre l'objet et le texte" }).click();
+  assert.equal(await pub.getByLabel('Objet').inputValue(), 'Répétition jeudi');
+  ok('message passé relu et repris');
+
+  assert.deepEqual(erreurs, []);
+  ok('aucune erreur dans la page');
+} catch (e) {
+  console.log('ECHEC', e.message.slice(0, 900));
+  await page.screenshot({ path: 'vues/groupes-echec.png', fullPage: true });
+} finally {
+  await nav.close();
+  smtp.close();
+}

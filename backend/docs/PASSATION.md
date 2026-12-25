@@ -233,6 +233,31 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
     Contact ajouté s'il manque (comparé sans espaces ni casse). Première adresse : courrier et facturation ; premier contact d'un type sans principal : principal.
   - Écran : bouton « Importer » de la liste des membres (`membre/ImportMembres.tsx`) : modèle CSV, aide, aperçu ligne par ligne (filtres), confirmation, export des lignes refusées
     (mêmes colonnes + erreurs, à corriger puis réimporter). Écarts avec 4D (ordre fixe de 21 colonnes) : défauts de 4D corrigés (prénom comparé à « Adresse 2 », e-mails mis en majuscules, rien vérifié).
+- **Impression et export** (25/12/2026, inventaire 4D n° 4 ; `Membres_impression_form` et `Membres_impression_liste` de 4D) : `GET /membres/details` (même filtre, même
+  recherche que la liste) : fiche sans notes ni RIB, adresse de courrier (celle du « Facturation à »), tous les contacts (à défaut ceux du payeur, `ContactsDe`), rattachements,
+  `PhotoEnregistree`. Écran (`membre/sortiesMembres.ts`) : bouton « Imprimer » (liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à
+  l'image ; ou annuaire avec photos, deux cartes par ligne) et « Exporter » (CSV, toutes les informations). Photos imprimées telles qu'enregistrées (non réduites : une longue liste
+  peut être lourde). Tests : `test/membres.e2e-spec.ts` ; parcours `impression-membres.mjs`.
+- **Groupes** (25/12/2026, inventaire 4D n° 1 ; bouton « Groupes » de 4D, tables `Groupes` et `Associations` sans migration, `src/groupes`) : `GET`, `POST /groupes`,
+  `PUT`, `DELETE /groupes/:id` (membres non touchés), `POST /groupes/:id/duplication` (`Nom` ; mêmes membres), `GET /groupes/:id/membres`, `POST /groupes/:id/membres` (`Membres` ;
+  déjà présents, supprimés et inconnus ignorés ; `Ajoutes`), `POST /groupes/:id/membres/retrait` (`Retires`). Ouvert à tous. Nom obligatoire et unique (casse et accents ignorés,
+  `fr_ci_ai`, verrou « Groupes/nom »). `NbMembres` : membres non supprimés (la suppression d'un membre le retire déjà de ses groupes). **Filtre `groupe`** de `GET /membres`
+  (et de `details`, du publipostage). Écran (`membre/Groupes.tsx`) : bouton « Groupes » de la liste des membres (création, renommage, copie, suppression ; ajout par recherche ou de
+  la **liste affichée** entière, comme « associer tous » de 4D ; retrait des cochés) ; liste « Tous les groupes » à côté de la recherche. Tests : `test/groupes.e2e-spec.ts` ; parcours `groupes.mjs`.
+- **E-mail aux membres** (publipostage, 25/12/2026, inventaire 4D n° 2 ; « Maileur » de 4D, `membres/publipostage.*`) : destinataires = **liste affichée** (filtre, recherche,
+  groupe) ; `GET /publipostage` (destinataires avec l'adresse, la leur sinon celle du « Facturation à » ; historique : 50 derniers messages sans membre ni fiche d'origine, ceux
+  de 4D compris), `GET /publipostage/etat`, `GET /publipostage/:id` (texte et destinataires, pour le relire ou le reprendre), `POST /publipostage` (multipart comme la convocation :
+  `Objet`, `Texte`, `Membres` retenus, pièces « pieces » 10 fichiers et 10 Mo, en mémoire seulement ; 202), `POST /publipostage/arret` (permis en lecture seule). Écarts avec 4D :
+  **un message par adresse** au lieu d'un seul en copie cachée, pas de brouillon enregistré, pièces jointes non gardées. **Moteur commun avec la convocation**
+  (`messagerie/envoi-serie.service.ts`, `envoi-serie.regles.ts`) : **un seul envoi en série à la fois**, convocation et publipostage confondus (même rythme pour le serveur SMTP).
+  Écran : bouton « E-mail » de la liste des membres (`membre/Publipostage.tsx`), texte proposé « Bonjour, … Cordialement, <association> », historique avec « Voir » et « Reprendre
+  l'objet et le texte ». Tests : `test/publipostage.e2e-spec.ts` (convocation inchangée : `test/convocation.e2e-spec.ts`) ; parcours `groupes.mjs`.
+- **Anniversaires et fête du jour** (25/12/2026, inventaire 4D n° 3 ; `Anniversaires_Calcul`, `Anniversaire_Affiche`, `ZfJourDeFete` de 4D) : `GET /membres/anniversaires`
+  (`Fete`, `Prochain` : date, `DansJours`, membres et âge atteint). Membres actifs, ni sortis ni supprimés, avec une date de naissance ; seule la **prochaine date** (aujourd'hui compris,
+  année glissante), comme 4D ; né un 29 février : 1er mars les années non bissextiles (comme 4D). Fêtes : jours fériés français (`anniversaires.regles.ts`, Pâques par l'algorithme de
+  Meeus), **Toussaint ajoutée** (absente de 4D), Vendredi saint et Saint-Étienne si l'option `DroitLocal` est cochée ; la fête personnelle du 17 mars de 4D n'est pas reprise.
+  Écran : bandeau au-dessus des filtres de la liste des membres (`membre/Anniversaires.tsx`), nom cliquable (ouvre la fiche). Tests : `anniversaires.regles.spec.ts`,
+  `test/membres.e2e-spec.ts` ; parcours `anniversaires.mjs`.
 - **Filtre « Factures non payées »** (`impayes`, 25/12/2026) : membres « Facturation à » d'au moins une facture émise ou payée en partie, hors avoirs (même règle que le filtre « impayées » des factures).
   Dans 4D, ce bouton (« mauvaisPayeur ») était dans la liste des factures.
 

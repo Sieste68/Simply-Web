@@ -572,6 +572,80 @@ describe('Membres (e2e)', () => {
     });
   });
 
+  it("donne le détail de la liste affichée pour l'impression et l'export", async () => {
+    const payeur = await creer({
+      Nom: 'Payeur',
+      Licence: 'L-42',
+      CM: true,
+      DatedeNaissance: '1980-05-02',
+      Notes: 'note privée',
+    });
+    await creer({ Nom: 'Enfant', Regroupement: payeur.PK_UUID });
+    await creer({ Nom: 'Ancien', DateSortie: '2020-01-01' });
+    await post(`/membres/${payeur.PK_UUID}/adresses`, adresse).expect(201);
+    await post(`/membres/${payeur.PK_UUID}/contacts`, {
+      Nature: 'Mail perso',
+      Coordonnee: 'p@exemple.fr',
+      Principal: true,
+    }).expect(201);
+
+    const { body } = await get('/membres/details?filtre=membres').expect(200);
+    expect(body.map((m: { NomComplet: string }) => m.NomComplet)).toEqual([
+      'ENFANT',
+      'PAYEUR',
+    ]);
+    const [enfant, lui] = body;
+    expect(lui).toMatchObject({
+      Licence: 'L-42',
+      CM: true,
+      DatedeNaissance: '1980-05-02',
+      PhotoEnregistree: false,
+      Adresse: { CP: '67000', Ville: 'Strasbourg' },
+      Contacts: [
+        { Nature: 'Mail perso', Coordonnee: 'p@exemple.fr', Principal: true },
+      ],
+      ContactsDe: null,
+    });
+    expect(lui).not.toHaveProperty('Notes');
+    expect(enfant).toMatchObject({
+      Adresse: { Ville: 'Strasbourg' },
+      ContactsDe: 'PAYEUR',
+      FactureA: 'PAYEUR',
+    });
+    const { body: cherche } = await get(
+      '/membres/details?recherche=anc',
+    ).expect(200);
+    expect(cherche).toHaveLength(1);
+  });
+
+  it("annonce le prochain anniversaire des membres actifs, aujourd'hui compris", async () => {
+    expect(
+      (await get('/membres/anniversaires').expect(200)).body,
+    ).toMatchObject({ Prochain: null });
+    const d = new Date();
+    const jour = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    await creer({
+      Nom: 'Fete',
+      DatedeNaissance: `${d.getFullYear() - 30}-${jour}`,
+    });
+    await creer({
+      Nom: 'Parti',
+      DatedeNaissance: `${d.getFullYear() - 20}-${jour}`,
+      DateSortie: '2020-01-01',
+    });
+    await creer({
+      Nom: 'Inactif',
+      Actif: false,
+      DatedeNaissance: `${d.getFullYear() - 20}-${jour}`,
+    });
+    const { body } = await get('/membres/anniversaires').expect(200);
+    expect(body.Prochain).toMatchObject({
+      DansJours: 0,
+      Membres: [{ NomComplet: 'FETE', Age: 30 }],
+    });
+    expect(body).toHaveProperty('Fete');
+  });
+
   describe('RIB', () => {
     const rib = {
       Banque: 'BNP paribas',

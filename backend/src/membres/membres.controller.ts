@@ -1,3 +1,5 @@
+import type { Anniversaires } from './anniversaires.regles';
+import { AnniversairesService } from './anniversaires.service';
 import { GraphiqueMembresService } from './graphique-membres.service';
 import type { TotauxMembres } from './graphique-membres.service';
 import {
@@ -24,6 +26,7 @@ import type {
   Adresse,
   Contact,
   FicheMembre,
+  MembreDetail,
   MembreListe,
 } from './membres.service';
 import { MembresService } from './membres.service';
@@ -37,11 +40,24 @@ export class MembresController {
     private readonly service: MembresService,
     private readonly suppression: SuppressionMembreService,
     private readonly graphique: GraphiqueMembresService,
+    private readonly anniversaires: AnniversairesService,
   ) {}
 
   @Get()
   lister(@Query() dto: ListerMembresDto): Promise<MembreListe[]> {
     return this.service.lister(dto);
+  }
+
+  /** Fête du jour et prochain anniversaire des membres actifs. */
+  @Get('anniversaires')
+  lireAnniversaires(): Promise<Anniversaires> {
+    return this.anniversaires.lire();
+  }
+
+  /** Liste affichée en détail, pour l'impression et l'export. */
+  @Get('details')
+  details(@Query() dto: ListerMembresDto): Promise<MembreDetail[]> {
+    return this.service.details(dto);
   }
 
   /** Nouveaux, départs et effectif par saison de gestion, pour le graphique. */

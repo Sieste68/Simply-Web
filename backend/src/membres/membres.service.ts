@@ -126,6 +126,23 @@ export type MembreListe = DatesEnTexte<
   AssocieA: string | null;
 };
 
+export type MembreDetail = DatesEnTexte<
+  Omit<LigneFiche, 'Notes' | 'Regroupement' | 'Famille'>
+> & {
+  NomComplet: string;
+  PhotoEnregistree: boolean;
+  /** Adresse de courrier (celle du membre « Facturation à »). */
+  Adresse: Pick<
+    Adresse,
+    'Adresse1' | 'Adresse2' | 'CP' | 'Ville' | 'Pays'
+  > | null;
+  /** Tous les contacts, principaux d'abord ; à défaut, ceux du membre « Facturation à ». */
+  Contacts: Pick<Contact, 'Nature' | 'Coordonnee' | 'Principal'>[];
+  ContactsDe: string | null;
+  FactureA: string | null;
+  AssocieA: string | null;
+};
+
 interface Lien {
   PK_UUID: string;
   NomComplet: string;
@@ -156,13 +173,20 @@ const LIENS = ['Regroupement', 'Famille'] as const;
 export class MembresService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async lister(dto: ListerMembresDto): Promise<MembreListe[]> {
+  /** Membres de la liste (filtre et recherche), dans l'ordre affiché. */
+  selection(dto: ListerMembresDto): {
+    where: Prisma.MembresWhereInput;
+    orderBy: Prisma.MembresOrderByWithRelationInput[];
+  } {
     const filtre = dto.filtre ?? 'tous';
     const contient = { contains: dto.recherche };
-    const lignes = await this.prisma.membres.findMany({
+    return {
       where: {
         DateSuppression: null,
         ...this.condition(filtre),
+        ...(dto.groupe && {
+          allMembres: { some: { GroupeUUID: dto.groupe } },
+        }),
         ...(dto.recherche && {
           OR: [
             { Nom: contient },
@@ -171,16 +195,22 @@ export class MembresService {
           ],
         }),
       },
+      orderBy:
+        filtre === 'entreprises'
+          ? [{ Entreprise: 'asc' }, { Nom: 'asc' }]
+          : [{ Nom: 'asc' }, { Prenom: 'asc' }],
+    };
+  }
+
+  async lister(dto: ListerMembresDto): Promise<MembreListe[]> {
+    const lignes = await this.prisma.membres.findMany({
+      ...this.selection(dto),
       select: {
         ...CHAMPS_LISTE,
         ...CHAMPS_JOINDRE,
         billTo: { select: { ...CHAMPS_NOM, ...CHAMPS_JOINDRE } },
         FamilleToMembres: { select: CHAMPS_NOM },
       },
-      orderBy:
-        filtre === 'entreprises'
-          ? [{ Entreprise: 'asc' }, { Nom: 'asc' }]
-          : [{ Nom: 'asc' }, { Prenom: 'asc' }],
     });
 
     return lignes.map(
@@ -199,6 +229,78 @@ export class MembresService {
           ContactsDe: empruntes.length ? FactureA : null,
           // Les adresses sont celles du membre « Facturation à »
           Ville: (billTo?.allAdresses ?? allAdresses)[0]?.Ville || null,
+          FactureA,
+          AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
+        };
+      },
+    );
+  }
+
+  /**
+   * Membres de la liste avec leur adresse de courrier et tous leurs contacts, pour l'impression et l'export
+   * (Membres_impression_form et Membres_impression_liste de 4D). Ni notes ni RIB.
+   */
+  async details(dto: ListerMembresDto): Promise<MembreDetail[]> {
+    const contacts = {
+      select: { Nature: true, Coordonnee: true, Principal: true },
+      orderBy: [{ Principal: 'desc' }, { Nature: 'asc' }, { PK_UUID: 'asc' }],
+    } satisfies Prisma.Membres$allContactsArgs;
+    const adresse = {
+      where: { DefautCourrier: true },
+      select: {
+        Adresse1: true,
+        Adresse2: true,
+        CP: true,
+        Ville: true,
+        Pays: true,
+      },
+      take: 1,
+    } satisfies Prisma.Membres$allAdressesArgs;
+    const lignes = await this.prisma.membres.findMany({
+      ...this.selection(dto),
+      select: {
+        ...CHAMPS_FICHE,
+        Photo: true,
+        allContacts: contacts,
+        allAdresses: adresse,
+        billTo: {
+          select: {
+            ...CHAMPS_NOM,
+            allContacts: contacts,
+            allAdresses: adresse,
+          },
+        },
+        FamilleToMembres: { select: CHAMPS_NOM },
+      },
+    });
+
+    return lignes.map(
+      ({
+        allContacts,
+        allAdresses,
+        billTo,
+        FamilleToMembres,
+        Photo,
+        Notes: _notes,
+        Regroupement: _regroupement,
+        Famille: _famille,
+        ...ligne
+      }) => {
+        const FactureA = nomAutre(billTo, ligne.PK_UUID);
+        const empruntes = allContacts.length ? [] : (billTo?.allContacts ?? []);
+        return {
+          ...ligne,
+          DatedeNaissance:
+            ligne.DatedeNaissance && ecrireDate(ligne.DatedeNaissance),
+          DateInscription:
+            ligne.DateInscription && ecrireDate(ligne.DateInscription),
+          DateSortie: ligne.DateSortie && ecrireDate(ligne.DateSortie),
+          NomComplet: nomComplet(ligne),
+          PhotoEnregistree: Photo !== null,
+          // Les adresses sont celles du membre « Facturation à »
+          Adresse: (billTo?.allAdresses ?? allAdresses)[0] ?? null,
+          Contacts: allContacts.length ? allContacts : empruntes,
+          ContactsDe: empruntes.length ? FactureA : null,
           FactureA,
           AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
         };

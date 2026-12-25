@@ -1,0 +1,86 @@
+// Impression (liste, annuaire avec photos) et export CSV de la liste des membres : liste affichée, filtre et recherche compris.
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const base = 'http://localhost:5199';
+const nav = await chromium.launch();
+const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+const page = await ctx.newPage();
+page.setDefaultTimeout(15000);
+const erreurs = [];
+page.on('pageerror', (e) => erreurs.push(e.message));
+const api = (m, c, d) => page.evaluate(async ([m, c, d]) => { const r = await fetch('/api' + c, { method: m, headers: { 'Content-Type': 'application/json' }, body: d && JSON.stringify(d) }); const t = await r.text(); if (!r.ok) throw new Error(c + ' ' + r.status + t); return t && JSON.parse(t); }, [m, c, d]);
+const ok = (t) => console.log('OK    ' + t);
+// PNG 1 × 1 rouge
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+/** PDF du cadre d'impression, rendu à l'adresse du site (photos lues par /api). */
+const pdf = async (chemin) => { const p2 = await ctx.newPage(); await p2.goto(base + '/'); await p2.setContent(await page.locator('#impression').evaluate((e) => e.srcdoc), { waitUntil: 'networkidle' }); await p2.pdf({ path: chemin, preferCSSPageSize: true }); const n = await p2.evaluate(() => [...document.images].filter((i) => i.naturalWidth > 0).length); await p2.close(); return n; };
+try {
+  await page.goto(base + '/');
+  await page.getByText('Premier utilisateur', { exact: true }).waitFor();
+  await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'AD', Nom: 'Admin', Prenom: 'Anne', Email: 'a@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
+  await page.goto(base + '/');
+  await page.getByLabel('Initiales').fill('AD');
+  await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
+  await page.getByRole('button', { name: /connecter/i }).click();
+  { const a = page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' }); await a.getByRole('button', { name: 'Commencer' }).click(); await a.getByLabel("Nom de l'association").fill('Club'); await a.getByRole('button', { name: /Enregistrer/ }).click(); await page.getByText('Paramètres enregistrés').waitFor(); await a.getByRole('button', { name: 'Ne plus afficher' }).click(); await a.waitFor({ state: 'hidden' }); }
+
+  const martin = await api('POST', '/membres', { Actif: true, Nom: 'Martin', Prenom: 'Léa', Civilite: false, Licence: 'L-001', CM: true, Assurance: true, DatedeNaissance: '1990-04-12' });
+  await api('POST', `/membres/${martin.PK_UUID}/adresses`, { Adresse1: '3 rue des Lilas', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Pays: 'France' });
+  await api('POST', `/membres/${martin.PK_UUID}/contacts`, { Nature: 'Tél mobile', Coordonnee: '0601020304', Principal: true });
+  await api('POST', `/membres/${martin.PK_UUID}/contacts`, { Nature: 'Mail perso', Coordonnee: 'lea@exemple.fr', Principal: true });
+  await page.evaluate(async ([id, png]) => { const f = new FormData(); f.append('fichier', new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }), 'p.png'); const r = await fetch(`/api/membres/${id}/photo`, { method: 'PUT', body: f }); if (!r.ok) throw new Error('photo ' + r.status); }, [martin.PK_UUID, PNG]);
+  await api('POST', '/membres', { Actif: true, Nom: 'Petit', Prenom: 'Tom', Regroupement: martin.PK_UUID });
+  await api('POST', '/membres', { Actif: false, Nom: 'Ancien', Prenom: 'Paul', DateSortie: '2020-06-30' });
+  await page.reload();
+  await page.locator('tbody').getByRole('button', { name: 'MARTIN Léa' }).waitFor();
+
+  // Export : filtre « Membres » (l'ancien n'y est pas)
+  const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter' }).click()]);
+  const csv = readFileSync(await d.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n');
+  assert.equal(csv.length, 3);
+  assert.match(csv[0], /^"Nom";"Prénom";"Entreprise";"Civilité"/);
+  const lea = csv.find((l) => l.startsWith('"MARTIN"'));
+  assert.match(lea, /"Madame";"Actif";"12\/04\/1990"/);
+  assert.match(lea, /"3 Rue Des Lilas";"";"67000";"Strasbourg";"France";"06 01 02 03 04";"lea@exemple.fr"/);
+  assert.match(lea, /"L-001";Oui;Oui;Non/);
+  assert.match(csv.find((l) => l.startsWith('"PETIT"')), /"Strasbourg".*"MARTIN Léa"/);
+  ok('export CSV : 2 membres du filtre, adresse et contacts, pièces du dossier, payeur');
+
+  // Liste imprimée
+  await page.getByRole('button', { name: 'Imprimer' }).click();
+  await page.getByRole('menuitem', { name: 'Liste des membres' }).click();
+  const f = page.frameLocator('#impression');
+  await f.getByText('Liste des membres : Membres').waitFor({ state: 'attached' });
+  await f.getByText('2 fiches').waitFor({ state: 'attached' });
+  assert.equal(await f.locator('tbody tr.ligne').count(), 2);
+  await pdf('vues/membres-liste.pdf');
+  ok('liste imprimée : titre avec le filtre, 2 lignes');
+
+  // Annuaire avec photos, après une recherche
+  await page.getByLabel('Rechercher un membre').fill('mart');
+  await page.locator('tbody').getByRole('button', { name: 'PETIT Tom' }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Imprimer' }).click();
+  await page.getByRole('menuitem', { name: 'Annuaire avec photos' }).click();
+  await f.getByText('Annuaire des membres : Membres, recherche « mart »').waitFor({ state: 'attached' });
+  assert.equal(await f.locator('.carte').count(), 1);
+  assert.equal(await pdf('vues/membres-annuaire.pdf'), 1);
+  ok('annuaire : recherche respectée, photo imprimée');
+
+  // Liste vide
+  await page.getByLabel('Rechercher un membre').fill('zzz');
+  await page.getByText('Aucun résultat pour cette recherche').waitFor();
+  await page.getByRole('button', { name: 'Exporter' }).click();
+  await page.getByText('Aucune fiche dans cette liste').first().waitFor();
+  ok('liste vide : rien exporté, avis affiché');
+
+  await page.getByLabel('Rechercher un membre').fill('');
+  await page.screenshot({ path: 'vues/membres-boutons.png' });
+  assert.deepEqual(erreurs, []);
+  ok('aucune erreur dans la page');
+} catch (e) {
+  console.log('ECHEC', e.message.slice(0, 600));
+  await page.screenshot({ path: 'vues/impression-membres-echec.png', fullPage: true });
+} finally {
+  await nav.close();
+}

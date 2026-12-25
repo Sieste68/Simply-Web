@@ -1,10 +1,13 @@
 import {
   Alert,
   Button,
+  App,
   Card,
+  Dropdown,
   Flex,
   Input,
   Segmented,
+  Select,
   Table,
   Tag,
   Typography,
@@ -17,6 +20,15 @@ import { dateFr } from '../dates';
 import { FenetreMembre } from '../membre/FenetreMembre';
 import { Graphique } from '../membre/Graphique';
 import { ImportMembres } from '../membre/ImportMembres';
+import { BandeauAnniversaires } from '../membre/Anniversaires';
+import { FenetreGroupes, type Groupe } from '../membre/Groupes';
+import { FenetrePublipostage } from '../membre/Publipostage';
+import {
+  exporterMembres,
+  imprimerAnnuaire,
+  imprimerListe,
+  lireDetails,
+} from '../membre/sortiesMembres';
 
 /** Filtres de l'écran principal de 4D, plus les payeurs d'une facture non soldée. */
 const FILTRES = [
@@ -48,6 +60,63 @@ export function ListeMembres() {
   const [ouvert, setOuvert] = useState<string>();
   const [graphique, setGraphique] = useState(false);
   const [importer, setImporter] = useState(false);
+  const [sortie, setSortie] = useState(false);
+  const [groupe, setGroupe] = useState<string>();
+  const [groupes, setGroupes] = useState<Groupe[]>([]);
+  const [fenetreGroupes, setFenetreGroupes] = useState(false);
+  const [publipostage, setPublipostage] = useState(false);
+  const { message } = App.useApp();
+
+  /** Filtre, recherche et groupe de la liste affichée, tels que le serveur les attend. */
+  const selection: Record<string, string> = {
+    filtre,
+    recherche,
+    ...(groupe && { groupe }),
+  };
+  const nomGroupe = groupes.find((g) => g.PK_UUID === groupe)?.Nom;
+  /** Liste affichée, en clair (titres des impressions, destinataires). */
+  const description = [
+    FILTRES.find((f) => f.value === filtre)?.label ?? '',
+    nomGroupe && `groupe « ${nomGroupe} »`,
+    recherche && `recherche « ${recherche} »`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const chargerGroupes = () =>
+    appeler<Groupe[]>('GET', '/groupes')
+      .then((lus) => {
+        setGroupes(lus);
+        // Groupe supprimé entre-temps : filtre retiré
+        setGroupe((g) =>
+          g && lus.some((x) => x.PK_UUID === g) ? g : undefined,
+        );
+      })
+      .catch(() => undefined);
+
+  useEffect(() => {
+    void chargerGroupes();
+  }, []);
+
+  /** Impression ou export de la liste affichée (filtre et recherche), toutes pages. */
+  const sortir = async (action: 'liste' | 'annuaire' | 'export') => {
+    setSortie(true);
+    try {
+      const details = await lireDetails(selection);
+      if (!details.length) {
+        message.info('Aucune fiche dans cette liste');
+        return;
+      }
+      const titre = `${action === 'annuaire' ? 'Annuaire' : 'Liste'} des membres : ${description}`;
+      if (action === 'export') exporterMembres(details);
+      else if (action === 'liste') await imprimerListe(details, titre);
+      else await imprimerAnnuaire(details, titre);
+    } catch (e) {
+      message.error(messageErreur(e));
+    } finally {
+      setSortie(false);
+    }
+  };
 
   // Recherche lancée après une courte pause dans la frappe
   useEffect(() => {
@@ -57,7 +126,11 @@ export function ListeMembres() {
 
   useEffect(() => {
     const annulation = new AbortController();
-    const requete = new URLSearchParams({ filtre, recherche });
+    const requete = new URLSearchParams({
+      filtre,
+      recherche,
+      ...(groupe && { groupe }),
+    });
     setChargement(true);
 
     appeler<MembreListe[]>(
@@ -80,7 +153,7 @@ export function ListeMembres() {
       });
 
     return () => annulation.abort();
-  }, [filtre, recherche, version]);
+  }, [filtre, recherche, groupe, version]);
 
   return (
     <Card>
@@ -91,6 +164,37 @@ export function ListeMembres() {
         <Flex gap={8} wrap>
           <Button icon={ICONES.graphique} onClick={() => setGraphique(true)}>
             Graphique
+          </Button>
+          <Button icon={ICONES.membres} onClick={() => setFenetreGroupes(true)}>
+            Groupes
+          </Button>
+          <Button
+            icon={ICONES.messagerie}
+            disabled={!membres.length}
+            onClick={() => setPublipostage(true)}
+          >
+            E-mail
+          </Button>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'liste', label: 'Liste des membres' },
+                { key: 'annuaire', label: 'Annuaire avec photos' },
+              ],
+              onClick: ({ key }) => void sortir(key as 'liste' | 'annuaire'),
+            }}
+          >
+            <Button icon={ICONES.imprimer} loading={sortie}>
+              Imprimer
+            </Button>
+          </Dropdown>
+          <Button
+            icon={ICONES.exporter}
+            disabled={sortie}
+            onClick={() => void sortir('export')}
+          >
+            Exporter
           </Button>
           <Button icon={ICONES.importer} onClick={() => setImporter(true)}>
             Importer
@@ -104,7 +208,10 @@ export function ListeMembres() {
           </Button>
         </Flex>
       </Flex>
-      <Flex gap={16} wrap style={{ marginBlock: 16 }}>
+      <div style={{ marginTop: 16 }}>
+        <BandeauAnniversaires version={version} surOuverture={setOuvert} />
+      </div>
+      <Flex gap={16} wrap style={{ marginBottom: 16 }}>
         {/* Sur téléphone, les filtres défilent au lieu de déborder */}
         <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
           <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
@@ -118,6 +225,20 @@ export function ListeMembres() {
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
         />
+        {groupes.length > 0 && (
+          <Select
+            allowClear
+            aria-label="Groupe"
+            placeholder="Tous les groupes"
+            style={{ width: 220 }}
+            value={groupe}
+            onChange={setGroupe}
+            options={groupes.map((g) => ({
+              value: g.PK_UUID,
+              label: `${g.Nom} (${g.NbMembres})`,
+            }))}
+          />
+        )}
       </Flex>
       {erreur && (
         <Alert
@@ -196,6 +317,23 @@ export function ListeMembres() {
         ]}
       />
       {graphique && <Graphique surFermeture={() => setGraphique(false)} />}
+      {fenetreGroupes && (
+        <FenetreGroupes
+          liste={membres}
+          surFermeture={() => {
+            setFenetreGroupes(false);
+            void chargerGroupes();
+            setVersion((v) => v + 1);
+          }}
+        />
+      )}
+      {publipostage && (
+        <FenetrePublipostage
+          selection={selection}
+          description={description}
+          surFermeture={() => setPublipostage(false)}
+        />
+      )}
       {importer && (
         <ImportMembres
           surFermeture={() => setImporter(false)}

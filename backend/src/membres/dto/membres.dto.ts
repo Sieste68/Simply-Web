@@ -148,6 +148,11 @@ export class ListerMembresDto {
   @IsString()
   @MaxLength(100)
   recherche?: string;
+
+  /** Seulement les membres de ce groupe. */
+  @Facultatif()
+  @Identifiant()
+  groupe?: string;
 }
 
 export class AdresseDto {

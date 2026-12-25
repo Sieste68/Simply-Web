@@ -24,6 +24,39 @@ export interface MembreListe {
   AssocieA: string | null;
 }
 
+/** Membre de la liste en détail (GET /membres/details), pour l'impression et l'export. */
+export interface MembreDetail {
+  PK_UUID: string;
+  NomComplet: string;
+  Nom: string;
+  Prenom: string;
+  Entreprise: string;
+  Civilite: boolean;
+  SIREN: string;
+  Actif: boolean;
+  EstUnProspect: boolean;
+  TypeProspect: string | null;
+  DatedeNaissance: string | null;
+  DateInscription: string | null;
+  DateSortie: string | null;
+  Licence: string;
+  CM: boolean;
+  Assurance: boolean;
+  DroitImage: boolean;
+  PhotoEnregistree: boolean;
+  Adresse: {
+    Adresse1: string;
+    Adresse2: string;
+    CP: string;
+    Ville: string;
+    Pays: string;
+  } | null;
+  Contacts: { Nature: string; Coordonnee: string; Principal: boolean }[];
+  ContactsDe: string | null;
+  FactureA: string | null;
+  AssocieA: string | null;
+}
+
 export interface Lien {
   PK_UUID: string;
   NomComplet: string;

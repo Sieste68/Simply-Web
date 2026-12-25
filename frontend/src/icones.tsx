@@ -6,6 +6,7 @@ import * as Icones from '@ant-design/icons';
  */
 export const ICONES = {
   activites: <Icones.CalendarOutlined aria-hidden />,
+  anniversaire: <Icones.SmileOutlined aria-hidden />,
   absent: <Icones.CloseOutlined aria-hidden />,
   adresse: <Icones.HomeOutlined aria-hidden />,
   afficher: <Icones.EyeOutlined aria-hidden />,
