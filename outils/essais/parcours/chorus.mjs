@@ -45,6 +45,16 @@ try {
   await page.getByRole('menuitem', { name: 'Membres' }).click();
   await page.locator('.ant-segmented-item', { hasText: 'Prospects' }).click();
   await page.getByRole('cell', { name: /Mairie/i }).first().click();
+  // Prospect : ni licence ni pièces du dossier ; « Associé à » sans « famille » ; SIRET avant SIREN
+  assert.equal(await zone('N° de licence').count(), 0);
+  assert.equal(await tiroir.getByText("Droit à l'image").count(), 0);
+  assert.equal(await tiroir.getByText('Certificat médical').count(), 0);
+  await zone('Associé à').waitFor();
+  assert.equal(await tiroir.getByText(/famille/i).count(), 0);
+  const [ySiret, ySiren] = await Promise.all([zone('SIRET'), zone('SIREN')].map(async (z) => (await z.boundingBox()).x));
+  assert.ok(ySiret < ySiren, 'SIRET avant SIREN');
+  const [yType, yActif] = await Promise.all([tiroir.getByText('Type de fiche'), tiroir.locator('.ant-form-item-label label').filter({ hasText: /^Actif$/ })].map(async (z) => (await z.boundingBox()).y));
+  assert.ok(Math.abs(yType - yActif) < 4, 'Actif sur la ligne du type de fiche');
   await zone('SIRET').fill('123');
   await tiroir.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByText('Le SIRET a 14 chiffres').waitFor();

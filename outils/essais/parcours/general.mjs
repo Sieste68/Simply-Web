@@ -551,6 +551,8 @@ try {
     await page.getByText('Le code est obligatoire').waitFor();
     await zone('Code').fill('YOGA');
     await zone('Description').fill('cours de yoga');
+    // Prestation sans date par défaut depuis le 25/12/2026
+    await page.getByText('Activité datée').click();
     await page.getByText('Association exonérée').waitFor();
     for (const [z, d] of [['Du', '10012030'], ['Au', '09012030']]) { await zone(z).fill(d); await zone(z).press('Enter'); }
     await page.getByText('La date de fin doit suivre').waitFor();

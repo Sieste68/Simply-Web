@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   Col,
+  Flex,
   Form,
   Input,
   Radio,
@@ -81,7 +82,6 @@ export function Identite({
 }) {
   const [form] = Form.useForm<Saisie>();
   const estUnProspect = Form.useWatch('EstUnProspect', form) ?? false;
-  const siret = (Form.useWatch('SIRET', form) ?? '').replace(/\s/g, '');
   const [autres, setAutres] = useState<{ value: string; label: string }[]>([]);
   const [types, setTypes] = useState<{ value: string }[]>([]);
   const [erreur, setErreur] = useState<string>();
@@ -147,7 +147,7 @@ export function Identite({
       onFinish={enregistrer}
     >
       <Row gutter={16}>
-        <Col xs={24} sm={12}>
+        <Col xs={24} sm={estUnProspect ? 12 : 9}>
           <Form.Item name="EstUnProspect" label="Type de fiche">
             <Radio.Group
               options={[
@@ -158,7 +158,7 @@ export function Identite({
           </Form.Item>
         </Col>
         {!estUnProspect && (
-          <Col xs={24} sm={12}>
+          <Col xs={24} sm={9}>
             <Form.Item name="Civilite" label="Civilité">
               <Radio.Group
                 options={[
@@ -169,6 +169,13 @@ export function Identite({
             </Form.Item>
           </Col>
         )}
+        <Col xs={24} sm={estUnProspect ? 12 : 6}>
+          <Flex justify="end">
+            <Form.Item name="Actif" label="Actif" valuePropName="checked">
+              <Switch />
+            </Form.Item>
+          </Flex>
+        </Col>
       </Row>
       {(estUnProspect || membre?.Entreprise || membre?.SIREN) && (
         <Row gutter={16}>
@@ -184,31 +191,12 @@ export function Identite({
               </Form.Item>
             </Col>
           )}
-          <Col xs={24} sm={12}>
-            <Form.Item
-              name="SIREN"
-              label="SIREN"
-              extra="Client entreprise ou association : 9 chiffres, pour la facture électronique."
-              rules={[
-                {
-                  pattern: /^(\s*\d){9}\s*$/,
-                  message: 'Le SIREN a 9 chiffres',
-                },
-              ]}
-            >
-              <Input
-                maxLength={15}
-                inputMode="numeric"
-                disabled={(estUnProspect && !!siret) || undefined}
-              />
-            </Form.Item>
-          </Col>
           {estUnProspect && (
             <Col xs={24} sm={12}>
               <Form.Item
                 name="SIRET"
                 label="SIRET"
-                extra="Organisme public (mairie, école…) : 14 chiffres, exigés par Chorus Pro. Le SIREN en est tiré."
+                extra="14 chiffres ; exigé par Chorus Pro pour un organisme public. Le SIREN en est tiré."
                 rules={[
                   {
                     pattern: /^((\s*\d){14})?\s*$/,
@@ -221,14 +209,38 @@ export function Identite({
                   inputMode="numeric"
                   onChange={(e) => {
                     const chiffres = e.target.value.replace(/\s/g, '');
-                    if (/^\d{14}$/.test(chiffres)) {
-                      form.setFieldValue('SIREN', chiffres.slice(0, 9));
-                    }
+                    form.setFieldValue(
+                      'SIREN',
+                      /^\d{14}$/.test(chiffres) ? chiffres.slice(0, 9) : '',
+                    );
                   }}
                 />
               </Form.Item>
             </Col>
           )}
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="SIREN"
+              label="SIREN"
+              extra={
+                estUnProspect
+                  ? 'Tiré du SIRET.'
+                  : 'Client entreprise ou association : 9 chiffres, pour la facture électronique.'
+              }
+              rules={[
+                {
+                  pattern: /^((\s*\d){9})?\s*$/,
+                  message: 'Le SIREN a 9 chiffres',
+                },
+              ]}
+            >
+              <Input
+                maxLength={15}
+                inputMode="numeric"
+                disabled={estUnProspect || undefined}
+              />
+            </Form.Item>
+          </Col>
         </Row>
       )}
       <Row gutter={16}>
@@ -279,8 +291,8 @@ export function Identite({
         <Col xs={24} sm={12}>
           <Form.Item
             name="Famille"
-            label="Associé à (famille)"
-            extra="Membre de référence de la famille."
+            label="Associé à"
+            extra="Fiche de référence à laquelle celle-ci est rattachée."
           >
             {choixMembre}
           </Form.Item>
@@ -295,35 +307,35 @@ export function Identite({
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
-          <Form.Item name="Licence" label="N° de licence">
-            <Input maxLength={255} />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
-          <Form.Item name="Actif" label="Actif" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-        </Col>
-      </Row>
-      <Row gutter={16}>
-        <Col xs={24} sm={8}>
-          <Form.Item name="DroitImage" valuePropName="checked">
-            <Checkbox>Droit à l'image</Checkbox>
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item name="Assurance" valuePropName="checked">
-            <Checkbox>Assurance</Checkbox>
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item name="CM" valuePropName="checked">
-            <Checkbox>Certificat médical</Checkbox>
-          </Form.Item>
-        </Col>
-      </Row>
+      {/* Licence et pièces du dossier : membres seulement */}
+      {!estUnProspect && (
+        <>
+          <Row gutter={16}>
+            <Col xs={24} sm={12}>
+              <Form.Item name="Licence" label="N° de licence">
+                <Input maxLength={255} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col xs={24} sm={8}>
+              <Form.Item name="DroitImage" valuePropName="checked">
+                <Checkbox>Droit à l'image</Checkbox>
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="Assurance" valuePropName="checked">
+                <Checkbox>Assurance</Checkbox>
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Form.Item name="CM" valuePropName="checked">
+                <Checkbox>Certificat médical</Checkbox>
+              </Form.Item>
+            </Col>
+          </Row>
+        </>
+      )}
       <Form.Item name="Notes" label="Notes">
         <Input.TextArea
           autoSize={{ minRows: 3, maxRows: 12 }}

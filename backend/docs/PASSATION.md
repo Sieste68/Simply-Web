@@ -186,6 +186,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   `POST`, `PUT`, `DELETE` sur `/membres/:id/adresses` et `/membres/:id/contacts`.
 - Dates au format `AAAA-MM-JJ` ; naissance et inscription jamais dans le futur. `Actif` obligatoire à la création.
 - Nom ou entreprise obligatoire. `Civilite` : vrai = Monsieur (défaut), faux = Madame.
+- Fiche (écran, 25/12/2026, demandes de l'utilisateur) : « Actif » sur la ligne du type de fiche, à droite ; libellé « Associé à » (plus de « famille ») ; pour un
+  **prospect**, ni n° de licence, ni droit à l'image, ni assurance, ni certificat médical (champs masqués, valeurs gardées).
 - **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. On se rattache à la
   tête du groupe du membre choisi ; refusé (409) si d'autres membres sont déjà rattachés à celui que l'on rattache.
 - **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D). `DefautCourrier` et
@@ -283,7 +285,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Routes : `GET /activites` (`filtre` = `toutes`, `avenir` ; `recherche` dans code et description), `GET`, `PUT`, `DELETE /activites/:id`, `POST`.
 - Nouvelle activité : quantité 1, taux de TVA par défaut des paramètres ; taux choisi dans la liste (taux libre côté serveur, 0 à 100).
 - `Code` obligatoire et unique (casse et accents ignorés) ; `Duree` s'appelle « Quantité » à l'écran, comme dans 4D.
-- Prestation = sans dates ; une activité sans aucune date devient une prestation (4D). Fin avant début refusée (accepté dans 4D).
+- Prestation = sans dates ; une activité sans aucune date devient une prestation (4D). Écran : nouvelle activité = **prestation sans date** par défaut (demande du 25/12/2026) ; case « Ouvre droit à reçu fiscal » (ancien libellé « Cotisation ouvrant droit à reçu fiscal »). Fin avant début refusée (accepté dans 4D).
 - Duplication : faite par l'interface, code à saisir (4D met « - », impossible deux fois avec un code unique).
 - `DELETE` supprime aussi les participations, comme 4D, mais seulement si `?participations=` donne leur nombre exact, sinon 409.
 - TVA : taux ou motif d'exonération, selon le régime de l'association (voir « Régimes de TVA »).
@@ -514,7 +516,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
     la fenêtre s'ouvre sur la même période. Pas de file d'attente côté serveur : fenêtre fermée ou page quittée = envoi interrompu (les partis restent notés).
 - **Reçu fiscal d'une cotisation** (25/12/2026, décisions de l'utilisateur 1 à 6, toutes selon la recommandation, point 3 corrigé ; `cotisations.*` du module dons,
   `src/factures/cotisation-verrou.ts`, `frontend/src/factures/RecuCotisation.tsx`) :
-  - Migration `recu_cotisation` (ajout seul, dans `MIGRATIONS_AJOUT_SEUL`) : `Activites.CotisationRecu` (case « Cotisation ouvrant droit à reçu fiscal », avertissement sur
+  - Migration `recu_cotisation` (ajout seul, dans `MIGRATIONS_AJOUT_SEUL`) : `Activites.CotisationRecu` (case « Ouvre droit à reçu fiscal », avertissement sur
     les contreparties ; absente de `PUT` : inchangée) et `Donateurs.FactureUUID`, **à conserver si le schéma est régénéré**.
   - `GET /factures/:id/cotisation` (analyse) et `POST` (préparation, 409 si un problème bloque) : facture 380 entièrement payée, sans facture d'acompte déduite, client non
     supprimé, règlements **vérifiés en caisse**. Montant : part TTC des lignes dont le code est une activité cochée (remise et TVA au prorata du TTC brut des lignes).
@@ -645,8 +647,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Demandé par l'utilisateur. Une plateforme agréée qui transmet à Chorus Pro suffit : **pas de second réglage** (à vérifier auprès de la plateforme choisie) ; dépôt à la main sur le portail Chorus Pro possible (PDF Factur-X).
 - Migration `chorus_pro` (ajout seul, dans `MIGRATIONS_AJOUT_SEUL`) : `Membres.SIRET`, `Factures.CodeService` et `Factures.NumeroEngagement`, **à conserver si le schéma est régénéré**.
 - **SIRET** (décision de l'utilisateur : **prospect seulement**) : `PATCH`/`POST /membres` (`champsSiret`) : contrôlé (`siretValide`), refusé (400) si la fiche n'est pas un prospect,
-  **SIREN tiré du SIRET** (SIREN différent : 400 ; effacé : remis), **effacé quand la fiche cesse d'être un prospect** et à la suppression du membre. Écran : champ SIRET de la fiche d'un
-  prospect, SIREN rempli et grisé. Colonne « SIRET » des impressions et exports au choix.
+  **SIREN tiré du SIRET** (SIREN différent : 400 ; effacé : remis), **effacé quand la fiche cesse d'être un prospect** et à la suppression du membre. Écran : sur la fiche d'un prospect, SIRET **avant** le SIREN,
+  qui est toujours grisé et rempli d'après le SIRET (vidé si le SIRET est incomplet ; le serveur accepte encore un SIREN seul, fiches anciennes). Colonne « SIRET » des impressions et exports au choix.
 - **Code service** (100 car.) et **n° d'engagement** (50 car., ou n° de bon de commande) : facultatifs, sur le brouillon (`POST`, `PUT /factures` : absents = inchangés, vides à la création ;
   repris par « Refaire ») ; écran : section repliable « Organisme public (Chorus Pro) » de la facture, dépliée s'ils sont remplis (`factures/AcheteurPublic.tsx`).
   **Devis** (même jour, migration `devis_chorus_pro`, ajout seul) : mêmes zones sur `Devis` (**à conserver si le schéma est régénéré**), `POST`, `PUT /devis` (mêmes règles), copiées par la

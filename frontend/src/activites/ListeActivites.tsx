@@ -378,7 +378,7 @@ const COLONNES_ACTIVITES: Colonne<Activite>[] = [
   },
   {
     cle: 'CotisationRecu',
-    titre: 'Cotisation avec reçu fiscal',
+    titre: 'Ouvre droit à reçu fiscal',
     csv: (a) => a.CotisationRecu,
     centre: true,
   },

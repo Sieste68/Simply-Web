@@ -30,14 +30,14 @@ try {
   await fiche.getByLabel('Code').fill('COTIS');
   await fiche.getByLabel('Description').fill('Cotisation de membre bienfaiteur');
   await fiche.getByLabel('Tarif HT').fill('30');
-  await fiche.getByText('Cotisation ouvrant droit à reçu fiscal').click();
+  await fiche.getByText('Ouvre droit à reçu fiscal').click();
   await fiche.getByText('Seulement si la cotisation ne donne aucune contrepartie réelle').waitFor();
   await page.screenshot({ path: 'vues/cotisation-1-activite.png' });
   await fiche.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByRole('row').filter({ hasText: 'COTIS' }).waitFor();
   const activite = (await api('GET', '/activites')).find((a) => a.Code === 'COTIS');
   assert.equal(activite.CotisationRecu, true);
-  ok('activité : case « Cotisation ouvrant droit à reçu fiscal » et avertissement');
+  ok('activité : case « Ouvre droit à reçu fiscal » et avertissement');
 
   const m = (await api('POST', '/membres', { Actif: true, Nom: 'Martin', Prenom: 'Anne', Civilite: false })).PK_UUID;
   await api('POST', `/membres/${m}/adresses`, { Adresse1: '2 rue basse', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Pays: 'France' });

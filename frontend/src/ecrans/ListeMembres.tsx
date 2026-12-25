@@ -330,7 +330,7 @@ export function ListeMembres() {
             title: 'Rattachement',
             render: (_, m) => (
               <>
-                {m.AssocieA && <div>Famille : {m.AssocieA}</div>}
+                {m.AssocieA && <div>Associé à : {m.AssocieA}</div>}
                 {m.FactureA && <div>Facturation : {m.FactureA}</div>}
               </>
             ),

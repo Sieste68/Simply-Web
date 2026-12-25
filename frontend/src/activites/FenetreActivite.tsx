@@ -26,7 +26,7 @@ const PAR_DEFAUT: Saisie = {
   Description: '',
   Tarif: 0,
   TVA: { TauxTVA: 0, MotifTVA: '' },
-  Prestation: false,
+  Prestation: true, // Prestation sans date par défaut (demande du 25/12/2026)
   DateDebut: null,
   DateFin: null,
   Duree: 1,
@@ -149,7 +149,7 @@ export function FenetreActivite({
         </Col>
       </Row>
       <Form.Item name="CotisationRecu" valuePropName="checked">
-        <Checkbox>Cotisation ouvrant droit à reçu fiscal</Checkbox>
+        <Checkbox>Ouvre droit à reçu fiscal</Checkbox>
       </Form.Item>
       <Form.Item noStyle dependencies={['CotisationRecu']}>
         {({ getFieldValue }) =>

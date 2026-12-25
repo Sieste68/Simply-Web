@@ -32,16 +32,17 @@ try {
   const rubrique = (n) => page.getByRole('menuitem', { name: n }).click();
   const ferme = () => page.locator('.ant-drawer').waitFor({ state: 'hidden' });
   const eu = (t) => new RegExp(t.replace(/ /g, '\\s').replace('.', '\\.'));
-  await etape('SIREN dans la fiche entreprise', async () => {
+  await etape('SIRET dans la fiche du prospect, SIREN tiré de lui', async () => {
     await page.locator('.ant-segmented-item', { hasText: 'Prospects' }).click();
     await page.getByRole('cell', { name: 'Club Voile' }).click();
-    await zone('SIREN').fill('123');
+    assert.ok(await zone('SIREN').isDisabled());
+    await zone('SIRET').fill('123');
     await tiroir.getByRole('button', { name: 'Enregistrer' }).click();
-    await page.getByText('Le SIREN a 9 chiffres').waitFor();
-    await zone('SIREN').fill('732 829 321');
+    await page.getByText('Le SIRET a 14 chiffres').waitFor();
+    await zone('SIRET').fill('732 829 320 00075');
     await tiroir.getByRole('button', { name: 'Enregistrer' }).click();
-    await page.getByText("Le SIREN n'est pas valide").waitFor();
-    await zone('SIREN').fill('732 829 320');
+    await page.getByText("Le SIRET n'est pas valide").waitFor();
+    await zone('SIRET').fill('732 829 320 00074');
     await tiroir.getByRole('button', { name: 'Enregistrer' }).click();
     await page.getByText('fiche enregistrée').waitFor();
     assert.equal(await zone('SIREN').inputValue(), '732829320');

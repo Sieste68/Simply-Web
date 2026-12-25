@@ -5,7 +5,7 @@ export interface LigneCotisation {
   Quantite: number;
   PrixUnitaire: number;
   TauxTVA: number;
-  /** Activité cochée « Cotisation ouvrant droit à reçu fiscal ». */
+  /** Activité cochée « Ouvre droit à reçu fiscal ». */
   Cotisation: boolean;
 }
 
