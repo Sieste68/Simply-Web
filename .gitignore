@@ -12,3 +12,6 @@ _backup/
 
 # Caches de compilation TypeScript
 *.tsbuildinfo
+
+# Exports de données 4D pour la reprise (données sensibles, jamais dans le dépôt)
+export_data/
