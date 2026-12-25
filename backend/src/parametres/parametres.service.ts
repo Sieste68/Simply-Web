@@ -14,10 +14,10 @@ import {
 } from './parametres.regles';
 
 const XType = 'Configuration';
-const ASSOCIATION: CleFiche = { XNom: 'Association', XType };
-const FACTURATION: CleFiche = { XNom: 'Facturation', XType };
-const OPTIONS: CleFiche = { XNom: 'Options', XType };
-const LETTRES_TYPES: CleFiche = { XNom: 'Lettres types', XType };
+export const ASSOCIATION: CleFiche = { XNom: 'Association', XType };
+export const FACTURATION: CleFiche = { XNom: 'Facturation', XType };
+export const OPTIONS: CleFiche = { XNom: 'Options', XType };
+export const LETTRES_TYPES: CleFiche = { XNom: 'Lettres types', XType };
 /** Fiche des reçus fiscaux : ancien emplacement du numéro RNA. */
 export const RECUS_FISCAUX: CleFiche = { XNom: 'Reçus fiscaux', XType };
 
@@ -32,7 +32,7 @@ export type LettresTypes = Champs<ModifierLettresTypesDto>;
 /** SIREN : 9 premiers chiffres du SIRET, non enregistré. */
 export type Association = FicheAssociation & { SIREN: string };
 
-const ASSOCIATION_PAR_DEFAUT: FicheAssociation = {
+export const ASSOCIATION_PAR_DEFAUT: FicheAssociation = {
   Nom: '',
   Adresse1: '',
   Adresse2: '',
@@ -46,7 +46,7 @@ const ASSOCIATION_PAR_DEFAUT: FicheAssociation = {
   DroitLocal: false,
 };
 
-const FACTURATION_PAR_DEFAUT: Facturation = {
+export const FACTURATION_PAR_DEFAUT: Facturation = {
   Banque: '',
   IBAN: '',
   BIC: '',
@@ -61,7 +61,7 @@ const FACTURATION_PAR_DEFAUT: Facturation = {
   TauxTVADefaut: 20,
 };
 
-const OPTIONS_PAR_DEFAUT: Options = {
+export const OPTIONS_PAR_DEFAUT: Options = {
   DebutSaison: 1, // année civile, comme dans 4D
   DonActif: true,
   BureauActif: true,

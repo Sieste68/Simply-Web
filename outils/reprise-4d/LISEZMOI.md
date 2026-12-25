@@ -36,10 +36,11 @@ Méthodes 4D à copier dans le projet Simply Asso (4D 20.5), écrites le 25/12/2
 **Données sensibles** : l'export contient les réglages de l'association, dont le mot de passe de messagerie de la fiche
 Configuration. Le garder sur le poste, ne pas l'envoyer par e-mail, l'effacer une fois la reprise faite.
 
-## Non essayé
+## Points à surveiller
 
-Ces méthodes n'ont pas pu être compilées ni lancées ici (pas de 4D sur la machine de développement du web).
-Points à surveiller au premier essai : relecture des ensembles (`LOAD SET` sur un ensemble ancien), conversion des
+Écrites sans 4D sur la machine du web. Points à surveiller sur d'autres bases : relecture des ensembles (`LOAD SET` sur un ensemble ancien), conversion des
 images en PNG (`WRITE PICTURE FILE`), lecture de `XBlob` par ORDA.
 
-L'import côté Simply Asso Web (lecture de `xdata.json`) reste à écrire, avec le reste de la reprise des données.
+Essayées le 25/12/2026 sur la base de l'utilisateur : export complet (3 158 fiches), sans erreur.
+
+Import dans Simply Asso Web : Paramètres, **Reprise 4D** (administrateur, installation neuve), en choisissant le dossier `export-xdata`.

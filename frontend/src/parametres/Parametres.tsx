@@ -12,6 +12,7 @@ import { Licence } from './Licence';
 import { Messagerie } from './Messagerie';
 import { Options } from './Options';
 import { RecusFiscaux } from './RecusFiscaux';
+import { Reprise4D } from './Reprise4D';
 import { Sauvegardes } from './Sauvegardes';
 import { Securite } from './Securite';
 import { Version } from './Version';
@@ -106,6 +107,16 @@ export function Parametres({
             children: (
               <ZoneAdministrateur>
                 <Sauvegardes />
+              </ZoneAdministrateur>
+            ),
+          },
+          {
+            key: 'reprise',
+            label: 'Reprise 4D',
+            icon: ICONES.importer,
+            children: (
+              <ZoneAdministrateur>
+                <Reprise4D />
               </ZoneAdministrateur>
             ),
           },

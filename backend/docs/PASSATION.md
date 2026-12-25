@@ -479,6 +479,24 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   **toute nouvelle écriture datée doit l'appeler** dans sa transaction. Mouvements d'une facture datés dans un exercice clos : figés (`actualiserCaisse`).
 - Routes `GET /clotures`, `GET /clotures/apercu`, `POST /clotures` et `POST /clotures/:id/reouverture` (administrateur), `GET /clotures/:id/pdf`. Écran : Paramètres, Clôture.
 
+## Reprise des fiches XData de 4D (faite le 25/12/2026, `src/reprise`, `frontend/src/parametres/Reprise4D.tsx`)
+- Côté 4D : méthodes `Export_XData*` (`outils/reprise-4d`, voir son LISEZMOI) → dossier `export-xdata` (`xdata.json`, `images/`, `blobs/`). Essayées par l'utilisateur
+  le 25/12/2026 sur sa base (3 158 fiches). Dossier `export_data/` du projet ignoré par Git (données sensibles).
+- Décisions de l'utilisateur (25/12/2026) : **bouton administrateur** (Paramètres, Reprise 4D), **base neuve seulement**, fiches reprises en plus des réglages :
+  post-it, sceaux 4D, archives de suppression (pas les journaux).
+- Routes (administrateur, multipart « fichiers » = contenu du dossier choisi, `webkitdirectory`) : `POST /reprise/xdata/analyse` (aperçu, rien d'écrit),
+  `POST /reprise/xdata` (une transaction ; 409 si la base n'est pas neuve ou déjà reprise). Base neuve = aucun membre, activité, facture, devis, mouvement,
+  don, mandat, post-it ni archive ; trace XData « Reprise XData 4D » (`XType` « Sécurité ») : une seule reprise.
+- Conversion (`conversion-xdata.ts`, sans base, testée) : Configuration → Association (SIRET et n° de TVA contrôlés, sinon vides et signalés), Facturation
+  (`Windependant` → `293B`, `horsChampTVA` → `261`, moyen de paiement, assureur ; **banque, IBAN, BIC hors XData** : à saisir), Options (modules, post-it,
+  `news_delais` → délai), Messagerie (**jamais le mot de passe** ; connexion non sécurisée de 4D signalée) ; Logo (fichier PNG de l'export) ; lettres types (la plus
+  récente : `mailFacture`, `conditionsSpecifiques`, sans style ; les autres signalées) ; « Temps max identification » ; fiche `15380*03` → Reçus fiscaux (`btType1` à `btType19`
+  → types du web, `TYPES_4D` ; 4 et 16 sans équivalent exact, signalés ; droit à confirmer). Recopiés avec leur identifiant 4D : post-it (texte sans style, heure tirée de
+  `XTexteSup`), « Archivage Suppression » (`XType` « Membre », `XObjet` = `NomComplet` + `Origine4D`), « Checksum » (`XType` « Archive 4D »). Ignorés et comptés :
+  ensembles, clé RSA, compteurs, journaux, préférences de listes, licence 4D, Cerfa 13971, réglages techniques.
+- Tests : `conversion-xdata.spec.ts`, `test/reprise.e2e-spec.ts` ; parcours `outils/essais/parcours/reprise.mjs` (`EXPORT_XDATA=` dossier), essayé avec l'export réel.
+- Reste : reprise des **autres tables** de 4D (membres, factures, caisse, dons… : export 4D et import web à écrire).
+
 ## Clé des sceaux (faite le 22/12/2026, `src/sceaux`)
 - Demandée par l'utilisateur : clé **tirée au hasard**, créée **une seule fois**, jamais affichée ni remplacée, gardée **chiffrée dans la base**
   (fiche XData `XNom` « Clé des sceaux », `XType` « Sécurité » ; `XTexte` = 32 octets chiffrés avec `CLE_CHIFFREMENT`, `XDate` et `XAlpha` = activation).

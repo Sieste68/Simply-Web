@@ -8,7 +8,8 @@ import { FichesXDataService } from '../parametres/fiches-xdata.service';
 import { ModifierMessagerieDto } from './dto/modifier-messagerie.dto';
 
 /** Fiche XData séparée de la fiche Configuration de 4D. */
-const FICHE = { XNom: 'Messagerie', XType: 'Configuration' };
+export const FICHE_MESSAGERIE = { XNom: 'Messagerie', XType: 'Configuration' };
+const FICHE = FICHE_MESSAGERIE;
 
 /** Contenu de XObjet : MotDePasse y est chiffré. */
 type Reglages = Required<ModifierMessagerieDto>;

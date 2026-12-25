@@ -24,6 +24,9 @@ interface Confirmation {
 /** `NumeroRNA` : celui de Paramètres, Association (lu seulement ici, pour les reçus et le bureau). */
 type Fiche = Required<Saisie> & { Confirmation: Confirmation | null };
 
+/** Contenu de la fiche (reprise des données 4D). */
+export type FicheRecus = Fiche;
+
 export type RecusFiscaux = Fiche & {
   /** Ce qui empêche encore de délivrer un reçu ; vide : tout est prêt. */
   Manques: string[];
@@ -31,7 +34,7 @@ export type RecusFiscaux = Fiche & {
   Veille: Veille;
 };
 
-const PAR_DEFAUT: Fiche = {
+export const RECUS_PAR_DEFAUT: Fiche = {
   NumeroRNA: '',
   Pays: 'France',
   Objet: '',
@@ -74,7 +77,7 @@ export class RecusFiscauxService {
       this.veille.etat(),
     ]);
     const fiche = {
-      ...PAR_DEFAUT,
+      ...RECUS_PAR_DEFAUT,
       ...enregistre,
       NumeroRNA: association.NumeroRNA,
     };

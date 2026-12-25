@@ -5,7 +5,11 @@ import { PrismaService } from '../prisma/prisma.service';
 /** Délai appliqué si la fiche XData est absente. */
 export const DELAI_PAR_DEFAUT_MINUTES = 15;
 
-const FICHE = { XNom: 'Temps max identification', XType: 'Temps' };
+export const FICHE_INACTIVITE = {
+  XNom: 'Temps max identification',
+  XType: 'Temps',
+};
+const FICHE = FICHE_INACTIVITE;
 
 @Injectable()
 export class DelaiInactiviteService {
