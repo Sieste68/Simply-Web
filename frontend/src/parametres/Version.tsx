@@ -5,7 +5,7 @@ import { useAdministrateur } from '../connecte';
 import { ICONES } from '../icones';
 import { libelleIdentifiant, useLicence } from '../licence/licence';
 import { BoutonConditions } from '../licence/Conditions';
-import { ADRESSE_GUIDE } from '../guide';
+import { adresseGuide } from '../guide';
 import { OUVRIR_ASSISTANT } from '../assistant/suivi';
 
 export interface EtatVersion {
@@ -176,7 +176,7 @@ export function Version() {
       <Flex gap={8} wrap>
         <Button
           icon={ICONES.guide}
-          href={ADRESSE_GUIDE}
+          href={adresseGuide(administrateur)}
           target="_blank"
           rel="noopener"
         >

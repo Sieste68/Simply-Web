@@ -2,6 +2,9 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -78,6 +81,63 @@ describe('Administrateur (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     process.env.DATABASE_URL = ancienneUrl;
+  });
+
+  it("réserve l'édition complète du guide aux administrateurs, sans chemin détourné", async () => {
+    const dossier = mkdtempSync(join(tmpdir(), 'guide-complet-'));
+    mkdirSync(join(dossier, 'images'));
+    writeFileSync(join(dossier, 'index.html'), '<p>édition administrateur</p>');
+    writeFileSync(join(dossier, 'guide.css'), 'body{}');
+    writeFileSync(join(dossier, 'images', 'sauvegardes.png'), 'png');
+    writeFileSync(join(tmpdir(), 'hors-guide.html'), 'secret');
+    const ancien = process.env.DOSSIER_GUIDE_COMPLET;
+    process.env.DOSSIER_GUIDE_COMPLET = dossier;
+    try {
+      const { admin, simple } = await deuxUtilisateurs();
+      await http().get('/guide-complet/index.html').expect(401);
+      await http()
+        .get('/guide-complet/index.html')
+        .set('Cookie', simple.cookie)
+        .expect(403);
+      await http()
+        .get('/guide-complet/images/sauvegardes.png')
+        .set('Cookie', simple.cookie)
+        .expect(403);
+      const page = await http()
+        .get('/guide-complet/index.html')
+        .set('Cookie', admin.cookie)
+        .expect(200);
+      expect(page.headers['content-type']).toMatch(/^text\/html/);
+      expect(page.headers['cache-control']).toBe('private, no-cache');
+      expect(page.headers['content-security-policy']).toMatch(
+        /default-src 'none'/,
+      );
+      expect(page.text).toContain('édition administrateur');
+      await http()
+        .get('/guide-complet/guide.css')
+        .set('Cookie', admin.cookie)
+        .expect(200)
+        .expect('Content-Type', /^text\/css/);
+      await http()
+        .get('/guide-complet/images/sauvegardes.png')
+        .set('Cookie', admin.cookie)
+        .expect(200)
+        .expect('Content-Type', 'image/png');
+      // Noms hors de la liste admise ou fichier absent : 404, jamais un fichier hors du dossier
+      for (const chemin of [
+        '/guide-complet/..%2Fhors-guide.html',
+        '/guide-complet/images/..%2F..%2Fhors-guide.html',
+        '/guide-complet/absente.html',
+        '/guide-complet/index.js',
+        '/guide-complet/Index.html',
+      ]) {
+        await http().get(chemin).set('Cookie', admin.cookie).expect(404);
+      }
+    } finally {
+      process.env.DOSSIER_GUIDE_COMPLET = ancien;
+      rmSync(dossier, { recursive: true, force: true });
+      rmSync(join(tmpdir(), 'hors-guide.html'), { force: true });
+    }
   });
 
   it('le premier utilisateur est administrateur, les suivants non par défaut', async () => {

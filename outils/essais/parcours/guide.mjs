@@ -36,6 +36,8 @@ try {
   await page.getByRole('menuitem', { name: 'Paramètres' }).click();
   await page.getByRole('tab', { name: 'Version' }).click();
   guide = await ouvrir(page.getByRole('link', { name: /Guide d.utilisation/ }));
+  assert.match(guide.url(), /\/api\/guide-complet\/index\.html$/);
+  await guide.getByText('édition administrateur').first().waitFor();
   await guide.getByRole('link', { name: 'Membres', exact: true }).first().click();
   await guide.getByRole('heading', { name: 'Membres', level: 1 }).waitFor();
   // Ancre interne et lien vers une autre page
@@ -51,12 +53,12 @@ try {
   // Bouton « ? » : page du guide de la rubrique affichée
   const aide = page.getByRole('link', { name: 'Aide sur cette rubrique' });
   for (const [rubrique, adresse, titre] of [
-    ['Membres', /\/guide\/membres\.html$/, 'Membres'],
-    ['Activités', /\/guide\/activites\.html$/, 'Activités'],
-    ['Factures', /\/guide\/factures\.html$/, 'Factures'],
-    ['Caisse', /\/guide\/caisse\.html$/, 'Caisse'],
-    ['Utilisateurs', /\/guide\/parametres\.html#utilisateurs$/, 'Paramètres et utilisateurs'],
-    ['Paramètres', /\/guide\/parametres\.html$/, 'Paramètres et utilisateurs'],
+    ['Membres', /\/api\/guide-complet\/membres\.html$/, 'Membres'],
+    ['Activités', /\/api\/guide-complet\/activites\.html$/, 'Activités'],
+    ['Factures', /\/api\/guide-complet\/factures\.html$/, 'Factures'],
+    ['Caisse', /\/api\/guide-complet\/caisse\.html$/, 'Caisse'],
+    ['Utilisateurs', /\/api\/guide-complet\/parametres\.html#utilisateurs$/, 'Paramètres et utilisateurs'],
+    ['Paramètres', /\/api\/guide-complet\/parametres\.html$/, 'Paramètres et utilisateurs'],
   ]) {
     await page.getByRole('menuitem', { name: rubrique }).click();
     guide = await ouvrir(aide);
@@ -64,7 +66,7 @@ try {
     await guide.getByRole('heading', { name: titre, level: 1 }).waitFor();
     await guide.close();
   }
-  ok('bouton « ? » : page du guide de chaque rubrique');
+  ok('administrateur : bouton « ? » vers l’édition complète du guide, page de chaque rubrique');
 
   // Écran moyen (1 280 px) : toutes les rubriques tiennent encore, sans « … »
   // Toutes les options qui ajoutent une rubrique (Devis, Dons, Bureau) et les post-it
@@ -79,6 +81,44 @@ try {
   assert.ok(await aide.isVisible());
   await page.screenshot({ path: 'vues/guide-aide-1280.png' });
   ok('écran de 1 280 px : menu entier avec le bouton « ? »');
+
+  // Utilisateur simple : édition utilisateur, sans rien de réservé ; l'édition complète lui est refusée
+  await api('POST', '/utilisateurs', { Initiales: 'US', Nom: 'Simple', Prenom: 'Paul', Email: 'p@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
+  const ctx2 = await nav.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+  const page2 = await ctx2.newPage();
+  page2.on('pageerror', (e) => erreurs.push(e.message));
+  await page2.goto(base + '/');
+  await page2.evaluate(async () => { const r = await fetch('/api/connexion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ Initiales: 'US', MotDePasse: 'Secret-essai-2026!' }) }); if (!r.ok) throw new Error('connexion ' + r.status); });
+  await page2.reload();
+  await page2.getByRole('menuitem', { name: 'Membres' }).waitFor();
+  const aide2 = page2.getByRole('link', { name: 'Aide sur cette rubrique' });
+  for (const [rubrique, adresse] of [['Membres', /\/guide\/membres\.html$/], ['Paramètres', /\/guide\/parametres\.html$/]]) {
+    await page2.getByRole('menuitem', { name: rubrique }).click();
+    const [g] = await Promise.all([ctx2.waitForEvent('page'), aide2.click()]); await g.waitForLoadState();
+    assert.match(g.url(), adresse);
+    if (rubrique === 'Paramètres') {
+      await g.getByRole('heading', { name: 'Contrôle des sceaux', level: 2 }).waitFor();
+      for (const titre of ['Messagerie', 'Sauvegardes', 'Facturation', 'Qui modifie quoi']) assert.equal(await g.getByRole('heading', { name: titre, exact: true }).count(), 0, titre + ' absent');
+      assert.equal(await g.getByText('édition administrateur').count(), 0);
+      assert.equal(await g.getByRole('link', { name: 'Installation', exact: true }).count(), 0, 'pas de page Installation');
+    }
+    await g.close();
+  }
+  await page2.getByRole('menuitem', { name: 'Paramètres' }).click();
+  await page2.getByRole('tab', { name: 'Version' }).click();
+  assert.match(await page2.getByRole('link', { name: /Guide d.utilisation/ }).getAttribute('href'), /\/guide\/index\.html$/);
+  // Vite (parcours) répond par la page de l'application à une adresse inconnue : on juge sur le contenu
+  const refus = await page2.evaluate(async () => {
+    const complet = (await fetch('/api/guide-complet/index.html')).status;
+    const image = (await fetch('/guide/images/sauvegardes.png')).headers.get('content-type');
+    const installation = await (await fetch('/guide/installation.html')).text();
+    return [complet, image, /Installer Simply Asso Web/.test(installation)];
+  });
+  assert.equal(refus[0], 403, 'édition complète refusée');
+  assert.doesNotMatch(refus[1] ?? '', /image/, 'copie d’écran réservée absente');
+  assert.equal(refus[2], false, 'page Installation absente');
+  await ctx2.close();
+  ok('utilisateur simple : édition utilisateur sans passage réservé, édition complète refusée (' + refus.join(', ') + ')');
 
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');

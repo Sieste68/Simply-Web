@@ -4,7 +4,12 @@
 
 ### Je ne vois pas la rubrique Devis, Dons ou Bureau.
 
+<!-- administrateur -->
 Ces modules s'activent dans **Paramètres, Options** (administrateur). Désactiver un module masque la rubrique sans rien effacer.
+<!-- /administrateur -->
+<!-- utilisateur -->
+Ces modules sont activés par un administrateur. Désactiver un module masque la rubrique sans rien effacer.
+<!-- /utilisateur -->
 
 ### Comment corriger une facture déjà émise ?
 
@@ -23,12 +28,17 @@ caisse du don qui n'est pas encore **vérifié**. Voir [Dons et reçus fiscaux](
 
 ### Les e-mails ne partent pas.
 
+<!-- administrateur -->
 Dans **Paramètres, Messagerie**, cliquez sur **Envoyer un message d'essai** : le message d'erreur dit la cause probable
 (identifiant, mot de passe, serveur, port). Gmail exige un mot de passe d'application, Free le « SMTP authentifié ».
+<!-- /administrateur -->
+<!-- utilisateur -->
+La messagerie de l'association n'est sans doute pas réglée, ou plus valable : prévenez un administrateur.
+<!-- /utilisateur -->
 
 ### J'ai été déconnecté pendant une saisie.
 
-La déconnexion automatique intervient après une période sans activité (**Paramètres, Sécurité**). Pendant une saisie,
+La déconnexion automatique intervient après une période sans activité, choisie par un administrateur. Pendant une saisie,
 taper du texte compte comme une activité ; une fenêtre restée ouverte sans rien faire, non.
 
 ### J'ai oublié mon mot de passe.
@@ -41,15 +51,18 @@ un nouveau dans la rubrique **Utilisateurs**. Voir [Démarrer](demarrer.md#mot-d
 Non : saisissez plutôt une **date de sortie**. La fiche passe dans les « anciens membres » et son historique reste.
 La suppression efface définitivement ses informations. Voir [Membres](membres.md#supprimer-une-fiche).
 
+<!-- administrateur -->
 ### Comment savoir si une nouvelle version existe ?
 
 À la connexion, un administrateur est prévenu par un avis. **Paramètres, Version** indique la dernière version publiée et
 la marche à suivre. Faites une sauvegarde avant de mettre à jour.
 
+<!-- /administrateur -->
+
 ### Le logiciel est en lecture seule.
 
 La période d'essai est terminée sans licence : rien n'est perdu, mais rien ne peut plus être modifié. Un administrateur
-commande et saisit la licence dans **Paramètres, Licence** : voir [Licence et période d'essai](licence.md).
+commande et saisit la licence : voir [Licence et période d'essai](licence.md).
 
 ## Lexique
 

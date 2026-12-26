@@ -11,9 +11,16 @@ par exemple `https://nom-du-nas:8443`.
 
 > **Conseil** — Ajoutez cette adresse aux favoris de votre navigateur.
 
+<!-- administrateur -->
 Si le navigateur affiche un avertissement de sécurité la première fois, reportez-vous au
 [guide d'installation](INSTALLATION.md) : il explique pourquoi et comment continuer.
+<!-- /administrateur -->
+<!-- utilisateur -->
+Si le navigateur affiche un avertissement de sécurité la première fois, demandez à la personne qui l'a installé
+comment continuer.
+<!-- /utilisateur -->
 
+<!-- administrateur -->
 ## Créer le premier utilisateur
 
 À la toute première ouverture, aucun compte n'existe : l'écran **Premier utilisateur** demande de créer le vôtre.
@@ -58,6 +65,8 @@ Elle ne s'ouvre que pour les administrateurs :
 > - **La clé de chiffrement** : la personne qui a installé le logiciel doit ranger une copie du fichier
 >   `simplyasso.env` hors de l'appareil (voir le [guide d'installation](INSTALLATION.md)). Ne l'envoyez jamais par e-mail.
 
+<!-- /administrateur -->
+
 ## Se connecter
 
 Sur l'écran **Connexion**, saisissez vos **Initiales** et votre **Mot de passe**, puis cliquez sur **Se connecter**.
@@ -76,13 +85,19 @@ Sur l'écran **Connexion**, saisissez vos **Initiales** et votre **Mot de passe*
 3. Un code à 6 chiffres arrive à l'adresse e-mail de votre compte. Il est valable **10 minutes**.
 4. Saisissez le **Code reçu** et votre nouveau mot de passe, puis cliquez sur **Changer le mot de passe**.
 
-Cela demande que la messagerie de l'association soit réglée (**Paramètres, Messagerie**) et que votre compte
-ait une adresse e-mail. Sinon, demandez à un administrateur de changer votre mot de passe dans la rubrique **Utilisateurs**.
+Cela demande que la messagerie de l'association soit réglée et que votre compte ait une adresse e-mail. Sinon, demandez à un administrateur de changer votre mot de passe dans la rubrique **Utilisateurs**.
 
 ### Déconnexion automatique
 
+<!-- administrateur -->
 Sans activité pendant un certain temps, Simply Asso Web vous déconnecte : **15 minutes** au départ,
-délai réglable dans **Paramètres, Sécurité** (0 = jamais). Une saisie en cours compte comme une activité.
+délai réglable dans **Paramètres, Sécurité** (0 = jamais).
+<!-- /administrateur -->
+<!-- utilisateur -->
+Sans activité pendant un certain temps, Simply Asso Web vous déconnecte : **15 minutes** au départ,
+délai choisi par un administrateur.
+<!-- /utilisateur -->
+ Une saisie en cours compte comme une activité.
 Le délai vaut pour tous les onglets ouverts du navigateur.
 
 Pour quitter, cliquez sur **Se déconnecter**, en haut à droite.
@@ -103,7 +118,12 @@ Le menu en haut de l'écran donne accès aux rubriques :
 | **Utilisateurs** | Comptes des personnes qui utilisent le logiciel ([voir plus bas](#utilisateurs-et-administrateurs)). |
 | **Paramètres** | Réglages de l'association et du logiciel ([Paramètres](parametres.md)). |
 
+<!-- administrateur -->
 - **Devis**, **Dons** et **Bureau** n'apparaissent que si le module est activé dans **Paramètres, Options**.
+<!-- /administrateur -->
+<!-- utilisateur -->
+- **Devis**, **Dons** et **Bureau** n'apparaissent que si un administrateur a activé le module.
+<!-- /utilisateur -->
 - Sur un téléphone, les rubriques sont sous le bouton **Menu**.
 - La punaise, en haut à droite, ouvre les **post-it** : des notes partagées entre les utilisateurs
   (si le module est activé ; voir [Post-it](postit.md)).
@@ -119,11 +139,22 @@ Les utilisateurs et les membres sont deux listes séparées : un utilisateur n'a
 
 Un compte est **administrateur** ou non :
 
+<!-- administrateur -->
 - le premier utilisateur l'est toujours ; les suivants ne le sont pas, sauf si la case **Administrateur** est cochée ;
 - il reste toujours au moins un administrateur ;
 - le rôle se donne ou se retire dans la fiche de l'utilisateur (rubrique **Utilisateurs**) et vaut aussitôt ;
 - chacun peut modifier sa propre fiche et son mot de passe.
+<!-- /administrateur -->
+<!-- utilisateur -->
+- un administrateur règle le logiciel, gère les comptes et veille à la sécurité des données ;
+- tout utilisateur tient les membres, les activités, les devis et factures, la caisse, les dons et le bureau ;
+- chacun peut modifier sa propre fiche et son mot de passe.
 
+La rubrique **Utilisateurs** montre qui est administrateur (étiquette **Administrateur**) : adressez-vous à l'un d'eux
+pour un réglage, un nouveau compte ou un mot de passe perdu.
+<!-- /utilisateur -->
+
+<!-- administrateur -->
 ### Qui peut faire quoi
 
 | Tout utilisateur | Administrateur seulement |
@@ -140,6 +171,7 @@ Un compte est **administrateur** ou non :
 > **Conseil** — Gardez au moins **deux** administrateurs (par exemple le président et le trésorier) : si l'un est absent
 > ou oublie son mot de passe, l'autre peut agir. Les autres membres de l'équipe n'ont pas besoin de ce rôle pour le travail
 > de tous les jours.
+<!-- /administrateur -->
 
 ## Période d'essai et licence
 

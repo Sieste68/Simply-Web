@@ -180,7 +180,7 @@ export function Cadre({
             <Button
               type="text"
               icon={ICONES.aide}
-              href={adresseAide(rubrique)}
+              href={adresseAide(rubrique, utilisateur.Administrateur)}
               target="_blank"
               rel="noopener"
               aria-label="Aide sur cette rubrique"

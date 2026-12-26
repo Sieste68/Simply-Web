@@ -17,6 +17,8 @@ mkdir -p "$F"
 cp -R "$S/src" "$S/index.html" "$S/package.json" "$S/tsconfig.json" "$S/vite.config.ts" "$F/"
 # Guide d'utilisation construit dans la copie (servi par Vite sous /guide/)
 rm -rf "$F/public" && node "$S/guide/construire.mjs" --sortie "$F/public/guide" >/dev/null
+# Édition complète du guide, servie par le serveur aux administrateurs (/api/guide-complet/)
+node "$S/guide/construire.mjs" --complet --sortie "$W.guide-complet" >/dev/null
 # Dossier de travail neuf : fichiers, sauvegardes, captures ; le script tourne dedans
 rm -rf "$W" && mkdir -p "$W/fichiers" "$W/sauvegardes" "$W/vues"
 ln -s "$ICI/node_modules" "$W/node_modules"
@@ -28,7 +30,7 @@ trap 'kill $P1 $P2 2>/dev/null; docker stop simplyweb-nav-jetable >/dev/null' EX
 export DATABASE_URL=postgresql://postgres:jetable@127.0.0.1:55440/simplyweb_test
 for i in $(seq 200); do docker exec simplyweb-nav-jetable pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 0.2; done
 (cd "$B" && npx --no-install prisma migrate deploy | tail -1)
-(cd "$B" && exec env DOSSIER_FICHIERS="$W/fichiers" DOSSIER_SAUVEGARDES="$W/sauvegardes" CLE_CHIFFREMENT="$(openssl rand -base64 32)" PORT=34872 "$@" node "$TRAVAIL/serveur/dist/main.js") > "$W/serveur.log" 2>&1 & P1=$!
+(cd "$B" && exec env DOSSIER_FICHIERS="$W/fichiers" DOSSIER_SAUVEGARDES="$W/sauvegardes" CLE_CHIFFREMENT="$(openssl rand -base64 32)" DOSSIER_GUIDE_COMPLET="$W.guide-complet" PORT=34872 "$@" node "$TRAVAIL/serveur/dist/main.js") > "$W/serveur.log" 2>&1 & P1=$!
 (cd "$F" && SERVEUR_API=http://localhost:34872 exec node node_modules/vite/bin/vite.js --port 5199 --strictPort) > "$W/vite.log" 2>&1 & P2=$!
 for i in $(seq 150); do curl -sf -o /dev/null localhost:5199/api/premier-utilisateur && break; sleep 0.1; done
 (cd "$W" && node "$SCRIPT"); code=$?

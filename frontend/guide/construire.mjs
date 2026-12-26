@@ -3,9 +3,16 @@
 // Le même dossier se dépose tel quel sur le site de QualiSoft : liens relatifs, aucun script,
 // rien de chargé depuis Internet.
 //
-//   node guide/construire.mjs                  → public/guide, version VITE_VERSION (sinon « dev »)
+// Deux éditions, tirées des mêmes pages (décision du 26/12/2026) :
+//   - utilisateur (par défaut) : sans rien de réservé aux administrateurs ; lisible sans connexion, publiée sur le site ;
+//   - complète (--complet) : tout, servie par le serveur aux seuls administrateurs connectés (/api/guide-complet/).
+// Dans les pages : « <!-- administrateur --> … <!-- /administrateur --> » n'est que dans l'édition complète,
+// « <!-- utilisateur --> … <!-- /utilisateur --> » que dans l'édition utilisateur ; page entière : `administrateur: true`.
+//
+//   node guide/construire.mjs                  → public/guide (édition utilisateur), version VITE_VERSION (sinon « dev »)
+//   node guide/construire.mjs --complet        → guide-complet (édition complète, hors de public : jamais servie sans contrôle)
 //   VITE_VERSION=0.9.0 node guide/construire.mjs --site --sortie /chemin/du/site/guide
-// --site : version publique (site de QualiSoft), sans les pages marquées « interne ».
+// --site : édition utilisateur pour le site de QualiSoft, sans les pages marquées « interne ».
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,13 +20,24 @@ import { Marked } from 'marked';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const argSortie = process.argv.indexOf('--sortie');
-const SORTIE = argSortie > 0 ? process.argv[argSortie + 1] : join(ICI, '..', 'public', 'guide');
-const VERSION = process.env.VITE_VERSION || 'dev';
+const COMPLET = process.argv.includes('--complet');
 const SITE = process.argv.includes('--site');
+if (COMPLET && SITE) {
+  console.error('--site et --complet ne vont pas ensemble : le site ne reçoit que l’édition utilisateur');
+  process.exit(1);
+}
+const SORTIE =
+  argSortie > 0
+    ? process.argv[argSortie + 1]
+    : COMPLET
+      ? join(ICI, '..', 'guide-complet')
+      : join(ICI, '..', 'public', 'guide');
+const VERSION = process.env.VITE_VERSION || 'dev';
 
 /**
  * Pages dans l'ordre du sommaire ; une page sans fichier est simplement absente.
  * `interne` : dans le guide du logiciel seulement, pas sur le site public.
+ * `administrateur` : dans l'édition complète seulement.
  */
 const PAGES = [
   { nom: 'index', titre: 'Sommaire', source: join(ICI, 'pages', 'index.md') },
@@ -36,15 +54,30 @@ const PAGES = [
   { nom: 'licence', titre: "Licence et période d'essai", source: join(ICI, 'pages', 'licence.md') },
   { nom: 'securite', titre: 'Sécurité des données', source: join(ICI, 'pages', 'securite.md') },
   // Migration faite par l'éditeur (décision du 26/12/2026) : pas sur le site public
-  { nom: 'reprise', titre: 'Venir de Simply Asso 4D', source: join(ICI, 'pages', 'reprise.md'), interne: true },
+  { nom: 'reprise', titre: 'Venir de Simply Asso 4D', source: join(ICI, 'pages', 'reprise.md'), interne: true, administrateur: true },
   { nom: 'questions', titre: 'Questions fréquentes', source: join(ICI, 'pages', 'questions.md') },
   // Guide d'installation : dossier « installation » du dépôt (copié aussi dans l'image Docker)
   {
     nom: 'installation',
     titre: 'Installation',
     source: join(ICI, '..', '..', 'installation', 'INSTALLATION.md'),
+    administrateur: true,
   },
-].filter((p) => existsSync(p.source) && !(SITE && p.interne));
+].filter((p) => existsSync(p.source) && !(SITE && p.interne) && !(p.administrateur && !COMPLET));
+
+/** Garde ou retire les passages réservés à une édition ; un repère mal fermé fait échouer la construction. */
+function selonEdition(source, fichier) {
+  const garder = { administrateur: COMPLET, utilisateur: !COMPLET };
+  const resultat = source.replace(
+    /<!-- (administrateur|utilisateur) -->\n?([\s\S]*?)<!-- \/\1 -->\n?/g,
+    (_, edition, contenu) => (garder[edition] ? contenu : ''),
+  );
+  if (/<!-- \/?(administrateur|utilisateur) -->/.test(resultat)) {
+    console.error(`Repère d'édition mal fermé dans ${fichier}`);
+    process.exit(1);
+  }
+  return resultat;
+}
 
 const NOMS = new Set(PAGES.map((p) => p.nom));
 
@@ -163,7 +196,7 @@ function page({ nom, titre }, html, titres, rang) {
 </head>
 <body>
   <header class="entete">
-    <a class="marque" href="index.html">Simply Asso Web <span>Guide d'utilisation</span></a>
+    <a class="marque" href="index.html">Simply Asso Web <span>Guide d'utilisation${COMPLET ? ' · édition administrateur' : ''}</span></a>
     <span class="version">Version ${echapper(VERSION)}</span>
   </header>
   <div class="cadre">
@@ -191,12 +224,19 @@ ${html}
 rmSync(SORTIE, { recursive: true, force: true });
 mkdirSync(SORTIE, { recursive: true });
 cpSync(join(ICI, 'guide.css'), join(SORTIE, 'guide.css'));
-if (existsSync(join(ICI, 'images'))) cpSync(join(ICI, 'images'), join(SORTIE, 'images'), { recursive: true });
 
 PAGES.forEach((p, rang) => {
-  const { html, titres } = transformer(sansPagesAbsentes(readFileSync(p.source, 'utf8')));
+  const { html, titres } = transformer(sansPagesAbsentes(selonEdition(readFileSync(p.source, 'utf8'), p.source)));
   writeFileSync(join(SORTIE, `${p.nom}.html`), page(p, html, titres, rang));
 });
+
+// Seules les images citées par les pages : une copie d'écran réservée n'est jamais dans l'édition utilisateur
+mkdirSync(join(SORTIE, 'images'), { recursive: true });
+for (const p of PAGES) {
+  for (const [, src] of readFileSync(join(SORTIE, `${p.nom}.html`), 'utf8').matchAll(/<img src="images\/([^"/]+)"/g)) {
+    if (existsSync(join(ICI, 'images', src))) cpSync(join(ICI, 'images', src), join(SORTIE, 'images', src));
+  }
+}
 
 // Contrôle : chaque lien interne mène à une page et à une ancre qui existent (sinon la construction échoue)
 const lues = new Map(PAGES.map((p) => [`${p.nom}.html`, readFileSync(join(SORTIE, `${p.nom}.html`), 'utf8')]));
@@ -221,4 +261,4 @@ if (casses.length) {
   process.exit(1);
 }
 
-console.log(`Guide${SITE ? ' (site public)' : ''} : ${PAGES.length} pages, version ${VERSION}, dans ${SORTIE}`);
+console.log(`Guide${COMPLET ? ' (édition complète)' : SITE ? ' (site public)' : ''} : ${PAGES.length} pages, version ${VERSION}, dans ${SORTIE}`);

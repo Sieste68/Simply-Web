@@ -38,6 +38,7 @@ ENV NODE_ENV=production \
     TZ=Europe/Paris \
     PORT=3000 \
     DOSSIER_INTERFACE=/app/interface \
+    DOSSIER_GUIDE_COMPLET=/app/guide-complet \
     DOSSIER_FICHIERS=/donnees/fichiers \
     DOSSIER_SAUVEGARDES=/sauvegardes \
     FICHIER_ENV=/config/app/simplyasso.env \
@@ -51,6 +52,8 @@ COPY --from=serveur /src/backend/prisma ./prisma
 COPY --from=serveur /src/backend/package.json ./
 COPY docker/prisma.config.mjs ./
 COPY --from=interface /src/frontend/dist ./interface
+# Édition complète du guide : hors de l'interface, servie par le serveur aux seuls administrateurs
+COPY --from=interface /src/frontend/guide-complet ./guide-complet
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/simplyasso
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

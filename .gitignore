@@ -12,6 +12,7 @@ _backup/
 
 # Guide d'utilisation construit (sources : frontend/guide)
 frontend/public/guide/
+frontend/guide-complet/
 
 # Caches de compilation TypeScript
 *.tsbuildinfo

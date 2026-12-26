@@ -5,8 +5,14 @@ Cette page explique l'essai, la commande et la saisie de la licence, et ce qui s
 
 ## Conditions d'utilisation
 
+<!-- administrateur -->
 Elles s'affichent à la création du premier utilisateur et doivent être acceptées au nom de l'association
-(voir [Démarrer](demarrer.md#creer-le-premier-utilisateur)). On peut les relire à tout moment : **Paramètres, Version**,
+(voir [Démarrer](demarrer.md#creer-le-premier-utilisateur)).
+<!-- /administrateur -->
+<!-- utilisateur -->
+Elles ont été acceptées au nom de l'association à la mise en service du logiciel.
+<!-- /utilisateur -->
+On peut les relire à tout moment : **Paramètres, Version**,
 bouton **Conditions d'utilisation**, avec la date et le nom de la personne qui les a acceptées.
 
 ## La période d'essai
@@ -22,11 +28,17 @@ Rien n'est perdu ni effacé. On peut toujours :
 
 - se connecter et consulter les fiches ;
 - imprimer et télécharger les PDF, envoyer par e-mail les documents déjà émis ;
+<!-- administrateur -->
 - faire et restaurer des sauvegardes ;
 - régler les paramètres et saisir la licence.
+<!-- /administrateur -->
 
 Seules les **saisies** (membres, factures, caisse, dons…) sont refusées, jusqu'à la saisie de la licence.
+<!-- utilisateur -->
+Prévenez un administrateur : c'est lui qui commande et saisit la licence.
+<!-- /utilisateur -->
 
+<!-- administrateur -->
 ## Commander la licence
 
 > **Réservé aux administrateurs** — Commander et saisir la licence. Les autres utilisateurs voient l'état de la licence dans
@@ -51,14 +63,18 @@ Un administrateur :
 - **Gardez la clé** avec la clé de chiffrement (voir [Sécurité des données](securite.md#la-cle-de-chiffrement)) :
   elle resservira en cas de réinstallation.
 
+<!-- /administrateur -->
+
 ## Une licence par série de versions
 
 Une licence achetée pour les versions 0.x vaut pour **toutes les mises à jour 0.x**, sans limite de durée.
 Le passage à une nouvelle série (1.x) demandera une nouvelle licence ; la version installée continue de fonctionner
 tant qu'on ne la change pas.
 
+<!-- administrateur -->
 ## Sauvegardes et déménagement
 
 La licence et la date de début de l'essai suivent la base : une restauration les garde, et l'essai ne recommence
 jamais en arrière. Une installation entièrement neuve, sans restauration, recommence un essai de 60 jours :
 saisissez-y la même clé.
+<!-- /administrateur -->

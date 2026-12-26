@@ -19,3 +19,6 @@ installation
 # Sauf le guide d'installation, repris dans le guide d'utilisation
 !installation/INSTALLATION.md
 outils
+# Guides construits sur place (npm run build)
+frontend/public/guide
+frontend/guide-complet

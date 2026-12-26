@@ -9,6 +9,7 @@ import { AppController } from './app.controller';
 import { PostItModule } from './post-it/post-it.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { VersionController } from './version/version.controller';
+import { GuideCompletController } from './guide/guide-complet.controller';
 import { VersionService } from './version/version.service';
 import { AppService } from './app.service';
 import { AdministrationPolicy } from './securite/administration.policy';
@@ -80,7 +81,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     AssistantModule,
     LicenceModule,
   ],
-  controllers: [AppController, VersionController],
+  controllers: [AppController, VersionController, GuideCompletController],
   providers: [
     AppService,
     AdministrationPolicy,

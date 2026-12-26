@@ -1,5 +1,6 @@
 # Paramètres et utilisateurs
 
+<!-- administrateur -->
 La rubrique **Paramètres** réunit les réglages de l'association et du logiciel, en onglets. Tout utilisateur peut les
 consulter ; presque tous ne se modifient que par un **administrateur**. Pour les autres, ils sont grisés, avec le bandeau
 « Réservé aux administrateurs : vous pouvez consulter, pas modifier ».
@@ -96,26 +97,65 @@ de délivrer des reçus. Un bandeau dit si les reçus peuvent être délivrés o
 **Déconnexion automatique après une période d'inactivité** : 15 minutes au départ ; 0 = jamais (déconseillé :
 un poste laissé sans surveillance donne accès aux données des membres).
 
+<!-- /administrateur -->
+<!-- utilisateur -->
+La rubrique **Paramètres** réunit les réglages de l'association et du logiciel. Ils sont faits par les **administrateurs** :
+vous pouvez les consulter (onglets grisés, avec le bandeau « Réservé aux administrateurs : vous pouvez consulter,
+pas modifier »), et vous servir des onglets ci-dessous.
+
+<!-- /utilisateur -->
+<!-- administrateur -->
 ## Contrôle des sceaux, Clôture, Sauvegardes
 
 Voir [Sécurité des données](securite.md).
 
+<!-- /administrateur -->
+<!-- utilisateur -->
+## Contrôle des sceaux
+
+**Paramètres, Contrôle des sceaux** vérifie que les pièces comptables n'ont pas été modifiées hors du logiciel, et
+vérifie le code de contrôle d'une liste imprimée : voir [Sécurité des données](securite.md#sceaux-et-controle).
+
+## Clôture
+
+**Paramètres, Clôture** montre les exercices et leur état : voir [Sécurité des données](securite.md#cloture-des-exercices).
+
+<!-- /utilisateur -->
 ## Licence
 
+<!-- administrateur -->
 État de la licence (période d'essai, licence accordée, lecture seule), commande et saisie de la clé :
 voir le chapitre [Licence et période d'essai](licence.md).
+<!-- /administrateur -->
+<!-- utilisateur -->
+État de la licence (période d'essai, licence accordée, lecture seule) : voir le chapitre
+[Licence et période d'essai](licence.md).
+<!-- /utilisateur -->
+
 
 ## Version
 
+<!-- administrateur -->
 Numéro de la version installée ; pour les administrateurs, la dernière version publiée et la marche à suivre pour
 mettre à jour. On y trouve aussi les **conditions d'utilisation**, ce **guide d'utilisation** et, pour les administrateurs,
 le bouton **Relancer l'assistant**.
+<!-- /administrateur -->
+<!-- utilisateur -->
+Numéro de la version installée, **conditions d'utilisation** et ce **guide d'utilisation**.
+<!-- /utilisateur -->
+
 
 ## Utilisateurs
 
+<!-- administrateur -->
 > **Réservé aux administrateurs** — Créer, modifier ou supprimer le compte d'un autre utilisateur.
 
 La rubrique **Utilisateurs** liste les comptes. Un administrateur crée un compte (initiales, nom, prénom, e-mail,
 mot de passe, case **Administrateur**), le modifie ou le supprime. Chacun peut modifier sa fiche et son mot de passe.
 Changer un mot de passe ferme les autres sessions de la personne. Voir aussi
 [Démarrer](demarrer.md#utilisateurs-et-administrateurs).
+<!-- /administrateur -->
+<!-- utilisateur -->
+Dans la rubrique **Utilisateurs**, vous pouvez modifier votre fiche (nom, prénom, e-mail) et votre mot de passe.
+Changer de mot de passe ferme vos autres sessions. Un nouveau compte se demande à un administrateur.
+<!-- /utilisateur -->

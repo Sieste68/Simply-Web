@@ -4,9 +4,9 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "node guide/construire.mjs && vite",
-    "build": "node guide/construire.mjs && tsc --noEmit && vite build",
-    "guide": "node guide/construire.mjs",
+    "dev": "npm run guide && vite",
+    "build": "npm run guide && tsc --noEmit && vite build",
+    "guide": "node guide/construire.mjs && node guide/construire.mjs --complet",
     "format": "prettier --write src"
   },
   "dependencies": {

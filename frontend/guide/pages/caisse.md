@@ -59,9 +59,16 @@ ou réunir `ACHAT` et `ACHATS`). Le renommage s'applique à tous les mouvements,
 
 ## Solde de départ
 
+<!-- administrateur -->
 Pour que la caisse affiche un solde, saisissez une seule fois le **solde de départ** et sa date dans
 **Paramètres, Facturation** (section « Solde de départ de la caisse »), par exemple le total de vos comptes
-et de vos espèces au premier jour d'utilisation. Le solde affiché = solde de départ + recettes − dépenses depuis cette date.
+et de vos espèces au premier jour d'utilisation.
+<!-- /administrateur -->
+<!-- utilisateur -->
+Pour que la caisse affiche un solde, un administrateur saisit une seule fois le **solde de départ** et sa date,
+par exemple le total des comptes et des espèces au premier jour d'utilisation.
+<!-- /utilisateur -->
+ Le solde affiché = solde de départ + recettes − dépenses depuis cette date.
 
 ## Imprimer et exporter
 

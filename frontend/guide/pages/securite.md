@@ -1,10 +1,17 @@
 # Sécurité des données
 
+<!-- administrateur -->
 Cette page explique comment Simply Asso Web protège les données de l'association : sauvegardes chiffrées,
 restauration, sceaux des pièces comptables, empreinte imprimée et clôture des exercices.
 Ces réglages sont dans **Paramètres** et réservés aux administrateurs, sauf le contrôle des sceaux et la vérification
 d'une empreinte imprimée, ouverts à tous.
+<!-- /administrateur -->
+<!-- utilisateur -->
+Cette page explique comment vérifier que les pièces comptables n'ont pas été modifiées, et ce que change la clôture
+d'un exercice. Les sauvegardes sont faites chaque jour et gérées par les administrateurs.
+<!-- /utilisateur -->
 
+<!-- administrateur -->
 ## La clé de chiffrement
 
 À l'installation, le logiciel crée une **clé de chiffrement** propre à l'association, rangée dans le fichier
@@ -54,6 +61,8 @@ Avant de remplacer quoi que ce soit, le logiciel fait une **sauvegarde de sécur
 Pendant l'opération, les autres utilisateurs voient « restauration en cours » ; ensuite, tout le monde se reconnecte.
 Une restauration sert aussi à **déménager** une installation vers un autre appareil.
 
+<!-- /administrateur -->
+
 ## Sceaux et contrôle
 
 Chaque **facture émise**, chaque **mouvement de caisse vérifié** et chaque **reçu fiscal** reçoit un **sceau** : une
@@ -61,8 +70,10 @@ empreinte calculée sur son contenu, son PDF et le sceau de la pièce précéden
 (directement dans la base) devient détectable.
 
 - **Paramètres, Contrôle des sceaux** recalcule tous les sceaux et signale toute pièce modifiée, manquante ou en double.
+<!-- administrateur -->
 - **Clé des sceaux** : un administrateur la crée une seule fois (**Créer la clé des sceaux**). Les sceaux sont alors
   calculés avec une clé secrète, gardée chiffrée : il devient beaucoup plus difficile de refaire un sceau frauduleux.
+<!-- /administrateur -->
 
 ![Paramètres, Contrôle des sceaux](images/controle-sceaux.png)
 
@@ -80,6 +91,7 @@ contrôle des sceaux ne signale rien, toutes les pièces jusqu'à celle-là sont
 
 ## Clôture des exercices
 
+<!-- administrateur -->
 > **Réservé aux administrateurs** — Clôturer et rouvrir. Tout utilisateur voit la liste des exercices et leur état.
 
 Un **exercice** correspond à une saison de gestion (voir **Paramètres, Options**). Une fois terminé, un administrateur
@@ -90,3 +102,9 @@ le **clôture** dans **Paramètres, Clôture** :
 - ensuite, plus aucun mouvement de caisse, règlement ou don ne peut être daté dans cet exercice.
 
 **Rouvrir** un exercice reste possible pour un administrateur, avec un **Motif** obligatoire, gardé dans la trace.
+<!-- /administrateur -->
+<!-- utilisateur -->
+Un **exercice** correspond à une saison de gestion. Une fois l'exercice terminé, un administrateur le **clôture** :
+ensuite, plus aucun mouvement de caisse, règlement ou don ne peut être daté dans cet exercice. **Paramètres, Clôture**
+montre les exercices et leur état.
+<!-- /utilisateur -->
