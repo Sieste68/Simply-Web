@@ -10,6 +10,7 @@ export const ICONES = {
   absent: <Icones.CloseOutlined aria-hidden />,
   adresse: <Icones.HomeOutlined aria-hidden />,
   afficher: <Icones.EyeOutlined aria-hidden />,
+  aide: <Icones.QuestionCircleOutlined aria-hidden />,
   annuler: <Icones.StopOutlined aria-hidden />,
   bureau: <Icones.SolutionOutlined aria-hidden />,
   guide: <Icones.ReadOutlined aria-hidden />,

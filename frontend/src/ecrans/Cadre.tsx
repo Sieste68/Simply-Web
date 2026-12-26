@@ -21,6 +21,7 @@ import { useLicence } from '../licence/licence';
 import { Connecte } from '../connecte';
 import type { Utilisateur } from '../types';
 import { differe } from '../differe';
+import { adresseAide } from '../guide';
 
 // Rubriques chargées à leur première ouverture : la page d'accueil se charge plus vite
 const ListeActivites = differe(() =>
@@ -175,6 +176,16 @@ export function Cadre({
                 {utilisateur.Prenom} {utilisateur.Nom}
               </Typography.Text>
             )}
+            {/* Aide : page du guide d'utilisation de la rubrique affichée */}
+            <Button
+              type="text"
+              icon={ICONES.aide}
+              href={adresseAide(rubrique)}
+              target="_blank"
+              rel="noopener"
+              aria-label="Aide sur cette rubrique"
+              title="Aide sur cette rubrique (guide d’utilisation)"
+            />
             <Button
               type="text"
               icon={ICONES.deconnexion}

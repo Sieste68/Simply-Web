@@ -1,4 +1,4 @@
-// Guide d'utilisation : lien de l'écran de connexion (sans être connecté), bouton de Paramètres, Version, pages et liens entre elles.
+// Guide d'utilisation : lien de l'écran de connexion (sans être connecté), bouton de Paramètres, Version, bouton « ? » de chaque rubrique, pages et liens entre elles.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 const base = 'http://localhost:5199';
@@ -47,6 +47,38 @@ try {
   await guide.getByRole('heading', { name: 'Installer Simply Asso Web', level: 1 }).waitFor();
   await guide.close();
   ok('bouton « Guide d’utilisation » de Paramètres, Version ; pages, ancres et liens entre pages');
+
+  // Bouton « ? » : page du guide de la rubrique affichée
+  const aide = page.getByRole('link', { name: 'Aide sur cette rubrique' });
+  for (const [rubrique, adresse, titre] of [
+    ['Membres', /\/guide\/membres\.html$/, 'Membres'],
+    ['Activités', /\/guide\/activites\.html$/, 'Activités'],
+    ['Factures', /\/guide\/factures\.html$/, 'Factures'],
+    ['Caisse', /\/guide\/caisse\.html$/, 'Caisse'],
+    ['Utilisateurs', /\/guide\/parametres\.html#utilisateurs$/, 'Paramètres et utilisateurs'],
+    ['Paramètres', /\/guide\/parametres\.html$/, 'Paramètres et utilisateurs'],
+  ]) {
+    await page.getByRole('menuitem', { name: rubrique }).click();
+    guide = await ouvrir(aide);
+    assert.match(guide.url(), adresse);
+    await guide.getByRole('heading', { name: titre, level: 1 }).waitFor();
+    await guide.close();
+  }
+  ok('bouton « ? » : page du guide de chaque rubrique');
+
+  // Écran moyen (1 280 px) : toutes les rubriques tiennent encore, sans « … »
+  // Toutes les options qui ajoutent une rubrique (Devis, Dons, Bureau) et les post-it
+  await api('PUT', '/parametres/options', { ...(await api('GET', '/parametres/options')), DevisActif: true, DonActif: true, BureauActif: true, PostItActifs: true, PostItAuDemarrage: false });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await page.getByRole('menuitem', { name: 'Bureau' }).waitFor();
+  for (const r of ['Membres', 'Activités', 'Devis', 'Factures', 'Caisse', 'Dons', 'Bureau', 'Utilisateurs', 'Paramètres']) {
+    assert.ok(await page.getByRole('menuitem', { name: r }).isVisible(), r + ' visible');
+  }
+  assert.equal(await page.locator('.ant-menu-overflow-item-rest').filter({ visible: true }).count(), 0);
+  assert.ok(await aide.isVisible());
+  await page.screenshot({ path: 'vues/guide-aide-1280.png' });
+  ok('écran de 1 280 px : menu entier avec le bouton « ? »');
 
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');

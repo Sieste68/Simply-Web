@@ -183,7 +183,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   **Étape 3 faite** (26/12/2026) : 19 copies d'écran (`frontend/guide/images`, 1,6 Mo, PNG 1280 × 800) faites sur une **base fictive** (association « des Tilleuls », membres
   inventés, adresses `@exemple.fr`) par le parcours `captures-guide.mjs` ; **à refaire après un changement d'écran** : `bash outils/essais/compiler.sh` puis
   `bash outils/essais/parcours/captures-guide.sh` (les recopie dans `frontend/guide/images`, à relire avant de commiter). Images cliquables (taille réelle) ; une image absente
-  fait aussi échouer la construction. Reste : boutons « ? » par rubrique. Parcours `guide.mjs`.
+  fait aussi échouer la construction. Bouton « ? » de l'en-tête (fait le 26/12/2026) : page du guide de la rubrique affichée (`adresseAide`, table `PAGES_RUBRIQUES` de `frontend/src/guide.ts` ; Utilisateurs → `parametres.html#utilisateurs`). Parcours `guide.mjs` (y compris le menu entier à 1 280 px).
 - Parcours navigateur (Playwright) rangés le 25/12/2026 dans `outils/essais/parcours` (lanceur jetable `lancer.sh`), avec la vérification complète (`outils/essais/verifier.sh`),
   les e2e par motif, le contrôle des secrets avant commit et la validation Factur-X : voir `outils/essais/LISEZMOI.md`. Hors de l'image Docker.
 

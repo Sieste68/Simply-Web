@@ -106,6 +106,7 @@ Le menu en haut de l'écran donne accès aux rubriques :
 - Sur un téléphone, les rubriques sont sous le bouton **Menu**.
 - La punaise, en haut à droite, ouvre les **post-it** : des notes partagées entre les utilisateurs
   (si le module est activé ; voir [Post-it](postit.md)).
+- Le point d'interrogation, à côté, ouvre dans un nouvel onglet la page de ce guide qui décrit la rubrique affichée.
 
 > Quand une nouvelle version vient d'être installée pendant que le logiciel était ouvert, un avis
 > **Nouvelle version installée** apparaît en bas à gauche : cliquez sur **Recharger**.
