@@ -126,6 +126,5 @@ Un compte est **administrateur** ou non :
 
 ## Période d'essai et licence
 
-Après l'installation, Simply Asso Web fonctionne en **période d'essai**. La licence se commande depuis
-**Paramètres, Licence**. Une fois l'essai terminé sans licence, le logiciel passe en **lecture seule** :
-tout reste consultable, rien ne peut plus être modifié. Les données ne sont jamais effacées.
+Après l'installation, Simply Asso Web fonctionne **60 jours** en période d'essai, puis passe en lecture seule
+sans licence. Voir le chapitre [Licence et période d'essai](licence.md).

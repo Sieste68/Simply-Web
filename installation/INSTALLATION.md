@@ -161,7 +161,7 @@ puis **Continuer vers le site** (ou **Accepter le risque et poursuivre**). Ce n'
 navigateur.
 
 Ajoutez la page aux favoris, puis **créez le premier utilisateur**. Lisez les conditions d'utilisation affichées
-sous le formulaire et cochez la case pour les accepter au nom de l'association (voir « Licence et période d'essai »).
+sous le formulaire et cochez la case pour les accepter au nom de l'association (voir le chapitre [Licence et période d'essai](licence.md) du guide d'utilisation).
 Un assistant s'ouvre ensuite pour les premiers réglages (association, logo, facturation, rubriques, messagerie,
 sauvegardes) : seul le nom de l'association est obligatoire, les autres étapes peuvent être passées, et tout reste
 modifiable dans **Paramètres**.
@@ -224,7 +224,7 @@ Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque ad
    « Nouvelle version installée » s'affiche en bas à gauche : enregistrez la saisie en cours, puis cliquez **Recharger**.
 
 En passant à la première version qui gère la licence, la période d'essai de 60 jours commence à la mise à jour
-(voir « Licence et période d'essai ») : commandez la licence pendant ce délai.
+(voir le chapitre [Licence et période d'essai](licence.md) du guide d'utilisation) : commandez la licence pendant ce délai.
 
 ---
 
@@ -272,39 +272,8 @@ Comme pour Windows ou Mac, avec Docker Engine et `docker compose`. Pour l'accès
 
 ## Licence et période d'essai
 
-**Conditions d'utilisation.** Elles s'affichent à la création du premier utilisateur et doivent être acceptées
-au nom de l'association. On peut les relire à tout moment : **Paramètres**, **Version**, bouton
-« Conditions d'utilisation » (avec la date et le nom de la personne qui les a acceptées).
-
-**Période d'essai.** Simply Asso Web fonctionne complètement pendant **60 jours** après sa première utilisation.
-Un bandeau en haut de l'écran indique les jours restants (il devient orange 10 jours avant la fin).
-Reculer l'horloge de l'ordinateur ou du NAS ne prolonge pas l'essai.
-
-**Après l'essai, sans licence : lecture seule.** Rien n'est perdu ni effacé. On peut toujours se connecter,
-consulter les fiches, imprimer et télécharger les PDF, envoyer par e-mail les documents déjà émis, faire et
-restaurer des sauvegardes, régler les paramètres et saisir la licence. Seules les saisies (membres, factures,
-caisse, dons…) sont refusées, jusqu'à la saisie de la licence.
-
-**Commander la licence** (un administrateur) :
-1. Remplissez d'abord **Paramètres**, **Association** : le nom, et le numéro RNA ou le SIRET.
-   La licence est établie à ce nom et à ce numéro.
-2. **Paramètres**, **Licence**, bouton de commande : imprimez le bon de commande (à envoyer avec le règlement),
-   ou envoyez-le par e-mail à l'éditeur (la messagerie de l'association doit être réglée : **Paramètres**,
-   **Messagerie**). Le prix affiché est le tarif en vigueur.
-3. L'éditeur vous renvoie une **clé de licence** : un long texte qui commence par `SAW1.`.
-
-**Saisir la clé** : **Paramètres**, **Licence**, collez la clé entière et enregistrez. Le bandeau disparaît.
-Si le nom ou le numéro de la clé ne correspond pas aux paramètres de l'association, un avertissement s'affiche,
-mais la clé reste valable. Gardez la clé avec la clé de chiffrement (étape 5) : elle resservira en cas de
-réinstallation.
-
-**Une licence par série de versions.** Une licence achetée pour les versions 0.x vaut pour toutes les mises à
-jour 0.x, sans limite de durée. Le passage à une nouvelle série (1.x) demandera une nouvelle licence ; la
-version installée continue de fonctionner tant qu'on ne la change pas.
-
-**Sauvegardes et déménagement.** La licence et la date de début d'essai suivent la base : une restauration les
-garde (l'essai ne recommence jamais en arrière). Une installation entièrement neuve, sans restauration,
-recommence un essai de 60 jours ; saisissez-y la même clé.
+Simply Asso Web s'essaie 60 jours, puis demande une licence. Tout est expliqué dans le chapitre [Licence et période d'essai](licence.md) du guide d'utilisation
+(dans Simply Asso Web : **Paramètres**, **Version**, **Guide d'utilisation**).
 
 ---
 

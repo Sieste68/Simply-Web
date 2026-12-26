@@ -18,6 +18,7 @@ Ce guide suit les rubriques du logiciel, dans l'ordre du menu.
 - [Bureau](bureau.md) : mandats, émargement, déclaration des dirigeants, convocations.
 - [Post-it](postit.md) : notes partagées par l'équipe.
 - [Paramètres et utilisateurs](parametres.md) : réglages de l'association, facturation et TVA, messagerie, options, licence, comptes.
+- [Licence et période d'essai](licence.md) : essai de 60 jours, lecture seule, commande et saisie de la licence.
 - [Sécurité des données](securite.md) : sauvegardes et restauration, sceaux, empreinte imprimée, clôture des exercices.
 - [Venir de Simply Asso 4D](reprise.md) : reprendre la base de la version 4D.
 - [Questions fréquentes](questions.md) : questions courantes et lexique.

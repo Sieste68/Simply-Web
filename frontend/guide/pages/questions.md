@@ -49,7 +49,7 @@ la marche à suivre. Faites une sauvegarde avant de mettre à jour.
 ### Le logiciel est en lecture seule.
 
 La période d'essai est terminée sans licence : rien n'est perdu, mais rien ne peut plus être modifié. Un administrateur
-commande et saisit la licence dans **Paramètres, Licence**.
+commande et saisit la licence dans **Paramètres, Licence** : voir [Licence et période d'essai](licence.md).
 
 ## Lexique
 

@@ -33,6 +33,7 @@ const PAGES = [
   { nom: 'bureau', titre: 'Bureau', source: join(ICI, 'pages', 'bureau.md') },
   { nom: 'postit', titre: 'Post-it', source: join(ICI, 'pages', 'postit.md') },
   { nom: 'parametres', titre: 'Paramètres et utilisateurs', source: join(ICI, 'pages', 'parametres.md') },
+  { nom: 'licence', titre: "Licence et période d'essai", source: join(ICI, 'pages', 'licence.md') },
   { nom: 'securite', titre: 'Sécurité des données', source: join(ICI, 'pages', 'securite.md') },
   // Migration faite par l'éditeur (décision du 26/12/2026) : pas sur le site public
   { nom: 'reprise', titre: 'Venir de Simply Asso 4D', source: join(ICI, 'pages', 'reprise.md'), interne: true },

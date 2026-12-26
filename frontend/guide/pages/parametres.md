@@ -87,9 +87,8 @@ Voir [Sécurité des données](securite.md).
 
 ## Licence
 
-État de la licence (période d'essai, licence accordée, lecture seule). **Commander une licence** : bon de commande
-à imprimer ou commande envoyée par e-mail. **Saisir une clé de licence** : collez la clé reçue de l'éditeur
-(commence par `SAW1.`), puis **Enregistrer la clé**.
+État de la licence (période d'essai, licence accordée, lecture seule), commande et saisie de la clé :
+voir le chapitre [Licence et période d'essai](licence.md).
 
 ## Version
 
