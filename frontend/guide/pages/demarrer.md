@@ -1,0 +1,127 @@
+# Démarrer
+
+Cette page explique comment ouvrir Simply Asso Web la première fois, faire les premiers réglages,
+se connecter et se repérer dans le menu.
+
+## Ouvrir Simply Asso Web
+
+Simply Asso Web s'utilise dans un **navigateur** (Firefox, Chrome, Edge, Safari), sur un ordinateur,
+une tablette ou un téléphone. L'adresse à taper est donnée par la personne qui l'a installé,
+par exemple `https://nom-du-nas:8443`.
+
+> **Conseil** — Ajoutez cette adresse aux favoris de votre navigateur.
+
+Si le navigateur affiche un avertissement de sécurité la première fois, reportez-vous au
+[guide d'installation](INSTALLATION.md) : il explique pourquoi et comment continuer.
+
+## Créer le premier utilisateur
+
+À la toute première ouverture, aucun compte n'existe : l'écran **Premier utilisateur** demande de créer le vôtre.
+
+1. **Initiales** : elles servent à se connecter (5 caractères au plus) et ne pourront plus être modifiées.
+2. **Nom** et **Prénom**.
+3. **Adresse e-mail** : elle sert à recevoir un code si vous oubliez votre mot de passe.
+4. **Mot de passe** et **Confirmation du mot de passe** : 12 caractères au moins, avec une majuscule,
+   une minuscule, un chiffre et un caractère spécial (`!`, `?`, `-`, `_`, `@`, espace…).
+5. Lisez les **conditions d'utilisation**, cochez **J'ai lu et j'accepte les conditions d'utilisation
+   au nom de l'association**, puis cliquez sur **Créer l'utilisateur**.
+
+Ce premier utilisateur est **administrateur** : il pourra régler le logiciel et créer les comptes des autres personnes.
+
+## L'assistant des premiers réglages
+
+Juste après, la fenêtre **Premiers pas avec Simply Asso Web** vous guide étape par étape :
+
+| Étape | Ce que l'on y règle |
+|---|---|
+| Bienvenue | Présentation de l'assistant. |
+| Association | Nom (seule information obligatoire), adresse, e-mail, SIRET, numéro RNA… |
+| Logo | Le logo imprimé sur les factures, devis et reçus. |
+| Facturation | Régime de TVA, moyen de paiement proposé, IBAN… |
+| Modules | Les rubriques utiles à l'association (devis, dons, bureau, post-it…). |
+| Messagerie | Le compte e-mail de l'association, pour envoyer factures, reçus et codes de mot de passe oublié. |
+| Sauvegardes | La phrase secrète qui protège les sauvegardes. |
+| Fin | Ce qui reste à compléter. |
+
+- Chaque étape s'enregistre avec son bouton **Enregistrer** ; passez avec **Suivant** celles qui ne vous concernent pas encore.
+- Fermée par la croix, la fenêtre revient à votre prochaine connexion. **Ne plus afficher** la ferme pour de bon,
+  une fois le nom de l'association enregistré. Elle se relance depuis **Paramètres, Version**.
+- Tout ce qui est réglé ici reste modifiable à tout moment dans **Paramètres**.
+
+> **Attention** — Deux points de l'étape **Fin** sont importants :
+>
+> - **La phrase secrète des sauvegardes** : sans elle, aucune sauvegarde n'est faite. Notez-la et rangez-la :
+>   perdue, personne ne peut la retrouver, et les sauvegardes deviennent illisibles.
+> - **La clé de chiffrement** : la personne qui a installé le logiciel doit ranger une copie du fichier
+>   `simplyasso.env` hors de l'appareil (voir le [guide d'installation](INSTALLATION.md)). Ne l'envoyez jamais par e-mail.
+
+## Se connecter
+
+Sur l'écran **Connexion**, saisissez vos **Initiales** et votre **Mot de passe**, puis cliquez sur **Se connecter**.
+
+- Après **3 erreurs**, le compte est bloqué **10 minutes**, même si le bon mot de passe est ensuite saisi.
+  L'écran indique le temps restant.
+- Les initiales sont propres à chaque personne : ne partagez pas un compte. Les actions importantes
+  (corrections de caisse, annulations…) gardent les initiales de leur auteur.
+
+### Mot de passe oublié
+
+1. Sur l'écran **Connexion**, cliquez sur **Mot de passe oublié**.
+2. Saisissez vos **Initiales**, puis cliquez sur **Recevoir un code**.
+3. Un code à 6 chiffres arrive à l'adresse e-mail de votre compte. Il est valable **10 minutes**.
+4. Saisissez le **Code reçu** et votre nouveau mot de passe, puis cliquez sur **Changer le mot de passe**.
+
+Cela demande que la messagerie de l'association soit réglée (**Paramètres, Messagerie**) et que votre compte
+ait une adresse e-mail. Sinon, demandez à un administrateur de changer votre mot de passe dans la rubrique **Utilisateurs**.
+
+### Déconnexion automatique
+
+Sans activité pendant un certain temps, Simply Asso Web vous déconnecte : **15 minutes** au départ,
+délai réglable dans **Paramètres, Sécurité** (0 = jamais). Une saisie en cours compte comme une activité.
+Le délai vaut pour tous les onglets ouverts du navigateur.
+
+Pour quitter, cliquez sur **Se déconnecter**, en haut à droite.
+
+## Se repérer dans l'écran
+
+Le menu en haut de l'écran donne accès aux rubriques :
+
+| Rubrique | Contenu |
+|---|---|
+| **Membres** | Fiches des membres et des prospects ([voir la page Membres](membres.md)). |
+| **Activités** | Activités datées et prestations, inscriptions, présences. |
+| **Devis** | Devis, de la saisie à l'acceptation. |
+| **Factures** | Factures, règlements, avoirs. |
+| **Caisse** | Toutes les recettes et dépenses. |
+| **Dons** | Dons et reçus fiscaux. |
+| **Bureau** | Mandats du bureau ou du conseil d'administration, convocations. |
+| **Utilisateurs** | Comptes des personnes qui utilisent le logiciel. |
+| **Paramètres** | Réglages de l'association et du logiciel. |
+
+- **Devis**, **Dons** et **Bureau** n'apparaissent que si le module est activé dans **Paramètres, Options**.
+- Sur un téléphone, les rubriques sont sous le bouton **Menu**.
+- La punaise, en haut à droite, ouvre les **post-it** : des notes partagées entre les utilisateurs
+  (si le module est activé).
+
+> Quand une nouvelle version vient d'être installée pendant que le logiciel était ouvert, un avis
+> **Nouvelle version installée** apparaît en bas à gauche : cliquez sur **Recharger**.
+
+## Utilisateurs et administrateurs
+
+Chaque personne qui utilise le logiciel a son compte, créé dans la rubrique **Utilisateurs**.
+Les utilisateurs et les membres sont deux listes séparées : un utilisateur n'a pas besoin d'être membre.
+
+Un compte est **administrateur** ou non :
+
+- le premier utilisateur l'est toujours ; les suivants ne le sont pas, sauf si la case **Administrateur** est cochée ;
+- il reste toujours au moins un administrateur ;
+- seuls les administrateurs créent ou suppriment des comptes et modifient les réglages de l'association,
+  de la facturation, de la messagerie, des reçus fiscaux, des sauvegardes et de la sécurité.
+  Les autres voient ces réglages grisés ;
+- chacun peut modifier sa propre fiche et son mot de passe.
+
+## Période d'essai et licence
+
+Après l'installation, Simply Asso Web fonctionne en **période d'essai**. La licence se commande depuis
+**Paramètres, Licence**. Une fois l'essai terminé sans licence, le logiciel passe en **lecture seule** :
+tout reste consultable, rien ne peut plus être modifié. Les données ne sont jamais effacées.

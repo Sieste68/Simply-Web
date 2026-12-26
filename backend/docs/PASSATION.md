@@ -171,6 +171,14 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Fiche membre : onglets Activités (participations), Devis et Factures.
 - Devis (`src/devis`) : saisie commune avec les factures (`factures/SaisieCommune.tsx`, `LignesFacture.tsx`) ; listes lues par `useListe.ts`.
 - Factures (`src/factures`) : liste avec totaux HT, TVA, TTC et reste en haut (comme la caisse, demandé le 21/12/2026 ; fiche membre : total en bas), recherche, saisie d'un brouillon, totaux en direct, aperçu PDF, émission.
+- **Guide d'utilisation** (commencé le 26/12/2026, décisions de l'utilisateur : accès par Paramètres, Version ; pages aussi publiées sur le site de QualiSoft ; lisible sans être connecté ;
+  boutons « ? » par rubrique plus tard ; `marked`, outil de travail seulement). Sources Markdown `frontend/guide/pages` (une page par rubrique, ordre dans `PAGES` de
+  `frontend/guide/construire.mjs`, mise en forme `guide.css`, copies d'écran prévues dans `guide/images`) ; le guide d'installation (`installation/INSTALLATION.md`, copié aussi dans
+  l'image) y est repris. `npm run guide` (aussi lancé par `dev` et `build`) écrit des pages HTML autonomes dans `frontend/public/guide` (ignoré par Git), servies sous `/guide/`
+  (Docker : sans cache, `main.ts`). Pour le site : `VITE_VERSION=x.y.z node guide/construire.mjs --sortie <dossier>` depuis `frontend`, puis déposer le dossier tel quel.
+  Liens : bouton « Guide d'utilisation » (Paramètres, Version) et lien sous les écrans de connexion, premier utilisateur et mot de passe oublié (`PageAccueil`, `frontend/src/guide.ts`).
+  **Étape 1 faite** : sommaire, Démarrer, Membres. Restent : étape 2 (activités, devis, factures, caisse, dons, bureau, post-it, paramètres, sécurité des données, reprise 4D,
+  questions fréquentes), étape 3 (copies d'écran par les parcours, base fictive). Parcours `guide.mjs`.
 - Parcours navigateur (Playwright) rangés le 25/12/2026 dans `outils/essais/parcours` (lanceur jetable `lancer.sh`), avec la vérification complète (`outils/essais/verifier.sh`),
   les e2e par motif, le contrôle des secrets avant commit et la validation Factur-X : voir `outils/essais/LISEZMOI.md`. Hors de l'image Docker.
 
@@ -187,7 +195,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Dates au format `AAAA-MM-JJ` ; naissance et inscription jamais dans le futur. `Actif` obligatoire à la création.
 - Nom ou entreprise obligatoire. `Civilite` : vrai = Monsieur (défaut), faux = Madame.
 - Fiche (écran, 25/12/2026, demandes de l'utilisateur) : « Actif » sur la ligne du type de fiche, à droite ; libellé « Associé à » (plus de « famille ») ; pour un
-  **prospect**, ni n° de licence, ni droit à l'image, ni assurance, ni certificat médical (champs masqués, valeurs gardées).
+  **prospect**, ni n° de licence, ni droit à l'image, ni assurance, ni certificat médical, ni dates de naissance, d'inscription et de sortie (champs masqués, valeurs gardées ; 26/12/2026 pour les dates).
 - **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. On se rattache à la
   tête du groupe du membre choisi ; refusé (409) si d'autres membres sont déjà rattachés à celui que l'on rattache.
 - **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D). `DefautCourrier` et

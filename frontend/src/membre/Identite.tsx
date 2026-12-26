@@ -274,19 +274,20 @@ export function Identite({
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={16}>
-        {!estUnProspect && (
+      {/* Naissance, inscription et sortie : membres seulement (pas de prospect) */}
+      {!estUnProspect && (
+        <Row gutter={16}>
           <Col xs={24} sm={8}>
             <ChampDate name="DatedeNaissance" label="Date de naissance" />
           </Col>
-        )}
-        <Col xs={24} sm={8}>
-          <ChampDate name="DateInscription" label="Date d'inscription" />
-        </Col>
-        <Col xs={24} sm={8}>
-          <ChampDate name="DateSortie" label="Date de sortie" futurPermis />
-        </Col>
-      </Row>
+          <Col xs={24} sm={8}>
+            <ChampDate name="DateInscription" label="Date d'inscription" />
+          </Col>
+          <Col xs={24} sm={8}>
+            <ChampDate name="DateSortie" label="Date de sortie" futurPermis />
+          </Col>
+        </Row>
+      )}
       <Row gutter={16}>
         <Col xs={24} sm={12}>
           <Form.Item

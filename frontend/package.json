@@ -4,8 +4,9 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node guide/construire.mjs && vite",
+    "build": "node guide/construire.mjs && tsc --noEmit && vite build",
+    "guide": "node guide/construire.mjs",
     "format": "prettier --write src"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "marked": "^18.4.4",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "vite": "^8.4.4"

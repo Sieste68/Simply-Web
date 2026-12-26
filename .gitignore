@@ -10,6 +10,9 @@ _backup/
 .vscode/
 .DS_Store
 
+# Guide d'utilisation construit (sources : frontend/guide)
+frontend/public/guide/
+
 # Caches de compilation TypeScript
 *.tsbuildinfo
 

@@ -45,10 +45,11 @@ try {
   await page.getByRole('menuitem', { name: 'Membres' }).click();
   await page.locator('.ant-segmented-item', { hasText: 'Prospects' }).click();
   await page.getByRole('cell', { name: /Mairie/i }).first().click();
-  // Prospect : ni licence ni pièces du dossier ; « Associé à » sans « famille » ; SIRET avant SIREN
+  // Prospect : ni licence, ni pièces du dossier, ni dates d'inscription et de sortie ; « Associé à » sans « famille » ; SIRET avant SIREN
   assert.equal(await zone('N° de licence').count(), 0);
   assert.equal(await tiroir.getByText("Droit à l'image").count(), 0);
   assert.equal(await tiroir.getByText('Certificat médical').count(), 0);
+  for (const z of ["Date d'inscription", 'Date de sortie', 'Date de naissance']) assert.equal(await zone(z).count(), 0, z);
   await zone('Associé à').waitFor();
   assert.equal(await tiroir.getByText(/famille/i).count(), 0);
   const [ySiret, ySiren] = await Promise.all([zone('SIRET'), zone('SIREN')].map(async (z) => (await z.boundingBox()).x));

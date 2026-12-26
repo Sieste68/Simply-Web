@@ -1,5 +1,7 @@
 import { Card, Flex, Typography } from 'antd';
 import type { ReactNode } from 'react';
+import { ADRESSE_GUIDE } from '../guide';
+import { ICONES } from '../icones';
 
 /** Page centrée commune à la connexion et à la création du premier utilisateur. */
 export function PageAccueil({
@@ -22,6 +24,12 @@ export function PageAccueil({
           {titre}
         </Typography.Title>
         {children}
+        {/* Guide lisible sans être connecté (aucune donnée de l'association) */}
+        <Flex justify="center" style={{ marginTop: 16 }}>
+          <Typography.Link href={ADRESSE_GUIDE} target="_blank" rel="noopener">
+            {ICONES.guide} Guide d’utilisation
+          </Typography.Link>
+        </Flex>
       </Card>
     </Flex>
   );

@@ -16,4 +16,6 @@ backend/coverage
 backend/test
 backend/docs
 installation
+# Sauf le guide d'installation, repris dans le guide d'utilisation
+!installation/INSTALLATION.md
 outils

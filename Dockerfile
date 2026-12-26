@@ -8,6 +8,8 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# Guide d'installation, repris dans le guide d'utilisation (frontend/guide)
+COPY installation/INSTALLATION.md /src/installation/INSTALLATION.md
 # Version de l'interface, comparée à celle du serveur (avis « Nouvelle version installée »)
 ARG VERSION=dev
 RUN VITE_VERSION="$VERSION" npm run build

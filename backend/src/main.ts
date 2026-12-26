@@ -14,11 +14,12 @@ async function bootstrap() {
     app.setGlobalPrefix('api');
     app.useStaticAssets(interfaceWeb, {
       index: 'index.html',
-      // Les fichiers de l'interface changent de nom à chaque version : gardés en cache
+      // Les fichiers de l'interface changent de nom à chaque version : gardés en cache.
+      // Pages HTML et guide d'utilisation (noms fixes) : revalidés à chaque ouverture.
       setHeaders: (reponse, chemin) => {
         reponse.setHeader(
           'Cache-Control',
-          chemin.endsWith('index.html')
+          chemin.endsWith('.html') || /[\\/]guide[\\/]/.test(chemin)
             ? 'no-cache'
             : 'public, max-age=31536000, immutable',
         );

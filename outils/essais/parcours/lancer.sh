@@ -15,6 +15,8 @@ B="$RACINE/backend"; S="$RACINE/frontend"; W="$TRAVAIL/parcours"; F="$TRAVAIL/in
 mkdir -p "$F"
 [ -d "$F/node_modules/dayjs" ] || cp -cR "$S/node_modules" "$F/" 2>/dev/null || cp -R "$S/node_modules" "$F/"
 cp -R "$S/src" "$S/index.html" "$S/package.json" "$S/tsconfig.json" "$S/vite.config.ts" "$F/"
+# Guide d'utilisation construit dans la copie (servi par Vite sous /guide/)
+rm -rf "$F/public" && node "$S/guide/construire.mjs" --sortie "$F/public/guide" >/dev/null
 # Dossier de travail neuf : fichiers, sauvegardes, captures ; le script tourne dedans
 rm -rf "$W" && mkdir -p "$W/fichiers" "$W/sauvegardes" "$W/vues"
 ln -s "$ICI/node_modules" "$W/node_modules"
