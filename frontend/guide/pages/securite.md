@@ -16,6 +16,8 @@ Ces réglages sont dans **Paramètres** et réservés aux administrateurs, sauf 
 
 Onglet **Paramètres, Sauvegardes**.
 
+![Paramètres, onglet Sauvegardes](images/sauvegardes.png)
+
 ### La phrase secrète
 
 1. **Phrase secrète** : choisissez une phrase d'au moins 12 caractères, et saisissez-la une seconde fois.
@@ -57,6 +59,8 @@ empreinte calculée sur son contenu, son PDF et le sceau de la pièce précéden
 - **Paramètres, Contrôle des sceaux** recalcule tous les sceaux et signale toute pièce modifiée, manquante ou en double.
 - **Clé des sceaux** : un administrateur la crée une seule fois (**Créer la clé des sceaux**). Les sceaux sont alors
   calculés avec une clé secrète, gardée chiffrée : il devient beaucoup plus difficile de refaire un sceau frauduleux.
+
+![Paramètres, Contrôle des sceaux](images/controle-sceaux.png)
 
 ### L'empreinte imprimée
 

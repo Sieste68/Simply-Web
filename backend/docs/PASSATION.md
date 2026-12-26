@@ -180,7 +180,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   **Étapes 1 et 2 faites** (26/12/2026) : 15 pages (sommaire, Démarrer, Membres, Activités, Devis, Factures, Caisse, Dons, Bureau, Post-it, Paramètres et utilisateurs,
   Sécurité des données, Venir de Simply Asso 4D, Questions fréquentes et lexique, Installation), écrites d'après les libellés des écrans. **Liens contrôlés à la construction** :
   un lien vers une page ou une ancre absente fait échouer `construire.mjs` (donc `npm run build`). **Un écran qui change de libellé doit changer aussi dans le guide.**
-  Reste : étape 3 (copies d'écran par les parcours, base fictive), puis boutons « ? » par rubrique. Parcours `guide.mjs`.
+  **Étape 3 faite** (26/12/2026) : 19 copies d'écran (`frontend/guide/images`, 1,6 Mo, PNG 1280 × 800) faites sur une **base fictive** (association « des Tilleuls », membres
+  inventés, adresses `@exemple.fr`) par le parcours `captures-guide.mjs` ; **à refaire après un changement d'écran** : `bash outils/essais/compiler.sh` puis
+  `bash outils/essais/parcours/captures-guide.sh` (les recopie dans `frontend/guide/images`, à relire avant de commiter). Images cliquables (taille réelle) ; une image absente
+  fait aussi échouer la construction. Reste : boutons « ? » par rubrique. Parcours `guide.mjs`.
 - Parcours navigateur (Playwright) rangés le 25/12/2026 dans `outils/essais/parcours` (lanceur jetable `lancer.sh`), avec la vérification complète (`outils/essais/verifier.sh`),
   les e2e par motif, le contrôle des secrets avant commit et la validation Factur-X : voir `outils/essais/LISEZMOI.md`. Hors de l'image Docker.
 

@@ -24,6 +24,8 @@ Après une assemblée générale qui élit un nouveau bureau, cliquez sur **Nouv
 - **Déclaré le** et **Récépissé du** : suivi de la déclaration en préfecture (voir plus bas) ;
 - **Documents** : procès-verbaux, récépissés… (tout type de fichier, 20 Mo au plus).
 
+![Fiche d'un mandat du bureau](images/bureau-mandat.png)
+
 Les noms affichés sont ceux des fiches membres ; un membre supprimé garde son nom dans le mandat, marqué « Membre supprimé ».
 Sa fiche membre, onglet **Bureau**, rappelle les mandats où il a eu une fonction.
 

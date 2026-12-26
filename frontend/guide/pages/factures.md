@@ -15,6 +15,8 @@ les données de la facture, lisibles par les logiciels comptables et les platefo
 - **Exporter la liste** (CSV), **Colonnes au choix** (impression ou export des colonnes choisies, montants totalisés),
   **Graphique** (facturé, payé et reste par saison ; facturé par activité).
 
+![Liste des factures avec les totaux](images/factures-liste.png)
+
 | État | Signification |
 |---|---|
 | **Brouillon** | En préparation, sans numéro, modifiable. |
@@ -33,6 +35,8 @@ les données de la facture, lisibles par les logiciels comptables et les platefo
    Choisir de nouveau la même activité ajoute 1 à sa quantité.
 4. Si besoin, une **Remise HT** (en % ou en €) et une **Remarque** imprimée sur la facture.
 5. **Enregistrer le brouillon**. **Aperçu PDF** montre la facture marquée « BROUILLON ».
+
+![Saisie d'un brouillon de facture](images/facture-saisie.png)
 
 ## Émettre la facture
 

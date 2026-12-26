@@ -13,9 +13,13 @@ se saisit à la main.
 - Pour chaque ligne, selon le cas : **Modifier**, **Classer**, **Facture** (ou **Don**) pour ouvrir la pièce d'origine,
   **Dupliquer**, **Inverser**, **Retirer**, et les justificatifs.
 
+![Journal de caisse](images/caisse-liste.png)
+
 ## Saisir une recette ou une dépense
 
 Cliquez sur **Nouveau mouvement** :
+
+![Saisie d'un mouvement de caisse](images/caisse-mouvement.png)
 
 - **Sens** : **Recette** ou **Dépense** ;
 - **Date**, **Description**, **Montant TTC** ;

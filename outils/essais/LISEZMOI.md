@@ -34,6 +34,7 @@ le Vite habituel (port 5173) n'est pas dérangé. Un parcours à la fois (ports 
 | `caisse.mjs` | Caisse et mouvements de facture |
 | `devis.mjs`, `factures.mjs`, `acompte.mjs`, `envois.mjs` | Devis, factures, factures d'acompte déduites (S4), envois |
 | `colonnes.mjs` | Colonnes au choix des factures, des activités et de la caisse (impression avec totaux, export, choix par liste) |
+| `captures-guide.mjs` | Copies d'écran du guide sur une base fictive ; lancer par `captures-guide.sh`, qui les range dans `frontend/guide/images` |
 | `guide.mjs` | Guide d'utilisation : lien de l'écran de connexion (sans être connecté), bouton de Paramètres, Version, liens entre pages (`lancer.sh` construit le guide dans la copie de l'interface) |
 | `chorus.mjs` | Organisme public : SIRET d'un prospect, code service et n° d'engagement de la facture, XML joint et PDF (`vues/chorus-facture.xml`, à passer à `facturx/valider.sh`) |
 | `dons.mjs`, `dons-31-envois.mjs` | Dons, reçus fiscaux, envoi groupé (rythme sur 31 messages : long) |

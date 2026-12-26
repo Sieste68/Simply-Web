@@ -32,6 +32,8 @@ Ce premier utilisateur est **administrateur** : il pourra régler le logiciel et
 
 Juste après, la fenêtre **Premiers pas avec Simply Asso Web** vous guide étape par étape :
 
+![Assistant des premiers réglages, étape Association](images/assistant.png)
+
 | Étape | Ce que l'on y règle |
 |---|---|
 | Bienvenue | Présentation de l'assistant. |
@@ -58,6 +60,8 @@ Juste après, la fenêtre **Premiers pas avec Simply Asso Web** vous guide étap
 ## Se connecter
 
 Sur l'écran **Connexion**, saisissez vos **Initiales** et votre **Mot de passe**, puis cliquez sur **Se connecter**.
+
+![Écran de connexion](images/connexion.png)
 
 - Après **3 erreurs**, le compte est bloqué **10 minutes**, même si le bon mot de passe est ensuite saisi.
   L'écran indique le temps restant.

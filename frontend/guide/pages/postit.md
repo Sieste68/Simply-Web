@@ -11,6 +11,8 @@ du jour. Le module s'active dans **Paramètres, Options**.
 - Quand un autre utilisateur ajoute une note, un avis « Nouveau post-it de … » apparaît.
 - Selon le réglage, le panneau s'ouvre à la connexion s'il y a des notes.
 
+![Panneau des post-it](images/postit.png)
+
 ## Gérer les notes
 
 | Action | Qui peut la faire |

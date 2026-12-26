@@ -9,6 +9,8 @@ La rubrique **Membres** rassemble les fiches des **membres** de l'association et
 
 Les boutons au-dessus de la liste choisissent les fiches affichées :
 
+![Liste des membres, avec les filtres et le bandeau des anniversaires](images/membres-liste.png)
+
 | Filtre | Fiches affichées |
 |---|---|
 | **Tous** | Toutes les fiches. |
@@ -33,6 +35,8 @@ des membres actifs qui ont une date de naissance. Un clic sur un nom ouvre sa fi
 ## Créer ou modifier une fiche
 
 Cliquez sur **Nouveau membre**, ou sur une ligne de la liste pour ouvrir une fiche existante.
+
+![Fiche d'un membre, onglet Fiche](images/membre-fiche.png)
 
 ### L'onglet Fiche
 
@@ -82,6 +86,8 @@ une fiche à laquelle d'autres sont déjà rattachées ne peut pas, elle-même, 
 ## Coordonnées : adresses et contacts
 
 L'onglet **Coordonnées** réunit :
+
+![Onglet Coordonnées : contacts et adresses](images/membre-coordonnees.png)
 
 - **Les contacts** (**Ajouter un contact**) : **Nature** (Tél perso, Tél travail, Tél mobile, Mail perso,
   Mail travail, Autre) et **Coordonnée**. Les numéros sont vérifiés et mis en forme (`06 01 02 03 04` en France,
@@ -171,6 +177,8 @@ Le bouton **Exporter** crée un fichier CSV avec toutes les informations des fic
 3. **Une étiquette par foyer** (cochée d'office) : les membres facturés à une même personne reçoivent
    une seule étiquette, à son nom.
 4. Imprimez.
+
+![Fenêtre des étiquettes d'adresses](images/membres-etiquettes.png)
 
 Les fiches sans adresse sont écartées et comptées. Les réglages sont gardés par le navigateur de ce poste.
 

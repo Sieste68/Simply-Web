@@ -110,6 +110,11 @@ function transformer(source) {
             : 'note';
         return `<aside class="encadre ${genre}">${contenu}</aside>\n`;
       },
+      // Copies d'écran : chargées au défilement, ouvertes en grand au clic
+      image({ href, title, text }) {
+        const img = `<img src="${echapper(href)}" alt="${echapper(text)}"${title ? ` title="${echapper(title)}"` : ''} loading="lazy">`;
+        return /^https?:/.test(href) ? img : `<a class="capture" href="${echapper(href)}">${img}</a>`;
+      },
       // Liens extérieurs : nouvel onglet, sans transmettre la page d'origine
       link({ href, title, tokens }) {
         const texte = this.parser.parseInline(tokens);
@@ -196,9 +201,15 @@ const casses = [];
 for (const [f, html] of lues) {
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
     if (/^(https?:|mailto:)|\.css$/.test(href)) continue;
+    if (href.startsWith('images/')) continue; // vérifiées avec les <img>
     const [fichier, ancreVisee] = href.split('#');
     const cible = fichier || f;
     if (!ancres.has(cible) || (ancreVisee && !ancres.get(cible).has(ancreVisee))) casses.push(`${f} → ${href}`);
+  }
+}
+for (const [f, html] of lues) {
+  for (const [, src] of html.matchAll(/<img src="([^"]+)"/g)) {
+    if (!/^https?:/.test(src) && !existsSync(join(SORTIE, src))) casses.push(`${f} → ${src} (image absente)`);
   }
 }
 if (casses.length) {

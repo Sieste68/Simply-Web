@@ -16,6 +16,8 @@ La rubrique **Devis** apparaît si le module est activé dans **Paramètres, Opt
 La liste se filtre par état (**Tous**, **Brouillons**, **En attente**, **Acceptés**, **Refusés**) et se cherche
 par **client ou numéro**. **Exporter la liste** crée un fichier CSV.
 
+![Liste des devis](images/devis-liste.png)
+
 ## Saisir et émettre un devis
 
 1. **Nouveau devis**, puis choisissez le **Client** (nom, prénom ou entreprise). Le devis est établi à la personne

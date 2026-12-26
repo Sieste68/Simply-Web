@@ -74,6 +74,8 @@ de délivrer des reçus. Un bandeau dit si les reçus peuvent être délivrés o
   les graphiques et les périodes proposées ; les numéros de factures repartent toujours à 1 en janvier ;
 - **Post-it**, **Ouvrir les post-it à la connexion** et durée d'affichage d'une note.
 
+![Paramètres, onglet Options](images/parametres-options.png)
+
 ## Sécurité
 
 **Déconnexion automatique après une période d'inactivité** : 15 minutes au départ ; 0 = jamais (déconseillé :

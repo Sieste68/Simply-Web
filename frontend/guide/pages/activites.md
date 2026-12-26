@@ -22,6 +22,8 @@ Une nouvelle fiche est une **prestation sans date** par défaut. Une activité s
 - **Exporter la liste** crée un fichier CSV de la liste affichée ; **Colonnes au choix** imprime ou exporte
   les colonnes de votre choix (voir [Membres](membres.md#imprimer-et-exporter), même fonctionnement).
 
+![Liste des activités et prestations](images/activites-liste.png)
+
 ## Créer une activité
 
 Cliquez sur **Nouvelle activité** :
@@ -43,6 +45,8 @@ Cliquez sur **Nouvelle activité** :
 ## Inscrire des membres et noter les présences
 
 Le bouton **Participants** d'une activité ouvre la liste de ses inscrits :
+
+![Participants d'une activité, avec les présences](images/activite-participants.png)
 
 - **Inscrire des membres** : cherchez-les par nom, prénom ou entreprise et cochez-les
   (case **Sans les entreprises** pour n'afficher que les personnes) ; l'état de chaque fiche est rappelé

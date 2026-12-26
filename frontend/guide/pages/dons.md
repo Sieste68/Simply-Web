@@ -17,6 +17,8 @@ général des impôts concernés, signataire, image de la signature… Le numér
 
 Cliquez sur **Nouveau don** :
 
+![Liste des dons](images/dons-liste.png)
+
 - **Donateur** : **Particulier** ou **Entreprise**. **Membre donateur** (facultatif) reprend les coordonnées d'un membre,
   modifiables ensuite ; sinon, saisissez le nom, l'adresse et l'**Adresse e-mail** (pour envoyer le reçu).
   Une entreprise demande sa **Dénomination**, son **SIREN** et sa **Forme juridique** ;
