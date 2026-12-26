@@ -101,14 +101,17 @@ function transformer(source) {
         if (depth === 2) titres.push({ id, contenu });
         return `<h${depth} id="${id}">${contenu}</h${depth}>\n`;
       },
-      // Encadrés : « > **Attention** … » (orange), « > **Conseil** … » (vert), sinon bleu
+      // Encadrés : « > **Attention** … » (orange), « > **Conseil** … » (vert),
+      // « > **Réservé aux administrateurs** … » (violet), sinon bleu
       blockquote({ tokens }) {
         const contenu = this.parser.parse(tokens);
         const genre = /^<p><strong>Attention/.test(contenu)
           ? 'attention'
           : /^<p><strong>Conseil/.test(contenu)
             ? 'conseil'
-            : 'note';
+            : /^<p><strong>Réservé aux administrateurs/.test(contenu)
+              ? 'administrateur'
+              : 'note';
         return `<aside class="encadre ${genre}">${contenu}</aside>\n`;
       },
       // Copies d'écran : chargées au défilement, ouvertes en grand au clic

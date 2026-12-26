@@ -30,7 +30,8 @@ Ce premier utilisateur est **administrateur** : il pourra régler le logiciel et
 
 ## L'assistant des premiers réglages
 
-Juste après, la fenêtre **Premiers pas avec Simply Asso Web** vous guide étape par étape :
+Juste après, la fenêtre **Premiers pas avec Simply Asso Web** vous guide étape par étape.
+Elle ne s'ouvre que pour les administrateurs :
 
 ![Assistant des premiers réglages, étape Association](images/assistant.png)
 
@@ -120,10 +121,25 @@ Un compte est **administrateur** ou non :
 
 - le premier utilisateur l'est toujours ; les suivants ne le sont pas, sauf si la case **Administrateur** est cochée ;
 - il reste toujours au moins un administrateur ;
-- seuls les administrateurs créent ou suppriment des comptes et modifient les réglages de l'association,
-  de la facturation, de la messagerie, des reçus fiscaux, des sauvegardes et de la sécurité.
-  Les autres voient ces réglages grisés ;
+- le rôle se donne ou se retire dans la fiche de l'utilisateur (rubrique **Utilisateurs**) et vaut aussitôt ;
 - chacun peut modifier sa propre fiche et son mot de passe.
+
+### Qui peut faire quoi
+
+| Tout utilisateur | Administrateur seulement |
+|---|---|
+| Membres, activités, devis, factures, caisse, dons et reçus fiscaux, bureau : saisir, émettre, envoyer, imprimer, exporter. | Créer, modifier ou supprimer les comptes des autres utilisateurs ; donner ou retirer le rôle d'administrateur. |
+| Post-it : écrire une note, corriger et supprimer les siennes, marquer une note caduque. | Supprimer la note d'un autre utilisateur. |
+| Consulter tous les onglets de **Paramètres** (grisés, avec un bandeau). | Modifier les onglets de **Paramètres** (voir [le tableau des onglets](parametres.md#qui-modifie-quoi)). |
+| **Paramètres, Contrôle des sceaux** : contrôler les sceaux, vérifier une empreinte imprimée. | Créer la clé des sceaux. |
+| Voir l'état de la licence et le numéro de version. | Commander et saisir la licence ; être prévenu d'une nouvelle version. |
+| Voir les exercices et leur état. | Clôturer ou rouvrir un exercice. |
+| Modifier sa fiche et son mot de passe. | Choisir la phrase secrète, faire, télécharger et restaurer les sauvegardes. |
+| | L'assistant des premiers réglages. |
+
+> **Conseil** — Gardez au moins **deux** administrateurs (par exemple le président et le trésorier) : si l'un est absent
+> ou oublie son mot de passe, l'autre peut agir. Les autres membres de l'équipe n'ont pas besoin de ce rôle pour le travail
+> de tous les jours.
 
 ## Période d'essai et licence
 

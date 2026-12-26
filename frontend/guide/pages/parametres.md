@@ -1,7 +1,22 @@
 # Paramètres et utilisateurs
 
-La rubrique **Paramètres** réunit les réglages de l'association et du logiciel, en onglets. La plupart sont réservés
-aux **administrateurs** : pour les autres utilisateurs, ils sont grisés, avec un bandeau qui l'explique.
+La rubrique **Paramètres** réunit les réglages de l'association et du logiciel, en onglets. Tout utilisateur peut les
+consulter ; presque tous ne se modifient que par un **administrateur**. Pour les autres, ils sont grisés, avec le bandeau
+« Réservé aux administrateurs : vous pouvez consulter, pas modifier ».
+
+## Qui modifie quoi
+
+| Onglet | Tout utilisateur | Administrateur |
+|---|---|---|
+| Association, Facturation, Logo et RIB, Lettres types, Messagerie, Plateforme agréée, Reçus fiscaux, Options, Sécurité | Consulte | Modifie |
+| Contrôle des sceaux | Contrôle les sceaux, vérifie une empreinte | Crée aussi la clé des sceaux |
+| Clôture | Voit les exercices | Clôture et rouvre |
+| Sauvegardes | Consulte | Phrase secrète, sauvegarde, téléchargement, restauration |
+| Licence | Voit l'état de la licence | Commande et saisit la licence |
+| Version | Version installée, conditions d'utilisation, guide | Dernière version publiée, marche à suivre, **Relancer l'assistant** |
+
+Si un réglage doit changer et que vous n'êtes pas administrateur, demandez-le à l'un d'eux : la rubrique
+**Utilisateurs** montre qui l'est (étiquette **Administrateur**).
 
 ## Association
 
@@ -93,9 +108,12 @@ voir le chapitre [Licence et période d'essai](licence.md).
 ## Version
 
 Numéro de la version installée ; pour les administrateurs, la dernière version publiée et la marche à suivre pour
-mettre à jour. On y trouve aussi les **conditions d'utilisation**, le bouton **Relancer l'assistant** et ce **guide d'utilisation**.
+mettre à jour. On y trouve aussi les **conditions d'utilisation**, ce **guide d'utilisation** et, pour les administrateurs,
+le bouton **Relancer l'assistant**.
 
 ## Utilisateurs
+
+> **Réservé aux administrateurs** — Créer, modifier ou supprimer le compte d'un autre utilisateur.
 
 La rubrique **Utilisateurs** liste les comptes. Un administrateur crée un compte (initiales, nom, prénom, e-mail,
 mot de passe, case **Administrateur**), le modifie ou le supprime. Chacun peut modifier sa fiche et son mot de passe.

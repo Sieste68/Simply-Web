@@ -2,7 +2,8 @@
 
 Cette page explique comment Simply Asso Web protège les données de l'association : sauvegardes chiffrées,
 restauration, sceaux des pièces comptables, empreinte imprimée et clôture des exercices.
-Ces réglages sont dans **Paramètres** et réservés aux administrateurs, sauf les contrôles, ouverts à tous.
+Ces réglages sont dans **Paramètres** et réservés aux administrateurs, sauf le contrôle des sceaux et la vérification
+d'une empreinte imprimée, ouverts à tous.
 
 ## La clé de chiffrement
 
@@ -15,6 +16,9 @@ Ces réglages sont dans **Paramètres** et réservés aux administrateurs, sauf 
 ## Sauvegardes
 
 Onglet **Paramètres, Sauvegardes**.
+
+> **Réservé aux administrateurs** — Tout l'onglet : phrase secrète, sauvegarde immédiate, téléchargement et restauration.
+> Les sauvegardes automatiques, elles, se font pour tout le monde.
 
 ![Paramètres, onglet Sauvegardes](images/sauvegardes.png)
 
@@ -75,6 +79,8 @@ contrôle des sceaux ne signale rien, toutes les pièces jusqu'à celle-là sont
 > avec vos pièces comptables.
 
 ## Clôture des exercices
+
+> **Réservé aux administrateurs** — Clôturer et rouvrir. Tout utilisateur voit la liste des exercices et leur état.
 
 Un **exercice** correspond à une saison de gestion (voir **Paramètres, Options**). Une fois terminé, un administrateur
 le **clôture** dans **Paramètres, Clôture** :

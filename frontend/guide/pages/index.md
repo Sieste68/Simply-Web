@@ -28,7 +28,10 @@ Ce guide suit les rubriques du logiciel, dans l'ordre du menu.
 
 - Les noms en **gras** sont ceux des boutons, des onglets et des zones tels qu'ils apparaissent à l'écran.
 - « Paramètres, Options » veut dire : rubrique **Paramètres** du menu, puis onglet **Options**.
-- Certains réglages sont réservés aux **administrateurs** ; la page [Démarrer](demarrer.md#utilisateurs-et-administrateurs) explique ce rôle.
+- Certaines actions sont réservées aux **administrateurs**. Elles sont signalées par un encadré violet :
+
+> **Réservé aux administrateurs** — Les autres utilisateurs voient ces écrans, mais ne peuvent rien y modifier.
+> Le tableau [Qui peut faire quoi](demarrer.md#qui-peut-faire-quoi) les récapitule.
 
 > Ce guide décrit la version indiquée en haut de chaque page. Dans le logiciel, il s'ouvre depuis
 > **Paramètres, Version**, ou depuis l'écran de connexion.

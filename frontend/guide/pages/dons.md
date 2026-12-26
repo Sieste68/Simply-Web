@@ -9,7 +9,9 @@ qui permettent aux donateurs de bénéficier d'une réduction d'impôt.
 
 ## Avant le premier reçu : les réglages
 
-Dans **Paramètres, Reçus fiscaux** (administrateur) : type d'organisme, objet de l'association, articles du code
+> **Réservé aux administrateurs** — Ces réglages. Une fois faits, tout utilisateur enregistre les dons et délivre les reçus.
+
+Dans **Paramètres, Reçus fiscaux** : type d'organisme, objet de l'association, articles du code
 général des impôts concernés, signataire, image de la signature… Le numéro RNA (ou le SIRET) se saisit dans
 **Paramètres, Association**. Tant qu'un réglage manque, le logiciel l'indique et ne délivre aucun reçu.
 

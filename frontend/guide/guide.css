@@ -92,6 +92,7 @@ hr { border: 0; border-top: 1px solid var(--bordure); margin: 32px 0; }
 .encadre.note { border-color: #1668dc; background: #f0f6ff; }
 .encadre.conseil { border-color: #389e0d; background: #f3faf0; }
 .encadre.attention { border-color: #d46b08; background: #fff7e6; }
+.encadre.administrateur { border-color: #722ed1; background: #f9f0ff; }
 
 .sur-cette-page {
   grid-area: plan;

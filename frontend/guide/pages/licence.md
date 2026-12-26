@@ -29,6 +29,9 @@ Seules les **saisies** (membres, factures, caisse, dons…) sont refusées, jusq
 
 ## Commander la licence
 
+> **Réservé aux administrateurs** — Commander et saisir la licence. Les autres utilisateurs voient l'état de la licence dans
+> **Paramètres, Licence** et le bandeau en haut de l'écran : ils préviennent un administrateur.
+
 Un administrateur :
 
 1. remplit d'abord **Paramètres, Association** : le nom, et le numéro RNA ou le SIRET. La licence est établie
