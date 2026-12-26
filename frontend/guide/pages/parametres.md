@@ -1,0 +1,102 @@
+# Paramètres et utilisateurs
+
+La rubrique **Paramètres** réunit les réglages de l'association et du logiciel, en onglets. La plupart sont réservés
+aux **administrateurs** : pour les autres utilisateurs, ils sont grisés, avec un bandeau qui l'explique.
+
+## Association
+
+Nom de l'association, adresse, **Adresse e-mail**, **SIRET** (le SIREN en est tiré), **Code APE**,
+**N° de TVA intracommunautaire** (bouton **Calculer**), **Numéro RNA** (W suivi de 9 caractères ; en Alsace-Moselle,
+le numéro au registre du tribunal).
+
+La case **Association inscrite de droit local (Alsace-Moselle)** adapte la liste des dirigeants et les jours fériés.
+
+> Ces informations sont imprimées sur les factures, les devis et les reçus fiscaux. Les factures exigent l'adresse,
+> l'e-mail et le SIRET de l'association.
+
+## Facturation
+
+- **Régime de TVA** : **Tout est soumis à la TVA**, **Franchise en base (article 293 B du CGI)**,
+  **Tout est exonéré (article 261 du CGI)** avec son **Motif de l'exonération**, ou **Mixte** (certaines activités taxées,
+  d'autres exonérées : choix sur chaque activité) ;
+- **Taux de TVA proposés** (**Ajouter un taux**) et **Taux par défaut** d'une nouvelle activité ;
+- **Moyen de paiement habituel** ; **Banque**, **IBAN** et **BIC** (obligatoires pour une facture payable par virement) ;
+- **Pénalités de retard** (vide : texte légal par défaut), **Assureur et n° de police**, couverture de l'assurance ;
+- **Solde de départ de la caisse** et sa date (voir [Caisse](caisse.md#solde-de-depart)).
+
+> **Attention** — Le logiciel applique le régime choisi sans pouvoir dire si une activité a droit à l'exonération.
+> Faites valider vos choix de TVA par un comptable. Après un changement de régime, les brouillons à revoir sont signalés.
+
+## Logo et RIB
+
+Le **logo** (JPEG ou PNG, 5 Mo au plus) est imprimé sur les factures, devis et reçus ; l'**image du RIB** est imprimée
+sur les factures ; la **signature** est imprimée sur les reçus fiscaux.
+
+## Lettres types
+
+Textes proposés pour les e-mails des factures, des devis et des reçus fiscaux, et **Conditions spécifiques des devis**
+imprimées au pied de chaque devis.
+
+## Messagerie
+
+Le compte e-mail de l'association, qui envoie factures, devis, reçus, convocations, e-mails aux membres et codes de
+mot de passe oublié :
+
+1. **Fournisseur** : Gmail, Free, Orange (réglages remplis d'office) ou autre ;
+2. **Serveur d'envoi**, **Port** (souvent 465 ou 587), **Identifiant**, **Mot de passe du compte**,
+   **Adresse d'expédition**, **Nom affiché** ;
+3. **Envoyer un message d'essai** : il arrive à votre propre adresse.
+
+> Gmail demande un « mot de passe d'application » ; chez Free, le « SMTP authentifié » doit être activé.
+> Les adresses Outlook et Hotmail ne sont pas utilisables (Microsoft exige une autre méthode de connexion).
+> Le mot de passe est gardé chiffré et n'est jamais réaffiché.
+
+## Plateforme agréée
+
+Préparation du raccordement à une **plateforme agréée de facturation électronique** (nom, adresses, identifiant et secret
+fournis par la plateforme, mode essai ou production, **Tester la connexion**). L'envoi des factures par la plateforme
+viendra dans une prochaine version.
+
+## Reçus fiscaux
+
+Réglages exigés avant le premier reçu (voir [Dons et reçus fiscaux](dons.md#avant-le-premier-recu-les-reglages)) :
+**Type d'organisme**, **Objet de l'association**, **Pays du siège**, articles du code général des impôts
+(**Réductions d'impôt**), **Signataire** et **Qualité du signataire**, et la confirmation que l'association a le droit
+de délivrer des reçus. Un bandeau dit si les reçus peuvent être délivrés ou ce qui manque.
+
+## Options
+
+- **Gestion des devis**, **Gestion des dons**, **Gestion du bureau** : affichent ou masquent ces rubriques
+  (rien n'est effacé) ;
+- **Don sans mouvement de caisse** ;
+- **Durée de validité d'un devis** (3 mois au départ) ;
+- **Début de la saison de gestion** : le mois où commence l'année de l'association (janvier = année civile), repris par
+  les graphiques et les périodes proposées ; les numéros de factures repartent toujours à 1 en janvier ;
+- **Post-it**, **Ouvrir les post-it à la connexion** et durée d'affichage d'une note.
+
+## Sécurité
+
+**Déconnexion automatique après une période d'inactivité** : 15 minutes au départ ; 0 = jamais (déconseillé :
+un poste laissé sans surveillance donne accès aux données des membres).
+
+## Contrôle des sceaux, Clôture, Sauvegardes
+
+Voir [Sécurité des données](securite.md).
+
+## Licence
+
+État de la licence (période d'essai, licence accordée, lecture seule). **Commander une licence** : bon de commande
+à imprimer ou commande envoyée par e-mail. **Saisir une clé de licence** : collez la clé reçue de l'éditeur
+(commence par `SAW1.`), puis **Enregistrer la clé**.
+
+## Version
+
+Numéro de la version installée ; pour les administrateurs, la dernière version publiée et la marche à suivre pour
+mettre à jour. On y trouve aussi les **conditions d'utilisation**, le bouton **Relancer l'assistant** et ce **guide d'utilisation**.
+
+## Utilisateurs
+
+La rubrique **Utilisateurs** liste les comptes. Un administrateur crée un compte (initiales, nom, prénom, e-mail,
+mot de passe, case **Administrateur**), le modifie ou le supprime. Chacun peut modifier sa fiche et son mot de passe.
+Changer un mot de passe ferme les autres sessions de la personne. Voir aussi
+[Démarrer](demarrer.md#utilisateurs-et-administrateurs).

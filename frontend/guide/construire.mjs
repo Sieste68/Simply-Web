@@ -4,7 +4,8 @@
 // rien de chargé depuis Internet.
 //
 //   node guide/construire.mjs                  → public/guide, version VITE_VERSION (sinon « dev »)
-//   VITE_VERSION=0.9.0 node guide/construire.mjs --sortie /chemin/du/site/guide
+//   VITE_VERSION=0.9.0 node guide/construire.mjs --site --sortie /chemin/du/site/guide
+// --site : version publique (site de QualiSoft), sans les pages marquées « interne ».
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,25 +15,55 @@ const ICI = dirname(fileURLToPath(import.meta.url));
 const argSortie = process.argv.indexOf('--sortie');
 const SORTIE = argSortie > 0 ? process.argv[argSortie + 1] : join(ICI, '..', 'public', 'guide');
 const VERSION = process.env.VITE_VERSION || 'dev';
+const SITE = process.argv.includes('--site');
 
-/** Pages dans l'ordre du sommaire ; une page sans fichier est simplement absente. */
+/**
+ * Pages dans l'ordre du sommaire ; une page sans fichier est simplement absente.
+ * `interne` : dans le guide du logiciel seulement, pas sur le site public.
+ */
 const PAGES = [
   { nom: 'index', titre: 'Sommaire', source: join(ICI, 'pages', 'index.md') },
   { nom: 'demarrer', titre: 'Démarrer', source: join(ICI, 'pages', 'demarrer.md') },
   { nom: 'membres', titre: 'Membres', source: join(ICI, 'pages', 'membres.md') },
+  { nom: 'activites', titre: 'Activités', source: join(ICI, 'pages', 'activites.md') },
+  { nom: 'devis', titre: 'Devis', source: join(ICI, 'pages', 'devis.md') },
+  { nom: 'factures', titre: 'Factures', source: join(ICI, 'pages', 'factures.md') },
+  { nom: 'caisse', titre: 'Caisse', source: join(ICI, 'pages', 'caisse.md') },
+  { nom: 'dons', titre: 'Dons et reçus fiscaux', source: join(ICI, 'pages', 'dons.md') },
+  { nom: 'bureau', titre: 'Bureau', source: join(ICI, 'pages', 'bureau.md') },
+  { nom: 'postit', titre: 'Post-it', source: join(ICI, 'pages', 'postit.md') },
+  { nom: 'parametres', titre: 'Paramètres et utilisateurs', source: join(ICI, 'pages', 'parametres.md') },
+  { nom: 'securite', titre: 'Sécurité des données', source: join(ICI, 'pages', 'securite.md') },
+  // Migration faite par l'éditeur (décision du 26/12/2026) : pas sur le site public
+  { nom: 'reprise', titre: 'Venir de Simply Asso 4D', source: join(ICI, 'pages', 'reprise.md'), interne: true },
+  { nom: 'questions', titre: 'Questions fréquentes', source: join(ICI, 'pages', 'questions.md') },
   // Guide d'installation : dossier « installation » du dépôt (copié aussi dans l'image Docker)
   {
     nom: 'installation',
     titre: 'Installation',
     source: join(ICI, '..', '..', 'installation', 'INSTALLATION.md'),
   },
-].filter((p) => existsSync(p.source));
+].filter((p) => existsSync(p.source) && !(SITE && p.interne));
 
 const NOMS = new Set(PAGES.map((p) => p.nom));
+
+/** Version publique : retire les lignes de liste qui mènent à une page absente (sommaire). */
+function sansPagesAbsentes(source) {
+  return source
+    .split('\n')
+    .filter((ligne) => {
+      const lien = /^\s*[-*] .*\]\(([\w-]+)\.md[)#]/.exec(ligne);
+      return !lien || NOMS.has(lien[1].toLowerCase());
+    })
+    .join('\n');
+}
 
 /** Identifiant d'ancre lisible : « Créer une fiche » → « creer-une-fiche ». */
 function ancre(texte) {
   return texte
+    // Apostrophes et entités HTML (« L'empreinte » → « lempreinte »)
+    .replace(/&#39;|&apos;|’|'/g, '')
+    .replace(/&[a-z]+;|&#\d+;/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -56,7 +87,7 @@ function transformer(source) {
       if (jeton.type === 'link' && /^[\w-]+\.md(#.*)?$/i.test(jeton.href)) {
         const [fichier, suite = ''] = jeton.href.split('#');
         const nom = fichier.replace(/\.md$/i, '').toLowerCase();
-        jeton.href = NOMS.has(nom) ? `${nom}.html${suite ? `#${suite}` : ''}` : '#';
+        jeton.href = `${NOMS.has(nom) ? nom : `PAGE-ABSENTE-${nom}`}.html${suite ? `#${suite}` : ''}`;
       }
     },
     renderer: {
@@ -154,8 +185,25 @@ cpSync(join(ICI, 'guide.css'), join(SORTIE, 'guide.css'));
 if (existsSync(join(ICI, 'images'))) cpSync(join(ICI, 'images'), join(SORTIE, 'images'), { recursive: true });
 
 PAGES.forEach((p, rang) => {
-  const { html, titres } = transformer(readFileSync(p.source, 'utf8'));
+  const { html, titres } = transformer(sansPagesAbsentes(readFileSync(p.source, 'utf8')));
   writeFileSync(join(SORTIE, `${p.nom}.html`), page(p, html, titres, rang));
 });
 
-console.log(`Guide : ${PAGES.length} pages, version ${VERSION}, dans ${SORTIE}`);
+// Contrôle : chaque lien interne mène à une page et à une ancre qui existent (sinon la construction échoue)
+const lues = new Map(PAGES.map((p) => [`${p.nom}.html`, readFileSync(join(SORTIE, `${p.nom}.html`), 'utf8')]));
+const ancres = new Map([...lues].map(([f, html]) => [f, new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
+const casses = [];
+for (const [f, html] of lues) {
+  for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+    if (/^(https?:|mailto:)|\.css$/.test(href)) continue;
+    const [fichier, ancreVisee] = href.split('#');
+    const cible = fichier || f;
+    if (!ancres.has(cible) || (ancreVisee && !ancres.get(cible).has(ancreVisee))) casses.push(`${f} → ${href}`);
+  }
+}
+if (casses.length) {
+  console.error(`Liens cassés dans le guide :\n  ${casses.join('\n  ')}`);
+  process.exit(1);
+}
+
+console.log(`Guide${SITE ? ' (site public)' : ''} : ${PAGES.length} pages, version ${VERSION}, dans ${SORTIE}`);

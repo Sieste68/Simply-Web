@@ -1,0 +1,82 @@
+# Sécurité des données
+
+Cette page explique comment Simply Asso Web protège les données de l'association : sauvegardes chiffrées,
+restauration, sceaux des pièces comptables, empreinte imprimée et clôture des exercices.
+Ces réglages sont dans **Paramètres** et réservés aux administrateurs, sauf les contrôles, ouverts à tous.
+
+## La clé de chiffrement
+
+À l'installation, le logiciel crée une **clé de chiffrement** propre à l'association, rangée dans le fichier
+`simplyasso.env` du dossier d'installation. Elle chiffre les RIB, le mot de passe de la messagerie et la clé des sceaux.
+
+> **Attention** — Gardez une copie de ce fichier **hors de l'appareil** (clé USB rangée, coffre…), jamais par e-mail.
+> Perdue, les données chiffrées sont illisibles. Voir le [guide d'installation](INSTALLATION.md).
+
+## Sauvegardes
+
+Onglet **Paramètres, Sauvegardes**.
+
+### La phrase secrète
+
+1. **Phrase secrète** : choisissez une phrase d'au moins 12 caractères, et saisissez-la une seconde fois.
+2. Cochez **J'ai noté la phrase et je la range en lieu sûr**, puis **Choisir la phrase**.
+
+La phrase se choisit **une seule fois** et n'est gardée nulle part. Elle sera demandée pour restaurer une sauvegarde.
+**Vérifier que je m'en souviens** permet de la tester à tout moment.
+
+> **Attention** — Phrase perdue = sauvegardes illisibles : personne, pas même l'éditeur, ne peut la retrouver.
+
+### Sauvegardes automatiques
+
+Une fois la phrase choisie, une sauvegarde est faite **chaque jour où des données ont changé**, dans le dossier
+`sauvegardes` de l'installation. Le logiciel garde la plus récente de chacun des 7 derniers jours, des 4 dernières semaines
+et des 12 derniers mois. Chaque sauvegarde est compressée et **chiffrée** : volée, elle est illisible sans la phrase.
+
+- **Sauvegarder maintenant dans le dossier** : une sauvegarde immédiate, par exemple avant une mise à jour.
+- **Télécharger une sauvegarde** : une copie à ranger ailleurs (ordinateur, clé USB). Le dossier `sauvegardes` est sur
+  le même appareil que les données : gardez régulièrement une copie hors de l'appareil.
+
+## Restaurer une sauvegarde
+
+**Restaurer** (dans le même onglet) remplace **toutes** les données par celles d'une sauvegarde :
+
+1. choisissez une **Sauvegarde à restaurer** dans le dossier, ou **Envoyer une sauvegarde de l'ordinateur** ;
+2. saisissez la **Phrase secrète de la sauvegarde** ;
+3. relisez l'avertissement (date de la sauvegarde, ce qui sera perdu), tapez `REMPLACER`, puis **Restaurer**.
+
+Avant de remplacer quoi que ce soit, le logiciel fait une **sauvegarde de sécurité** des données actuelles.
+Pendant l'opération, les autres utilisateurs voient « restauration en cours » ; ensuite, tout le monde se reconnecte.
+Une restauration sert aussi à **déménager** une installation vers un autre appareil.
+
+## Sceaux et contrôle
+
+Chaque **facture émise**, chaque **mouvement de caisse vérifié** et chaque **reçu fiscal** reçoit un **sceau** : une
+empreinte calculée sur son contenu, son PDF et le sceau de la pièce précédente. Une modification faite hors du logiciel
+(directement dans la base) devient détectable.
+
+- **Paramètres, Contrôle des sceaux** recalcule tous les sceaux et signale toute pièce modifiée, manquante ou en double.
+- **Clé des sceaux** : un administrateur la crée une seule fois (**Créer la clé des sceaux**). Les sceaux sont alors
+  calculés avec une clé secrète, gardée chiffrée : il devient beaucoup plus difficile de refaire un sceau frauduleux.
+
+### L'empreinte imprimée
+
+La liste des factures, le journal de caisse et le registre des reçus fiscaux, une fois imprimés, portent un
+**code de contrôle** (par exemple `3F9A-81C2-77D0`) : le début du sceau de la dernière pièce.
+
+Pour vérifier plus tard qu'aucune pièce n'a été modifiée depuis l'impression : **Paramètres, Contrôle des sceaux**,
+**Empreinte imprimée**, saisissez le **Code de contrôle**, puis **Vérifier le code**. Si le code est retrouvé et que le
+contrôle des sceaux ne signale rien, toutes les pièces jusqu'à celle-là sont intactes.
+
+> **Conseil** — Imprimez la liste des factures et le journal de caisse à chaque fin de mois ou de trimestre, et gardez-les
+> avec vos pièces comptables.
+
+## Clôture des exercices
+
+Un **exercice** correspond à une saison de gestion (voir **Paramètres, Options**). Une fois terminé, un administrateur
+le **clôture** dans **Paramètres, Clôture** :
+
+- les exercices se clôturent dans l'ordre ; l'écran présente le bilan (factures émises, non soldées, caisse, dons) ;
+- un **dossier PDF** scellé de l'exercice est créé ;
+- ensuite, plus aucun mouvement de caisse, règlement ou don ne peut être daté dans cet exercice.
+
+**Rouvrir** un exercice reste possible pour un administrateur, avec un **Motif** obligatoire, gardé dans la trace.

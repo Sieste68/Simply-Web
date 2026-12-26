@@ -175,10 +175,12 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   boutons « ? » par rubrique plus tard ; `marked`, outil de travail seulement). Sources Markdown `frontend/guide/pages` (une page par rubrique, ordre dans `PAGES` de
   `frontend/guide/construire.mjs`, mise en forme `guide.css`, copies d'écran prévues dans `guide/images`) ; le guide d'installation (`installation/INSTALLATION.md`, copié aussi dans
   l'image) y est repris. `npm run guide` (aussi lancé par `dev` et `build`) écrit des pages HTML autonomes dans `frontend/public/guide` (ignoré par Git), servies sous `/guide/`
-  (Docker : sans cache, `main.ts`). Pour le site : `VITE_VERSION=x.y.z node guide/construire.mjs --sortie <dossier>` depuis `frontend`, puis déposer le dossier tel quel.
+  (Docker : sans cache, `main.ts`). Pour le site : `VITE_VERSION=x.y.z node guide/construire.mjs --site --sortie <dossier>` depuis `frontend`, puis déposer le dossier tel quel ; `--site` retire les pages marquées `interne` (« Venir de Simply Asso 4D » : migration faite par l'éditeur, décision du 26/12/2026) et leurs lignes du sommaire.
   Liens : bouton « Guide d'utilisation » (Paramètres, Version) et lien sous les écrans de connexion, premier utilisateur et mot de passe oublié (`PageAccueil`, `frontend/src/guide.ts`).
-  **Étape 1 faite** : sommaire, Démarrer, Membres. Restent : étape 2 (activités, devis, factures, caisse, dons, bureau, post-it, paramètres, sécurité des données, reprise 4D,
-  questions fréquentes), étape 3 (copies d'écran par les parcours, base fictive). Parcours `guide.mjs`.
+  **Étapes 1 et 2 faites** (26/12/2026) : 15 pages (sommaire, Démarrer, Membres, Activités, Devis, Factures, Caisse, Dons, Bureau, Post-it, Paramètres et utilisateurs,
+  Sécurité des données, Venir de Simply Asso 4D, Questions fréquentes et lexique, Installation), écrites d'après les libellés des écrans. **Liens contrôlés à la construction** :
+  un lien vers une page ou une ancre absente fait échouer `construire.mjs` (donc `npm run build`). **Un écran qui change de libellé doit changer aussi dans le guide.**
+  Reste : étape 3 (copies d'écran par les parcours, base fictive), puis boutons « ? » par rubrique. Parcours `guide.mjs`.
 - Parcours navigateur (Playwright) rangés le 25/12/2026 dans `outils/essais/parcours` (lanceur jetable `lancer.sh`), avec la vérification complète (`outils/essais/verifier.sh`),
   les e2e par motif, le contrôle des secrets avant commit et la validation Factur-X : voir `outils/essais/LISEZMOI.md`. Hors de l'image Docker.
 

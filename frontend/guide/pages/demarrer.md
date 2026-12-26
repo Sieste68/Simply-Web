@@ -88,20 +88,20 @@ Le menu en haut de l'écran donne accès aux rubriques :
 
 | Rubrique | Contenu |
 |---|---|
-| **Membres** | Fiches des membres et des prospects ([voir la page Membres](membres.md)). |
-| **Activités** | Activités datées et prestations, inscriptions, présences. |
-| **Devis** | Devis, de la saisie à l'acceptation. |
-| **Factures** | Factures, règlements, avoirs. |
-| **Caisse** | Toutes les recettes et dépenses. |
-| **Dons** | Dons et reçus fiscaux. |
-| **Bureau** | Mandats du bureau ou du conseil d'administration, convocations. |
-| **Utilisateurs** | Comptes des personnes qui utilisent le logiciel. |
-| **Paramètres** | Réglages de l'association et du logiciel. |
+| **Membres** | Fiches des membres et des prospects ([Membres](membres.md)). |
+| **Activités** | Activités datées et prestations, inscriptions, présences ([Activités](activites.md)). |
+| **Devis** | Devis, de la saisie à l'acceptation ([Devis](devis.md)). |
+| **Factures** | Factures, règlements, avoirs ([Factures](factures.md)). |
+| **Caisse** | Toutes les recettes et dépenses ([Caisse](caisse.md)). |
+| **Dons** | Dons et reçus fiscaux ([Dons et reçus fiscaux](dons.md)). |
+| **Bureau** | Mandats du bureau ou du conseil d'administration, convocations ([Bureau](bureau.md)). |
+| **Utilisateurs** | Comptes des personnes qui utilisent le logiciel ([voir plus bas](#utilisateurs-et-administrateurs)). |
+| **Paramètres** | Réglages de l'association et du logiciel ([Paramètres](parametres.md)). |
 
 - **Devis**, **Dons** et **Bureau** n'apparaissent que si le module est activé dans **Paramètres, Options**.
 - Sur un téléphone, les rubriques sont sous le bouton **Menu**.
 - La punaise, en haut à droite, ouvre les **post-it** : des notes partagées entre les utilisateurs
-  (si le module est activé).
+  (si le module est activé ; voir [Post-it](postit.md)).
 
 > Quand une nouvelle version vient d'être installée pendant que le logiciel était ouvert, un avis
 > **Nouvelle version installée** apparaît en bas à gauche : cliquez sur **Recharger**.
