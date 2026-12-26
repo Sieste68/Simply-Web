@@ -42,6 +42,7 @@ le Vite habituel (port 5173) n'est pas dérangé. Un parcours à la fois (ports 
 | `sauvegardes.mjs` | Sauvegardes chiffrées (préparé par `sauvegardes.avant.sh`) |
 | `licence.mjs`, `rna.mjs`, `cloture.mjs`, `menu.mjs` | Licence, n° RNA, clôture des exercices, menu |
 | `autre-version.mjs` | Avis « Nouvelle version installée » : `bash lancer.sh autre-version.mjs SIMPLYASSO_VERSION=9.9.9` |
+| `plateforme.mjs` | Plateforme agréée : réglages, secret, essai de connexion (faux serveur de jetons en http) : `bash lancer.sh plateforme.mjs PLATEFORME_HTTP_PERMIS=oui` |
 
 Les scripts écrits avant le 25/12/2026 (général, bureau, caisse, devis, envois, factures, dons, import, sauvegardes) n'ont pas été relancés
 depuis les derniers changements d'écran : un échec peut venir du script (libellé changé) et non du logiciel.

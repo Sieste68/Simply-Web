@@ -328,7 +328,8 @@ try {
     const total = fen.locator('.ant-table-summary tr'); await total.waitFor();
     const cellules = await total.locator('td').allInnerTexts(); console.log('total :', cellules); assert.equal(cellules.at(-1).trim(), '', 'effectif sans total');
     await page.mouse.move(5, 5); await page.waitForTimeout(500); await vue('99i-graphique-membres');
-    await bouton('Imprimer').click(); const f = page.frameLocator('#impression'); await f.getByText(/^Membres par année/).waitFor({ state: 'attached' });
+    // La liste des membres a aussi son bouton Imprimer : celui de la fenêtre du graphique
+    await fen.getByRole('button', { name: 'Imprimer' }).click(); const f = page.frameLocator('#impression'); await f.getByText(/^Membres par année/).waitFor({ state: 'attached' });
     const p2 = await ctx.newPage(); await p2.setContent(await page.locator('#impression').evaluate((e) => e.srcdoc)); await p2.pdf({ path: 'graphique-membres.pdf', preferCSSPageSize: true }); await p2.close();
     await page.locator('.ant-modal-close').last().click(); await fen.waitFor({ state: 'hidden' });
   });
