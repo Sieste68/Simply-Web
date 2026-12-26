@@ -136,11 +136,11 @@ export function Cadre({
             </Typography.Text>
           )}
           {large ? (
-            // Écran moyen : rubriques resserrées pour qu'elles tiennent toutes (1 280 px)
+            // Écran moyen : rubriques resserrées pour qu'elles tiennent toutes dès 1 200 px
             <ConfigProvider
               theme={{
                 components: {
-                  Menu: { itemPaddingInline: ecran.xxl ? 20 : 12 },
+                  Menu: { itemPaddingInline: ecran.xxl ? 20 : 8 },
                 },
               }}
             >

@@ -166,6 +166,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   les icônes dans des fichiers à part (`vite.config.ts`, `codeSplitting`), gardés en cache d'une version à l'autre. Premier chargement : 1,47 Mo au lieu de 1,72
   (Ant Design seul : 1,08 Mo ; code du logiciel au démarrage : 80 ko). Morceau introuvable (onglet ouvert pendant une mise à jour) : page rechargée **une fois**
   (`sessionStorage`). Parcours `morceau-perime.mjs` ; essayé aussi sur l'interface compilée (`vite preview`).
+  Menu (26/12/2026) : rubriques resserrées (`itemPaddingInline` 8 au lieu de 12 sous 1 600 px, `Cadre.tsx`) : les 9 rubriques tiennent dès 1 200 px, post-it compris
+  (parcours `menu.mjs`, cas le plus chargé).
   **26/12/2026** : le cadre (`Cadre.tsx`) est lui aussi chargé après la connexion (`App.tsx`), et Ant Design n'est plus regroupé en un seul fichier : chaque écran
   n'en charge que ce qu'il utilise. Écran de connexion : 834 ko (262 ko gzip) au lieu de 1 455 ko (451 ko gzip) ; plus aucun fichier au-dessus de 500 ko
   (`chunkSizeWarningLimit` retiré). Tous les parcours repassés (`autre-version` et `plateforme` demandent leur variable, voir
@@ -858,7 +860,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   sous l'utilisateur du serveur** dans `/donnees`, `/donnees/fichiers`, `/sauvegardes`, `config/app` : « ATTENTION : … ne peut pas écrire dans … » et la conséquence
   dans le journal de `preparation` (non bloquant). Serveur : `messageDisque` (refus de droits, lecture seule, disque plein) pour les sauvegardes, le dépôt et la
   restauration, au lieu de l'erreur brute ou de « erreur du serveur ». Essayé avec un dossier monté en lecture seule (Docker Desktop ne reproduit pas les ACL) ;
-  **confirmé sur le NAS avec la 0.3.2 (23/12/2026, dossier non chiffré)** : sauvegarde et restauration fonctionnent ; reste à voir dans le dossier chiffré. Le terminal de Container Manager a échoué chez l'utilisateur (« socket fermé ») : diagnostic par les journaux.
+  **confirmé sur le NAS avec la 0.3.2 (23/12/2026, dossier non chiffré)** : sauvegarde et restauration fonctionnent ; **dossier chiffré confirmé aussi par l'utilisateur sur le NAS avec la 0.9.4 (26/12/2026)**. Le terminal de Container Manager a échoué chez l'utilisateur (« socket fermé ») : diagnostic par les journaux.
   **Base injoignable sur Synology (23/12/2026, version 0.3.1)** : P1001 « Can't reach database server at base:5432 » en boucle, base pourtant prête.
   Cause : **pare-feu de DSM** activé, qui bloque le trafic entre conteneurs (site ouvert pare-feu désactivé). Le réseau du projet était en **192.168.48.0/20**
   (pas 172.x : plage Docker de repli), et la règle « Autoriser » était d'abord **sous une règle « Refuser »** : corrigé en la plaçant en haut. Guide, « En cas de

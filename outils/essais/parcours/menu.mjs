@@ -11,6 +11,9 @@ await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales
 await api('POST', '/connexion', { Initiales: 'JD', MotDePasse: 'Secret-2026!x' });
 // Depuis le 25/12/2026 : assistant de première ouverture écarté (il couvrirait les écrans)
 await api('GET', '/assistant'); await api('PUT', '/parametres/association', { Nom: 'Club Essai', Adresse1: '', Adresse2: '', CP: '', Ville: '', Email: '', SIRET: '', APE: '' }); await api('PUT', '/assistant', { Etat: 'ecarte' });
+// Cas le plus chargé : toutes les rubriques et le bouton des post-it
+const options = await page.evaluate(async () => (await fetch('/api/parametres/options')).json());
+await api('PUT', '/parametres/options', { ...options, DevisActif: true, DonActif: true, BureauActif: true, PostItActifs: true, PostItAuDemarrage: false });
 await page.reload();
 await page.getByRole('menuitem', { name: 'Membres' }).waitFor();
 for (const l of [768, 1024, 1200, 1280, 1440, 1600, 1920]) {
