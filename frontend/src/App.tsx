@@ -1,5 +1,6 @@
 import { Alert, Button, Result, Spin } from 'antd';
 import {
+  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -14,10 +15,13 @@ import {
   ErreurApi,
   messageErreur,
 } from './api';
-import { Cadre } from './ecrans/Cadre';
 import { Connexion } from './ecrans/Connexion';
 import { PremierUtilisateur } from './ecrans/PremierUtilisateur';
 import type { Utilisateur } from './types';
+import { differe } from './differe';
+
+// Cadre de l'application chargé après la connexion : l'écran de connexion se charge plus vite
+const Cadre = differe(() => import('./ecrans/Cadre').then((m) => m.Cadre));
 
 type Etat =
   | { ecran: 'chargement' }
@@ -147,11 +151,13 @@ function Ecrans({
       return <Connexion avis={etat.avis} surConnexion={entrer} />;
     case 'application':
       return (
-        <Cadre
-          utilisateur={etat.utilisateur}
-          surModification={entrer}
-          surSortie={sortir}
-        />
+        <Suspense fallback={<Spin fullscreen />}>
+          <Cadre
+            utilisateur={etat.utilisateur}
+            surModification={entrer}
+            surSortie={sortir}
+          />
+        </Suspense>
       );
   }
 }

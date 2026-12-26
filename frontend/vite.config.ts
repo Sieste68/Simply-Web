@@ -5,11 +5,11 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   build: {
-    // Ant Design seul dépasse 1 Mo : le seuil d'alerte par défaut (500 ko) ne dit plus rien d'utile
-    chunkSizeWarningLimit: 1200,
     rolldownOptions: {
       output: {
-        // Bibliothèques à part : elles restent dans le cache du navigateur d'une version à l'autre
+        // React et les icônes à part : ils restent dans le cache du navigateur d'une version à l'autre.
+        // Ant Design n'est pas regroupé : chaque écran n'en charge que ce qu'il utilise (connexion : 262 ko gzip
+        // au lieu de 451, mesuré le 26/12/2026 avec le cadre chargé après la connexion)
         codeSplitting: {
           groups: [
             {
@@ -17,7 +17,6 @@ export default defineConfig({
               test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
             },
             { name: 'icones', test: /node_modules[\\/]@ant-design[\\/]icons/ },
-            { name: 'antd', test: /node_modules[\\/]/ },
           ],
         },
       },

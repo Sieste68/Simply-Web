@@ -158,8 +158,8 @@ describe('Plateforme agréée (e2e)', () => {
     expect(JSON.stringify(fiche)).not.toContain('secret-asso');
 
     // Secret absent : gardé, sauf si l'adresse du jeton ou l'identifiant change
-    const { Secret, ...sansSecret } = reglages();
-    void Secret;
+    const sansSecret: Partial<ReturnType<typeof reglages>> = reglages();
+    delete sansSecret.Secret;
     await regler({ ...sansSecret, Mode: 'production' }).expect(200);
     const refus = await regler({
       ...sansSecret,

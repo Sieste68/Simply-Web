@@ -260,12 +260,9 @@ describe('Caisse (e2e)', () => {
       DateSoldeDepart: '2026-01-01',
     }).expect(200);
     // Absents de la requête : gardés
-    const { SoldeDepart, DateSoldeDepart, ...sansSolde } = body as Record<
-      string,
-      unknown
-    >;
-    void SoldeDepart;
-    void DateSoldeDepart;
+    const sansSolde = { ...(body as Record<string, unknown>) };
+    delete sansSolde.SoldeDepart;
+    delete sansSolde.DateSoldeDepart;
     const garde = await appel(
       'put',
       '/parametres/facturation',

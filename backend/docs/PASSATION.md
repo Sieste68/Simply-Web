@@ -166,6 +166,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   les icônes dans des fichiers à part (`vite.config.ts`, `codeSplitting`), gardés en cache d'une version à l'autre. Premier chargement : 1,47 Mo au lieu de 1,72
   (Ant Design seul : 1,08 Mo ; code du logiciel au démarrage : 80 ko). Morceau introuvable (onglet ouvert pendant une mise à jour) : page rechargée **une fois**
   (`sessionStorage`). Parcours `morceau-perime.mjs` ; essayé aussi sur l'interface compilée (`vite preview`).
+  **26/12/2026** : le cadre (`Cadre.tsx`) est lui aussi chargé après la connexion (`App.tsx`), et Ant Design n'est plus regroupé en un seul fichier : chaque écran
+  n'en charge que ce qu'il utilise. Écran de connexion : 834 ko (262 ko gzip) au lieu de 1 455 ko (451 ko gzip) ; plus aucun fichier au-dessus de 500 ko
+  (`chunkSizeWarningLimit` retiré). Parcours repassés ; `autre-version`, `dons` (graphique des membres) et `plateforme` (adresse du jeton en http) échouent
+  aussi sans ce changement : parcours à remettre à jour.
 - **Paramètres** (`src/parametres`) : association, facturation, logo et RIB, lettres types, messagerie (+ message d'essai), options, sécurité (inactivité), contrôle des sceaux, sauvegardes.
   Icônes : Ant Design Icons (licence MIT), toutes déclarées dans `src/icones.tsx`.
 - Fiche membre : onglets Activités (participations), Devis et Factures.

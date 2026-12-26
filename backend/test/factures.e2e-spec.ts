@@ -1171,7 +1171,9 @@ describe('Factures (e2e)', () => {
           );
           await appel('post', `/factures/${id}/refaire`).expect(409);
           const reponses = await Promise.all([annuler(id), annuler(id)]);
-          expect(reponses.map((r) => r.status).sort()).toEqual([201, 409]);
+          expect(reponses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+            201, 409,
+          ]);
           expect(await prisma.factures.count({ where: { Type: 381 } })).toBe(1);
           // La facture refaite repart en brouillon, au même contenu
           const { body } = await appel(
