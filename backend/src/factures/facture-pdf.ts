@@ -206,6 +206,7 @@ export async function construirePdf(
       f.Client.SIRET
         ? `SIRET : ${f.Client.SIRET}`
         : f.Client.SIREN && `SIREN : ${f.Client.SIREN}`,
+      f.Client.NumTVA && `N° TVA : ${f.Client.NumTVA}`,
       f.CodeService && `Code service : ${f.CodeService}`,
       f.NumeroEngagement && `N° d'engagement : ${f.NumeroEngagement}`,
     ),

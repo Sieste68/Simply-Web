@@ -16,6 +16,9 @@ import {
   normaliserPrenom,
 } from '../../utilisateurs/utilisateurs.regles';
 import { sansEspaces } from '../../parametres/parametres.regles';
+
+const sansEspacesMajuscules = (valeur: string) =>
+  sansEspaces(valeur).toUpperCase();
 import { FILTRES_MEMBRES, NATURES_CONTACT } from '../membres.regles';
 import type { FiltreMembres } from '../membres.regles';
 
@@ -101,6 +104,15 @@ class ChampsMembreDto {
   @IsString()
   @MaxLength(14, { message: 'Le SIRET doit faire 14 chiffres' })
   SIRET?: string;
+
+  /** N° de TVA intracommunautaire, prospect seulement ; contrôlé par le service ; vide accepté. */
+  @Facultatif()
+  @Transformer(sansEspacesMajuscules)
+  @IsString()
+  @MaxLength(15, {
+    message: 'Le n° de TVA intracommunautaire fait 15 caractères au plus',
+  })
+  NumTVA?: string;
 
   @Facultatif()
   @Transformer(nettoyer)

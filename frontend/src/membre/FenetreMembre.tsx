@@ -17,11 +17,14 @@ import { Suivi } from './Suivi';
 /** Fiche complète d'un membre ; sans `id`, création d'un nouveau membre. */
 export function FenetreMembre({
   id,
+  prospect,
   surFermeture,
   surChangement,
   surCreation,
 }: {
   id?: string;
+  /** Nouvelle fiche : type prospect proposé d'office. */
+  prospect?: boolean;
   surFermeture: () => void;
   surChangement: () => void;
   surCreation: (membre: FicheMembre) => void;
@@ -29,6 +32,8 @@ export function FenetreMembre({
   const { message, modal } = App.useApp();
   const [membre, setMembre] = useState<FicheMembre>();
   const [erreur, setErreur] = useState<string>();
+  // Nouvelle fiche : le titre suit le type choisi
+  const [nouveauProspect, setNouveauProspect] = useState(prospect ?? false);
   const modifie = useRef(false);
   const options = useOptions();
   const devisActif = options?.DevisActif;
@@ -96,6 +101,8 @@ export function FenetreMembre({
   const identite = (
     <Identite
       membre={membre}
+      prospect={prospect}
+      surType={setNouveauProspect}
       surModification={noterModification}
       surEnregistrement={(enregistre) => {
         message.success(
@@ -116,7 +123,13 @@ export function FenetreMembre({
     <Drawer
       open
       size={880}
-      title={id ? (membre?.NomComplet ?? 'Membre') : 'Nouveau membre'}
+      title={
+        id
+          ? (membre?.NomComplet ?? 'Membre')
+          : nouveauProspect
+            ? 'Nouveau prospect'
+            : 'Nouveau membre'
+      }
       onClose={fermer}
       extra={
         membre && (

@@ -8,7 +8,11 @@ import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { STATUT_EMISE, TYPE_AVOIR } from '../factures/factures.regles';
 import { STATUT_PARTIEL } from '../factures/reglements.regles';
-import { sirenValide, siretValide } from '../parametres/parametres.regles';
+import {
+  problemeNumTVA,
+  sirenValide,
+  siretValide,
+} from '../parametres/parametres.regles';
 import { EMAIL_REGEX, nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import {
   AdresseDto,
@@ -91,6 +95,7 @@ const CHAMPS_FICHE = {
   Notes: true,
   SIREN: true,
   SIRET: true,
+  NumTVA: true,
   Licence: true,
   DroitImage: true,
   Assurance: true,
@@ -685,9 +690,20 @@ export class MembresService {
   /** Champs simples, dates converties ; les liens sont traités par resoudreLiens. */
   private champs(
     dto: ModifierMembreDto,
-    actuel: { EstUnProspect: boolean; SIRET: string } | null,
+    actuel: {
+      EstUnProspect: boolean;
+      SIRET: string;
+      SIREN: string;
+      NumTVA: string;
+    } | null,
   ) {
-    const { Regroupement: _r, Famille: _f, SIRET: _s, ...reste } = dto;
+    const {
+      Regroupement: _r,
+      Famille: _f,
+      SIRET: _s,
+      NumTVA: _t,
+      ...reste
+    } = dto;
 
     if (dto.SIREN && !sirenValide(dto.SIREN)) {
       throw new BadRequestException("Le SIREN n'est pas valide (9 chiffres)");
@@ -719,7 +735,13 @@ export class MembresService {
       dates[champ] = date;
     }
 
-    return { ...reste, ...dates, ...champsSiret(dto, actuel) };
+    const siret = champsSiret(dto, actuel);
+    return {
+      ...reste,
+      ...dates,
+      ...siret,
+      ...champsNumTVA(dto, actuel, siret.SIREN ?? dto.SIREN),
+    };
   }
 
   /**
@@ -839,6 +861,46 @@ function champsContact({ Nature, Coordonnee, Principal }: ContactDto) {
   }
 
   return { Nature, Coordonnee, Principal };
+}
+
+/**
+ * N° de TVA intracommunautaire d'un prospect seulement (client d'un autre pays de l'Union, autoliquidation : BT-48).
+ * Facultatif ; contrôlé comme celui de l'association (préfixe pays ; en France, FR + clé + SIREN de la fiche).
+ * Absent : inchangé, mais effacé si la fiche cesse d'être un prospect.
+ */
+export function champsNumTVA(
+  dto: Pick<ModifierMembreDto, 'NumTVA' | 'EstUnProspect'>,
+  actuel: { EstUnProspect: boolean; SIREN: string; NumTVA: string } | null,
+  siren: string | undefined,
+): { NumTVA?: string } {
+  const prospect = dto.EstUnProspect ?? actuel?.EstUnProspect ?? false;
+  const numero = dto.NumTVA ?? actuel?.NumTVA ?? '';
+
+  if (!numero) {
+    return dto.NumTVA === undefined ? {} : { NumTVA: '' };
+  }
+
+  if (!prospect) {
+    if (dto.NumTVA) {
+      throw new BadRequestException(
+        'Le n° de TVA intracommunautaire ne se saisit que pour un prospect',
+      );
+    }
+
+    return { NumTVA: '' };
+  }
+
+  const probleme = problemeNumTVA(numero, siren ?? actuel?.SIREN ?? '');
+
+  if (probleme) {
+    throw new BadRequestException(
+      probleme === 'Le SIREN du n° de TVA ne correspond pas au SIRET'
+        ? 'Le SIREN du n° de TVA ne correspond pas à celui de la fiche'
+        : probleme,
+    );
+  }
+
+  return dto.NumTVA === undefined ? {} : { NumTVA: numero };
 }
 
 /**

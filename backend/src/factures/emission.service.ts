@@ -66,6 +66,7 @@ export const CHAMPS_CLIENT_DOCUMENT = {
   Entreprise: true,
   SIREN: true,
   SIRET: true,
+  NumTVA: true,
   EstUnProspect: true,
   DateSuppression: true,
   allAdresses: { where: { DefautFacturation: true }, take: 1 },
@@ -627,7 +628,8 @@ export class EmissionService {
         SIREN: client?.SIREN ?? '',
         // Prospect seulement (organisme public) : BT-46 pour Chorus Pro
         SIRET: (client?.EstUnProspect && client.SIRET) || '',
-        NumTVA: '',
+        // Prospect seulement : n° de TVA intracommunautaire (BT-48), s'il est connu
+        NumTVA: (client?.EstUnProspect && client.NumTVA) || '',
         Adresse1: n(adresse?.Adresse1 ?? ''),
         Adresse2: n(adresse?.Adresse2 ?? ''),
         CP: n(adresse?.CP ?? ''),

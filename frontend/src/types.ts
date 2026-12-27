@@ -101,6 +101,8 @@ export interface FicheMembre {
   SIREN: string;
   /** Prospect seulement (organisme public : Chorus Pro) ; vide sinon. */
   SIRET: string;
+  /** N° de TVA intracommunautaire, prospect seulement ; vide sinon. */
+  NumTVA: string;
   Licence: string;
   DroitImage: boolean;
   Assurance: boolean;

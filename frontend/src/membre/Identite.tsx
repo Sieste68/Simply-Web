@@ -1,5 +1,6 @@
 import {
   Alert,
+  App,
   AutoComplete,
   Button,
   Checkbox,
@@ -10,6 +11,7 @@ import {
   Radio,
   Row,
   Select,
+  Space,
   Switch,
 } from 'antd';
 import { useEffect, useState } from 'react';
@@ -28,6 +30,7 @@ type Saisie = Pick<
   | 'TypeProspect'
   | 'SIREN'
   | 'SIRET'
+  | 'NumTVA'
   | 'DatedeNaissance'
   | 'DateInscription'
   | 'DateSortie'
@@ -39,14 +42,14 @@ type Saisie = Pick<
   | 'Notes'
 > & { Regroupement: string | null; Famille: string | null };
 
-/** Mêmes valeurs que 4D pour un nouveau membre : Monsieur, membre, actif. */
-function valeurs(membre?: FicheMembre): Saisie {
+/** Mêmes valeurs que 4D pour une nouvelle fiche : Monsieur, membre (ou prospect, d'après la liste), actif. */
+function valeurs(membre?: FicheMembre, prospect = false): Saisie {
   // Un membre rattaché à lui-même n'est rattaché à personne : zone vide
   const autre = (lien?: { PK_UUID: string } | null) =>
     lien && lien.PK_UUID !== membre?.PK_UUID ? lien.PK_UUID : null;
 
   return {
-    EstUnProspect: membre?.EstUnProspect ?? false,
+    EstUnProspect: membre?.EstUnProspect ?? prospect,
     Civilite: membre?.Civilite ?? true,
     Nom: membre?.Nom ?? '',
     Prenom: membre?.Prenom ?? '',
@@ -54,6 +57,7 @@ function valeurs(membre?: FicheMembre): Saisie {
     TypeProspect: membre?.TypeProspect ?? null,
     SIREN: membre?.SIREN ?? '',
     SIRET: membre?.SIRET ?? '',
+    NumTVA: membre?.NumTVA ?? '',
     DatedeNaissance: membre?.DatedeNaissance ?? null,
     DateInscription: membre?.DateInscription ?? null,
     DateSortie: membre?.DateSortie ?? null,
@@ -73,15 +77,23 @@ const sansAccent = (texte: string) =>
 
 export function Identite({
   membre,
+  prospect,
+  surType,
   surModification,
   surEnregistrement,
 }: {
   membre?: FicheMembre;
+  /** Nouvelle fiche : type prospect proposé d'office (liste des prospects affichée). */
+  prospect?: boolean;
+  /** Type de fiche choisi (titre de la fenêtre d'une nouvelle fiche). */
+  surType?: (prospect: boolean) => void;
   surModification: (modifie: boolean) => void;
   surEnregistrement: (membre: FicheMembre) => void;
 }) {
   const [form] = Form.useForm<Saisie>();
-  const estUnProspect = Form.useWatch('EstUnProspect', form) ?? false;
+  const estUnProspect =
+    Form.useWatch('EstUnProspect', form) ?? prospect ?? false;
+  useEffect(() => surType?.(estUnProspect), [estUnProspect, surType]);
   const [autres, setAutres] = useState<{ value: string; label: string }[]>([]);
   const [types, setTypes] = useState<{ value: string }[]>([]);
   const [erreur, setErreur] = useState<string>();
@@ -109,8 +121,10 @@ export function Identite({
     setErreur(undefined);
 
     try {
-      // Le SIRET ne vaut que pour un prospect : effacé s'il ne l'est plus
-      const envoye = saisie.EstUnProspect ? saisie : { ...saisie, SIRET: '' };
+      // SIRET et n° de TVA ne valent que pour un prospect : effacés s'il ne l'est plus
+      const envoye = saisie.EstUnProspect
+        ? saisie
+        : { ...saisie, SIRET: '', NumTVA: '' };
       const enregistre = await (membre
         ? appeler<FicheMembre>('PATCH', `/membres/${id}`, envoye)
         : appeler<FicheMembre>('POST', '/membres', envoye));
@@ -142,7 +156,7 @@ export function Identite({
       form={form}
       layout="vertical"
       requiredMark={false}
-      initialValues={valeurs(membre)}
+      initialValues={valeurs(membre, prospect)}
       onValuesChange={() => surModification(true)}
       onFinish={enregistrer}
     >
@@ -241,6 +255,11 @@ export function Identite({
               />
             </Form.Item>
           </Col>
+          {estUnProspect && (
+            <Col xs={24} sm={12}>
+              <NumeroTvaClient surCalcul={() => surModification(true)} />
+            </Col>
+          )}
         </Row>
       )}
       <Row gutter={16}>
@@ -368,5 +387,42 @@ export function Identite({
         {membre ? 'Enregistrer' : 'Créer la fiche'}
       </Button>
     </Form>
+  );
+}
+
+/** N° de TVA intracommunautaire d'un prospect : facultatif (client d'un autre pays de l'Union, autoliquidation). */
+function NumeroTvaClient({ surCalcul }: { surCalcul: () => void }) {
+  const { message } = App.useApp();
+  const form = Form.useFormInstance<Saisie>();
+
+  /** Clé officielle du n° de TVA français : (12 + 3 × (SIREN modulo 97)) modulo 97. */
+  const calculer = () => {
+    const siren = String(form.getFieldValue('SIREN') ?? '').replace(/\s/g, '');
+
+    if (!/^\d{9}$/.test(siren)) {
+      message.warning("Saisissez d'abord le SIRET (14 chiffres)");
+      return;
+    }
+
+    const cle = String((12 + 3 * (Number(siren) % 97)) % 97).padStart(2, '0');
+    form.setFieldsValue({ NumTVA: `FR${cle}${siren}` });
+    surCalcul();
+  };
+
+  return (
+    <Form.Item
+      label="N° de TVA intracommunautaire"
+      htmlFor="NumTVA"
+      extra="Facultatif : utile surtout pour un client d'un autre pays de l'Union européenne."
+    >
+      <Space.Compact style={{ width: '100%' }}>
+        <Form.Item name="NumTVA" noStyle>
+          <Input id="NumTVA" maxLength={20} />
+        </Form.Item>
+        <Button icon={ICONES.calculer} onClick={calculer}>
+          Calculer
+        </Button>
+      </Space.Compact>
+    </Form.Item>
   );
 }

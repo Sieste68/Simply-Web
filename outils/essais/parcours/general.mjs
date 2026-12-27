@@ -54,7 +54,7 @@ try {
   };
   const enregistrer = async () => { await bouton('Enregistrer').last().click(); await page.locator('.ant-modal').last().waitFor({ state: 'hidden' }); };
   await etape('création avec les informations facultatives', async () => {
-    await bouton('Nouveau membre').click();
+    await bouton('Nouvelle fiche').click();
     await bouton('Créer la fiche').click();
     await page.getByText('Le nom est obligatoire').filter({ visible: true }).first().waitFor();
     await zone('Nom').fill('éloy');
@@ -231,8 +231,11 @@ try {
     await page.getByRole('cell', { name: 'marc@exemple.fr' }).waitFor();
   });
   await etape('prospect associé, suppression refusée puis faite', async () => {
-    await bouton('Nouveau membre').click();
+    await bouton('Nouvelle fiche').click();
+    await page.locator('.ant-drawer-title').getByText('Nouveau membre', { exact: true }).waitFor();
     await fenetre().getByText('Prospect', { exact: true }).click();
+    // Le titre suit le type choisi
+    await page.locator('.ant-drawer-title').getByText('Nouveau prospect', { exact: true }).waitFor();
     await zone('Entreprise').fill('ACME');
     await zone('Type de prospect').fill('Sponsor');
     await fenetre().getByLabel('Facturation à').fill('eloi');
@@ -242,7 +245,10 @@ try {
     await onglet('Coordonnées');
     await page.getByText('Adresses de ÉLOI Marc').filter({ visible: true }).first().waitFor();
     await fermer();
-    await bouton('Nouveau membre').click();
+    // La liste est passée aux prospects (fiche créée) : retour aux membres, sinon Temp serait un prospect
+    await page.locator('.ant-segmented').getByText('Membres', { exact: true }).click();
+    await bouton('Nouvelle fiche').click();
+    await page.locator('.ant-drawer-title').getByText('Nouveau membre', { exact: true }).waitFor();
     await zone('Nom').fill('Temp');
     await bouton('Créer la fiche').click();
     await page.getByRole('tab', { name: 'Coordonnées' }).waitFor();
@@ -331,6 +337,14 @@ try {
     await postIt;
     // Mode strict de React en développement : la lecture part deux fois
     await page.waitForTimeout(500);
+  });
+  await etape('nouvelle fiche depuis la liste des prospects : prospect d’office', async () => {
+    await page.locator('.ant-segmented').getByText('Prospects').click();
+    await bouton('Nouvelle fiche').click();
+    await page.locator('.ant-drawer-title').getByText('Nouveau prospect', { exact: true }).waitFor();
+    assert.ok(await page.locator('.ant-drawer').getByRole('radio', { name: 'Prospect' }).isChecked());
+    await fermer();
+    await page.locator('.ant-segmented').getByText('Membres', { exact: true }).click();
   });
   await etape('session perdue pendant l’utilisation', async () => {
     await ctx.clearCookies();
@@ -614,7 +628,7 @@ try {
   await etape('participations : inscription, présence, feuille, fiche membre', async () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await rubrique('Membres');
-    await bouton('Nouveau membre').click();
+    await bouton('Nouvelle fiche').click();
     await page.locator('.ant-drawer').getByText('Prospect', { exact: true }).click();
     await zone('Entreprise').fill('Club Voile');
     await bouton('Créer la fiche').click();

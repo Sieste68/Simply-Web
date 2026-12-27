@@ -44,6 +44,8 @@ export const MIGRATIONS_AJOUT_SEUL: ReadonlySet<string> = new Set([
   '20261226100000_chorus_pro',
   // Devis.CodeService et NumeroEngagement (défaut vide)
   '20261226110000_devis_chorus_pro',
+  // Membres.NumTVA (défaut vide)
+  '20261227100000_membres_num_tva',
 ]);
 
 /** Clés de la première ligne d'un paquet de lignes sauvegardé (toutes les lignes ont les mêmes). */

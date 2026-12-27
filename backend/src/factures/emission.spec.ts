@@ -173,6 +173,17 @@ describe('Émission des factures', () => {
     );
   });
 
+  it('n° de TVA intracommunautaire de l’acheteur (BT-48) seulement s’il est connu', () => {
+    expect(construireXml(facture())).not.toMatch(
+      /<ram:BuyerTradeParty>.*schemeID="VA".*<\/ram:BuyerTradeParty>/,
+    );
+    const f = facture();
+    f.Client = { ...f.Client, NumTVA: 'DE123456789' };
+    expect(construireXml(f)).toMatch(
+      /<ram:BuyerTradeParty>.*<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">DE123456789<\/ram:ID><\/ram:SpecifiedTaxRegistration><\/ram:BuyerTradeParty>/,
+    );
+  });
+
   it('réunit les motifs d’exonération dans un seul bloc du XML', () => {
     const exo = (MotifTVA: string) => ({ ...Lignes[0], TauxTVA: 0, MotifTVA });
     const Regime = {

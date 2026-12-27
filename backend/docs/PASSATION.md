@@ -212,7 +212,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Dates au format `AAAA-MM-JJ` ; naissance et inscription jamais dans le futur. `Actif` obligatoire à la création.
 - Nom ou entreprise obligatoire. `Civilite` : vrai = Monsieur (défaut), faux = Madame.
 - Fiche (écran, 25/12/2026, demandes de l'utilisateur) : « Actif » sur la ligne du type de fiche, à droite ; libellé « Associé à » (plus de « famille ») ; pour un
-  **prospect**, ni n° de licence, ni droit à l'image, ni assurance, ni certificat médical, ni dates de naissance, d'inscription et de sortie (champs masqués, valeurs gardées ; 26/12/2026 pour les dates).
+  **prospect**, ni n° de licence, ni droit à l'image, ni assurance, ni certificat médical, ni dates de naissance, d'inscription et de sortie (champs masqués, valeurs gardées ; 26/12/2026 pour les dates). Bouton **« Nouvelle fiche »** (27/12/2026, au lieu de « Nouveau membre », ambigu pour un prospect) : type prospect proposé d'office si la liste affiche les Prospects ; titre de la fenêtre « Nouveau membre » ou « Nouveau prospect » selon le type choisi.
 - **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. On se rattache à la
   tête du groupe du membre choisi ; refusé (409) si d'autres membres sont déjà rattachés à celui que l'on rattache.
 - **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D). `DefautCourrier` et
@@ -674,6 +674,11 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - **SIRET** (décision de l'utilisateur : **prospect seulement**) : `PATCH`/`POST /membres` (`champsSiret`) : contrôlé (`siretValide`), refusé (400) si la fiche n'est pas un prospect,
   **SIREN tiré du SIRET** (SIREN différent : 400 ; effacé : remis), **effacé quand la fiche cesse d'être un prospect** et à la suppression du membre. Écran : sur la fiche d'un prospect, SIRET **avant** le SIREN,
   qui est toujours grisé et rempli d'après le SIRET (vidé si le SIRET est incomplet ; le serveur accepte encore un SIREN seul, fiches anciennes). Colonne « SIRET » des impressions et exports au choix.
+- **N° de TVA intracommunautaire du client** (27/12/2026, demande de l'utilisateur « au cas où » : inutile pour un client français, BT-48 facultatif) : migration `membres_num_tva`
+  (ajout seul, dans `MIGRATIONS_AJOUT_SEUL`), `Membres.NumTVA` **à conserver si le schéma est régénéré**. **Prospect seulement** (`champsNumTVA` : 400 sinon ; effacé quand la fiche
+  cesse d'être un prospect et à la suppression), majuscules sans espaces, contrôlé par `problemeNumTVA` (n° français : clé et SIREN de la fiche). Écran : zone et bouton « Calculer »
+  (d'après le SIREN) sur la fiche d'un prospect. Facture : PDF (sous l'adresse du client) et XML (`SpecifiedTaxRegistration` VA de l'acheteur, BT-48), **hors du sceau**.
+  Autoliquidation (client assujetti d'un autre pays de l'UE) **non gérée**.
 - **Code service** (100 car.) et **n° d'engagement** (50 car., ou n° de bon de commande) : facultatifs, sur le brouillon (`POST`, `PUT /factures` : absents = inchangés, vides à la création ;
   repris par « Refaire ») ; écran : section repliable « Organisme public (Chorus Pro) » de la facture, dépliée s'ils sont remplis (`factures/AcheteurPublic.tsx`).
   **Devis** (même jour, migration `devis_chorus_pro`, ajout seul) : mêmes zones sur `Devis` (**à conserver si le schéma est régénéré**), `POST`, `PUT /devis` (mêmes règles), copiées par la

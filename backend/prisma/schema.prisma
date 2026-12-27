@@ -150,6 +150,7 @@ model Membres {
   Entreprise String @default("") @db.VarChar(255)
   SIREN String @default("") @db.VarChar(9) // propre à Simply Web : client entreprise (à conserver si le schéma est régénéré)
   SIRET String @default("") @db.VarChar(14) // propre à Simply Web : SIRET d'un prospect (organisme public : Chorus Pro), SIREN tiré de lui (à conserver si le schéma est régénéré)
+  NumTVA String @default("") @db.VarChar(15) // propre à Simply Web : n° de TVA intracommunautaire d'un prospect (BT-48), facultatif (à conserver si le schéma est régénéré)
   Licence String @default("") @db.VarChar(255)
   DroitImage Boolean @default(false)
   Assurance Boolean @default(false)

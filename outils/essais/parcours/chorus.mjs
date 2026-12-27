@@ -62,11 +62,15 @@ try {
   await zone('SIRET').fill('732 829 320 00074');
   assert.equal(await zone('SIREN').inputValue(), '732829320');
   assert.ok(await zone('SIREN').isDisabled());
+  // N° de TVA intracommunautaire (facultatif) : calculé d'après le SIREN
+  await tiroir.getByRole('button', { name: 'Calculer' }).click();
+  assert.equal(await zone('N° de TVA intracommunautaire').inputValue(), 'FR44732829320');
   await tiroir.getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByText('fiche enregistrée').waitFor();
   const fiche = await api('GET', `/membres/${mairie.PK_UUID}`);
   assert.equal(fiche.SIRET, '73282932000074');
   assert.equal(fiche.SIREN, '732829320');
+  assert.equal(fiche.NumTVA, 'FR44732829320');
   await page.screenshot({ path: 'vues/chorus-fiche.png' });
   await page.locator('.ant-drawer-close').click();
   await page.locator('.ant-drawer').waitFor({ state: 'hidden' });
@@ -109,8 +113,9 @@ try {
   assert.ok(xml.includes('<ram:BuyerReference>SERVICE-SPORTS</ram:BuyerReference>'), 'BT-10 absent');
   assert.ok(xml.includes('<ram:GlobalID schemeID="0009">73282932000074</ram:GlobalID>'), 'BT-46 absent');
   assert.ok(xml.includes('<ram:IssuerAssignedID>EJ-2026-0042</ram:IssuerAssignedID>'), 'BT-13 absent');
+  assert.match(xml, /<ram:BuyerTradeParty>.*<ram:ID schemeID="VA">FR44732829320<\/ram:ID>.*<\/ram:BuyerTradeParty>/s, 'BT-48 absent');
   await writeFile('vues/chorus-facture.xml', xml.slice(xml.indexOf('<?xml'), xml.indexOf('</rsm:CrossIndustryInvoice>') + 27));
-  ok('émise : SIRET (BT-46), code service (BT-10) et n° d’engagement (BT-13) dans le XML joint');
+  ok('émise : SIRET (BT-46), n° de TVA du client (BT-48), code service (BT-10) et n° d’engagement (BT-13) dans le XML joint');
   await page.locator('.ant-drawer-close').click();
   await page.locator('.ant-drawer').waitFor({ state: 'hidden' });
 

@@ -225,7 +225,7 @@ export function ListeMembres() {
             icon={ICONES.ajouter}
             onClick={() => setOuvert('nouveau')}
           >
-            Nouveau membre
+            Nouvelle fiche
           </Button>
         </Flex>
       </Flex>
@@ -382,6 +382,7 @@ export function ListeMembres() {
         <FenetreMembre
           key={ouvert}
           id={ouvert === 'nouveau' ? undefined : ouvert}
+          prospect={ouvert === 'nouveau' && filtre === 'entreprises'}
           surFermeture={() => setOuvert(undefined)}
           surChangement={() => setVersion((v) => v + 1)}
           surCreation={(membre) => {

@@ -39,6 +39,7 @@ const FICHE_VIDE = {
   Entreprise: '',
   SIREN: '',
   SIRET: '',
+  NumTVA: '',
   Licence: '',
   DroitImage: false,
   Assurance: false,

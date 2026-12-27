@@ -243,6 +243,31 @@ describe('Membres (e2e)', () => {
       await patch(PK_UUID, { SIRET }).expect(400);
     });
 
+    it('n° de TVA intracommunautaire : prospect seulement, contrôlé, effacé si la fiche cesse d’être un prospect', async () => {
+      await post('/membres', {
+        Actif: true,
+        Entreprise: 'ACME',
+        NumTVA: 'DE123456789',
+      }).expect(400);
+      const { PK_UUID } = await creer({
+        Entreprise: 'Mairie',
+        EstUnProspect: true,
+        SIRET: '73282932000074',
+        NumTVA: 'fr 44 732829320',
+      });
+      let { body } = await get(`/membres/${PK_UUID}`).expect(200);
+      expect(body).toMatchObject({ NumTVA: 'FR44732829320' });
+      await patch(PK_UUID, { NumTVA: 'FR44552100554' }).expect(400); // autre SIREN
+      await patch(PK_UUID, { NumTVA: '123' }).expect(400); // sans préfixe pays
+      ({ body } = await patch(PK_UUID, { NumTVA: 'BE0123456789' }).expect(200));
+      expect(body).toMatchObject({ NumTVA: 'BE0123456789' });
+      ({ body } = await patch(PK_UUID, { NumTVA: '' }).expect(200));
+      expect(body).toMatchObject({ NumTVA: '' });
+      await patch(PK_UUID, { NumTVA: 'DE123456789' }).expect(200);
+      ({ body } = await patch(PK_UUID, { EstUnProspect: false }).expect(200));
+      expect(body).toMatchObject({ NumTVA: '' });
+    });
+
     it('modifie seulement les zones envoyées et efface une date', async () => {
       const { PK_UUID } = await creer({
         Nom: 'A',

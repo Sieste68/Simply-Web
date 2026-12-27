@@ -34,7 +34,9 @@ des membres actifs qui ont une date de naissance. Un clic sur un nom ouvre sa fi
 
 ## Créer ou modifier une fiche
 
-Cliquez sur **Nouveau membre**, ou sur une ligne de la liste pour ouvrir une fiche existante.
+Cliquez sur **Nouvelle fiche**, ou sur une ligne de la liste pour ouvrir une fiche existante. Une nouvelle fiche est
+celle d'un membre, sauf si la liste affiche les **Prospects** : elle est alors d'office celle d'un prospect. Le **Type de fiche**
+reste modifiable, et le titre de la fenêtre le rappelle (« Nouveau membre » ou « Nouveau prospect »).
 
 ![Fiche d'un membre, onglet Fiche](images/membre-fiche.png)
 
@@ -60,10 +62,13 @@ Pour un prospect, la fiche demande en plus :
 
 - **Entreprise** et **Type de prospect** (liste libre : les types déjà utilisés sont proposés) ;
 - **SIRET** (14 chiffres) : le **SIREN** en est tiré automatiquement. Le SIRET est exigé par Chorus Pro
-  pour facturer un organisme public.
+  pour facturer un organisme public ;
+- **N° de TVA intracommunautaire** (facultatif) : utile surtout pour un client d'un autre pays de l'Union
+  européenne. Le bouton **Calculer** le déduit du SIREN pour un client français. Il est imprimé sur la facture
+  et repris dans la facture électronique.
 
 Un prospect n'a ni civilité, ni dates (naissance, inscription, sortie), ni licence, ni droit à l'image,
-ni assurance, ni certificat médical. Une fiche qui passe de prospect à membre perd son SIRET.
+ni assurance, ni certificat médical. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
 
 ### La photo
 
