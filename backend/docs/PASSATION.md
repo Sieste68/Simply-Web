@@ -439,6 +439,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 
 ## Module Caisse (fait, `src/caisse`)
 - Lire `docs/ANALYSE_CAISSE.md` avant de continuer : règles de 4D, points faibles, décisions A à E prises, étapes.
+- **Logiciel de caisse sécurisé** (article 286 du CGI) : `docs/ANALYSE_CONFORMITE_CAISSE.md` (27/12/2026) : **non conforme** aujourd'hui (correction libre avant vérification, sceau seulement à la vérification, ni heure, ni clôtures journalière et mensuelle, ni archive) ; **aucune attestation de l'éditeur à délivrer** avant les décisions et développements qu'elle décrit.
 - Journal de **toutes** les recettes et dépenses. Routes : `GET /caisse` (`filtre` = `tous`, `recettes`, `depenses` ; `du`, `au`, `imputation`, `recherche`),
   `POST /caisse`, `PUT /caisse/:id`, `PUT /caisse/:id/classement` (pièce et imputation), `POST /caisse/:id/retrait` (`Motif`), `GET /caisse/corrections`.
 - Mouvement manuel : montant TTC positif, le sens décide ; HT = TTC - TVA, calculé par le serveur. Association exonérée : pas de TVA sur une recette.
