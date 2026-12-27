@@ -15,6 +15,8 @@ import {
 import { useEffect, useState } from 'react';
 import type { Key } from 'react';
 import { appeler, messageErreur } from '../api';
+import { useAdministrateur } from '../connecte';
+import { adresseAide } from '../guide';
 import { ChoixColonnes } from '../ChoixColonnes';
 import {
   type Colonne,
@@ -32,6 +34,7 @@ import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import { formaterEuros } from '../montants';
 import { useImputations } from '../paiement';
+import { useReglagesTVA } from '../taux';
 import type { Mouvement } from '../types';
 import { useListe } from '../useListe';
 import { ChampPeriode } from './ChampPeriode';
@@ -122,6 +125,8 @@ type Fenetre =
 /** Journal des recettes et des dépenses, tous moyens de paiement confondus. */
 export function ListeCaisse() {
   const { message } = App.useApp();
+  const administrateur = useAdministrateur();
+  const regime = useReglagesTVA()?.ExonerationTVA;
   const [filtre, setFiltre] = useState('tous');
   const [periode, setPeriode] = useState({ du: '', au: '' });
   const [imputation, setImputation] = useState('');
@@ -257,6 +262,32 @@ export function ListeCaisse() {
           onChange={(e) => setSaisie(e.target.value)}
         />
       </Flex>
+      {/* Article 286 du CGI : seules les associations soumises à la TVA (en tout ou en partie) peuvent être concernées */}
+      {(regime === 'aucune' || regime === 'mixte') && (
+        <Alert
+          type="warning"
+          showIcon
+          closable
+          style={{ marginBottom: 16 }}
+          title="Une aide au suivi, pas une caisse certifiée"
+          description={
+            <>
+              Cette caisse n'est ni certifiée ni attestée au sens de l'article
+              286 du code général des impôts. Une association soumise à la TVA
+              qui encaisse des particuliers autrement que par la banque (espèces
+              notamment) doit utiliser un système de caisse certifié ou attesté
+              pour ces encaissements.{' '}
+              <a
+                href={`${adresseAide('caisse', administrateur)}#une-aide-au-suivi-pas-une-caisse-certifiee`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                En savoir plus
+              </a>
+            </>
+          }
+        />
+      )}
       {erreur && (
         <Alert
           type="error"

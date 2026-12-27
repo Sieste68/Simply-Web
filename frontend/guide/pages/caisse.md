@@ -4,6 +4,28 @@ La rubrique **Caisse** est le journal de **toutes** les recettes et dépenses de
 Les règlements de factures et les dons y entrent tout seuls ; le reste (achats, subventions, buvette…)
 se saisit à la main.
 
+## Une aide au suivi, pas une caisse certifiée
+
+La caisse de Simply Asso Web aide à suivre les recettes et les dépenses. Elle **n'est ni certifiée ni attestée**
+au sens de l'article 286 du code général des impôts (logiciels de caisse sécurisés).
+
+Cette obligation légale ne vise que certaines associations : celles **soumises à la TVA** (en tout ou en partie),
+qui encaissent des **particuliers** et enregistrent ces encaissements dans un logiciel. Elle ne vise pas :
+
+- une association en **franchise de TVA** (article 293 B) ou dont **toutes** les opérations sont **exonérées** ;
+- une association dont **tous** les paiements passent par une banque (virement, prélèvement, carte, chèque),
+  sans espèces ;
+- une association dont les clients sont uniquement des professionnels.
+
+Une association concernée doit enregistrer ces encaissements dans un système de caisse certifié ou attesté
+(une buvette en espèces, par exemple). Elle peut continuer à utiliser Simply Asso Web pour ses factures, ses
+dons et le suivi de ses comptes. En cas de doute, demandez à votre comptable.
+
+> **Attention** — Il appartient à l'association de vérifier si l'obligation la concerne : elle en reste seule
+> responsable (voir les conditions d'utilisation, dans **Paramètres, Version**). Un avertissement s'affiche
+> en haut de la caisse quand le régime de TVA choisi dans **Paramètres, Facturation** est « soumise à la TVA »
+> ou « mixte ».
+
 ## La liste
 
 - Filtres **Tous**, **Recettes**, **Dépenses**, **À vérifier** ; période (du… au…), imputation, et recherche

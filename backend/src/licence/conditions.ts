@@ -6,7 +6,7 @@
  *
  * Changer le texte : changer aussi VERSION_CONDITIONS (la version acceptée est enregistrée).
  */
-export const VERSION_CONDITIONS = '2026-12-24';
+export const VERSION_CONDITIONS = '2026-12-27';
 
 export interface SectionConditions {
   Titre: string;
@@ -54,6 +54,18 @@ export const CONDITIONS: SectionConditions[] = [
       "Le LOGICIEL n'envoie aucune donnée à l'Association QualiSoft. Il lit seulement, au plus une fois par jour, " +
         'la liste publique de ses versions et son tarif, ce qui peut être coupé. Une commande de licence par e-mail ' +
         "n'est envoyée qu'à la demande d'un administrateur.",
+    ],
+  },
+  {
+    Titre: 'Caisse',
+    Paragraphes: [
+      "La rubrique Caisse est une aide au suivi des recettes et des dépenses. Elle n'est ni certifiée ni attestée " +
+        "par l'Association QualiSoft au sens du 3° bis du I de l'article 286 du code général des impôts " +
+        '(logiciels de caisse sécurisés).',
+      'Une association assujettie à la TVA qui enregistre les règlements de clients particuliers, autrement que par ' +
+        "l'intermédiaire d'une banque, doit utiliser pour ces encaissements un logiciel ou système de caisse certifié " +
+        "ou attesté. Il appartient à l'association de vérifier si cette obligation la concerne ; elle en reste seule " +
+        'responsable.',
     ],
   },
   {

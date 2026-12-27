@@ -21,6 +21,12 @@ Une facture émise ne se modifie plus et ne s'efface pas (obligation légale). A
 Rubrique **Caisse**, **Nouveau mouvement**, **Sens** : **Dépense**. Joignez la facture du fournisseur comme justificatif.
 Voir [Caisse](caisse.md#saisir-une-recette-ou-une-depense).
 
+### La caisse remplace-t-elle un logiciel de caisse certifié ?
+
+Non. Elle aide au suivi, mais n'est ni certifiée ni attestée (article 286 du code général des impôts).
+Une association soumise à la TVA qui encaisse des particuliers en espèces doit utiliser un système de caisse
+certifié ou attesté pour ces encaissements : voir [Caisse](caisse.md#une-aide-au-suivi-pas-une-caisse-certifiee).
+
 ### Pourquoi le bouton « Délivrer » d'un reçu fiscal est-il grisé ?
 
 Le spécimen indique ce qui manque : le plus souvent, un réglage dans **Paramètres, Reçus fiscaux**, ou le mouvement de

@@ -220,6 +220,20 @@ try {
     await fen.getByText("L'association est exonérée").waitFor(); assert.ok(await fen.getByLabel('Dont TVA').isDisabled()); assert.ok(await fen.getByLabel('Taux de TVA').isDisabled());
     await page.keyboard.press('Escape'); await fen.waitFor({ state: 'hidden' });
   });
+  await etape('avertissement « aide au suivi » : seulement si l’association est soumise à la TVA', async () => {
+    const avis = page.getByText('Une aide au suivi, pas une caisse certifiée');
+    // 293B (étape précédente) : pas d'avertissement
+    await rubrique('Factures'); await rubrique('Caisse'); await l('Ballons').first().waitFor();
+    assert.equal(await avis.count(), 0);
+    for (const ExonerationTVA of ['mixte', 'aucune']) {
+      await api('PUT', '/parametres/facturation', { ...(await api('GET', '/parametres/facturation')), ExonerationTVA });
+      await rubrique('Factures'); await rubrique('Caisse'); await avis.waitFor();
+    }
+    assert.match(await page.getByRole('link', { name: 'En savoir plus' }).getAttribute('href'), /caisse\.html#une-aide-au-suivi-pas-une-caisse-certifiee$/);
+    await vue('90-aide-au-suivi');
+    await api('PUT', '/parametres/facturation', { ...(await api('GET', '/parametres/facturation')), ExonerationTVA: '293B' });
+    await rubrique('Factures'); await rubrique('Caisse'); await l('Ballons').first().waitFor();
+  });
   await etape('petit écran', async () => { await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(300); await vue('84-caisse-telephone');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); });
 } catch (e) { process.exitCode = 1; console.log('ARRET', e.message.slice(0, 200)); }
