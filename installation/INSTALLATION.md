@@ -3,7 +3,7 @@
 Simply Asso Web s'installe sur un NAS (Synology, QNAP), un ordinateur (Windows, Mac) ou un serveur Linux.
 L'association garde ses données chez elle : rien n'est hébergé par l'éditeur.
 
-Il faut seulement le fichier **`compose.yaml`** fourni. Aucun identifiant, aucun mot de passe à inventer :
+Il faut seulement le fichier **`compose.yaml`** fourni (sur un PC Windows, aussi `compose.override.yaml`). Aucun identifiant, aucun mot de passe à inventer :
 les secrets sont créés automatiquement au premier démarrage.
 
 Comptez 20 minutes pour un NAS Synology, la première fois.
@@ -248,11 +248,32 @@ Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'a
 ## Sur un ordinateur Windows ou Mac (un seul poste)
 
 1. Installez **Docker Desktop** (<https://www.docker.com/products/docker-desktop/>) et lancez-le.
-2. Créez un dossier `SimplyAsso` (par exemple dans Documents) et placez-y `compose.yaml`.
+   Dans ses réglages (**Settings**, **General**), cochez **Start Docker Desktop when you sign in** : sinon, après un
+   redémarrage de l'ordinateur, Simply Asso Web ne répond pas tant que Docker Desktop n'est pas ouvert.
+2. Créez un dossier `SimplyAsso` (par exemple dans Documents) et placez-y `compose.yaml`. Créez-y aussi trois
+   sous-dossiers vides : `config`, `donnees` et `sauvegardes`.
    Toutes les données y seront rangées : activez le chiffrement du disque de l'ordinateur (BitLocker sous Windows,
    FileVault sur Mac).
-3. Ouvrez un terminal dans ce dossier (Windows : clic droit dans le dossier, **Ouvrir dans le terminal** ;
-   Mac : application Terminal, tapez `cd ` puis glissez le dossier dans la fenêtre, Entrée) et tapez :
+
+   **Windows seulement** : placez aussi dans ce dossier le fichier **`compose.override.yaml`** fourni, à côté de
+   `compose.yaml`, sous ce nom exact. Sous Windows, la base de données écrit mal dans un dossier Windows ; avec ce
+   fichier, elle est rangée par Docker Desktop lui-même, sur le disque de l'ordinateur. Photos, PDF, réglages et
+   sauvegardes restent dans le dossier `SimplyAsso`. Sans ce fichier, le premier démarrage peut échouer
+   (« dependency failed to start: container … base-1 is unhealthy ») : voir ci-dessous.
+
+   **Vérifiez le nom des deux fichiers.** L'Explorateur de Windows masque les extensions : un fichier enregistré
+   depuis le Bloc-notes ou téléchargé peut s'appeler en réalité `compose.override.yaml.txt` tout en affichant
+   `compose.override.yaml`, et Docker l'ignore alors sans rien dire. Pour voir le vrai nom, dans l'Explorateur :
+   Windows 10, menu **Affichage**, cochez **Extensions de noms de fichiers** ; Windows 11, menu **Afficher**,
+   **Afficher**, **Extensions de noms de fichiers**. Les noms doivent être exactement `compose.yaml` et
+   `compose.override.yaml` ; sinon, renommez le fichier (clic droit, **Renommer**) et confirmez le changement
+   d'extension.
+3. Ouvrez un terminal dans ce dossier :
+   - Windows : ouvrez le dossier dans l'Explorateur, cliquez dans la **barre d'adresse** en haut, effacez le chemin,
+     tapez `powershell` puis Entrée. Une fenêtre PowerShell s'ouvre, déjà placée dans le dossier.
+   - Mac : application Terminal, tapez `cd ` (avec l'espace) puis glissez le dossier dans la fenêtre, Entrée.
+
+   Puis tapez :
 
    ```sh
    docker compose up -d
@@ -262,6 +283,21 @@ Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'a
 5. Mettez en lieu sûr le fichier `config/app/simplyasso.env` du dossier (voir l'étape 5 ci-dessus).
 
 Mise à jour : dans le terminal, `docker compose pull` puis `docker compose up -d`.
+
+**Windows : installation commencée sans `compose.override.yaml`.** Si la base n'a pas démarré (message
+« … base-1 is unhealthy », et dans `docker compose logs base` : « could not write to file … Interrupted system
+call »), ou si vous avez installé sans ce fichier, repartez de zéro **tant que rien n'a été saisi** :
+
+1. Dans le terminal ouvert dans le dossier : `docker compose down`
+2. Videz le dossier `donnees` (gardez le dossier lui-même, vide).
+3. Placez `compose.override.yaml` à côté de `compose.yaml`.
+4. `docker compose up -d`, puis ouvrez <http://localhost:8080>.
+
+Si des données ont déjà été saisies, faites d'abord une sauvegarde (Paramètres, Sauvegardes), puis après l'étape 4
+restaurez-la par le bouton.
+
+Avec `compose.override.yaml`, la base n'est plus dans le dossier `SimplyAsso` : supprimer ce dossier ne l'efface
+pas. Pour tout effacer, tapez d'abord `docker compose down -v` dans le dossier (voir « Arrêter ou désinstaller »).
 
 ## Sur un serveur Linux
 
@@ -366,3 +402,5 @@ Si la clé de chiffrement de la sauvegarde est différente, elle propose de la r
 - Supprimer le projet ne supprime pas les données : elles restent dans le dossier de l'installation.
 - Supprimer le dossier `donnees` **efface définitivement la base et les documents**. À ne faire qu'avec une
   sauvegarde récente, sa phrase secrète et la clé de chiffrement en lieu sûr.
+- Windows avec `compose.override.yaml` : la base est dans un volume de Docker Desktop, pas dans `donnees`.
+  `docker compose down -v`, tapé dans le dossier, l'efface définitivement (mêmes précautions).

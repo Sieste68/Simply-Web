@@ -1,0 +1,23 @@
+# Simply Asso Web : complément pour un PC Windows (Docker Desktop), à placer à côté de compose.yaml.
+# Docker le lit tout seul (nom « compose.override.yaml ») : la commande reste « docker compose up -d ».
+#
+# Sous Windows, PostgreSQL écrit mal dans un dossier Windows partagé avec Docker (écriture interrompue :
+# « could not write to file … Interrupted system call », et lenteur). La base va donc dans un volume
+# Docker, rangé par Docker Desktop sur le disque de l'ordinateur. Photos, PDF, réglages et sauvegardes
+# restent dans le dossier de l'installation.
+#
+# Attention : supprimer le dossier de l'installation n'efface plus la base. Pour l'effacer aussi :
+#   docker compose down -v
+
+services:
+  # Monté aussi dans « preparation », pour qu'elle voie la base : sans réglages (dossier « config »
+  # perdu), elle refuse alors de créer une nouvelle clé de chiffrement
+  preparation:
+    volumes:
+      - base:/donnees/base
+  base:
+    volumes:
+      - base:/donnees/base
+
+volumes:
+  base:
