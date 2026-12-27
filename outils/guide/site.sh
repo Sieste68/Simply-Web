@@ -1,5 +1,6 @@
 #!/bin/sh
-# Paquet du guide d'utilisation pour le site de QualiSoft : version publique (sans les pages « interne »),
+# Paquet du guide d'utilisation pour le site de QualiSoft : version publique (sans les pages « interne », avec
+# la page Installation et les fichiers compose à télécharger),
 # pages HTML autonomes, liens relatifs, aucun script. Le contenu du zip se dépose tel quel dans un dossier du site.
 #   sh outils/guide/site.sh          → version de la dernière étiquette vX.Y.Z
 #   sh outils/guide/site.sh 0.9.2    → version donnée

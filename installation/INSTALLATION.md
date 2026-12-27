@@ -6,6 +6,15 @@ L'association garde ses données chez elle : rien n'est hébergé par l'éditeur
 Il faut seulement le fichier **`compose.yaml`** fourni (sur un PC Windows, aussi `compose.override.yaml`). Aucun identifiant, aucun mot de passe à inventer :
 les secrets sont créés automatiquement au premier démarrage.
 
+<!-- site -->
+**Télécharger les fichiers** (clic droit, **Enregistrer le lien sous…** si le navigateur affiche le texte au lieu de l'enregistrer) :
+
+- <a href="fichiers/compose.yaml" download>compose.yaml</a> : pour toutes les installations ;
+- <a href="fichiers/compose.override.yaml" download>compose.override.yaml</a> : en plus, sur un PC Windows seulement.
+
+Sur un NAS, ouvrez `compose.yaml` avec un éditeur de texte et copiez-en tout le contenu : il se colle dans Container Manager (Synology) ou Container Station (QNAP).
+<!-- /site -->
+
 Comptez 20 minutes pour un NAS Synology, la première fois.
 
 ---

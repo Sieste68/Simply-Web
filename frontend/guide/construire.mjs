@@ -12,9 +12,11 @@
 //   node guide/construire.mjs                  → public/guide (édition utilisateur), version VITE_VERSION (sinon « dev »)
 //   node guide/construire.mjs --complet        → guide-complet (édition complète, hors de public : jamais servie sans contrôle)
 //   VITE_VERSION=0.9.0 node guide/construire.mjs --site --sortie /chemin/du/site/guide
-// --site : édition utilisateur pour le site de QualiSoft, sans les pages marquées « interne ».
+// --site : édition utilisateur pour le site de QualiSoft, sans les pages marquées « interne », avec les pages
+//          marquées « site » (installation) et les fichiers d'installation à télécharger (dossier « fichiers »).
+// « <!-- site --> … <!-- /site --> » n'est que dans l'édition du site.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 
@@ -38,6 +40,7 @@ const VERSION = process.env.VITE_VERSION || 'dev';
  * Pages dans l'ordre du sommaire ; une page sans fichier est simplement absente.
  * `interne` : dans le guide du logiciel seulement, pas sur le site public.
  * `administrateur` : dans l'édition complète seulement.
+ * `site` : page `administrateur` publiée aussi sur le site (le logiciel la garde réservée aux administrateurs).
  */
 const PAGES = [
   { nom: 'index', titre: 'Sommaire', source: join(ICI, 'pages', 'index.md') },
@@ -62,17 +65,24 @@ const PAGES = [
     titre: 'Installation',
     source: join(ICI, '..', '..', 'installation', 'INSTALLATION.md'),
     administrateur: true,
+    site: true,
   },
-].filter((p) => existsSync(p.source) && !(SITE && p.interne) && !(p.administrateur && !COMPLET));
+].filter((p) => existsSync(p.source) && !(SITE && p.interne) && !(p.administrateur && !COMPLET && !(SITE && p.site)));
+
+/** Fichiers d'installation à télécharger, copiés dans « fichiers » (site seulement). */
+const FICHIERS_SITE = [
+  join(ICI, '..', '..', 'installation', 'compose.yaml'),
+  join(ICI, '..', '..', 'installation', 'windows', 'compose.override.yaml'),
+];
 
 /** Garde ou retire les passages réservés à une édition ; un repère mal fermé fait échouer la construction. */
 function selonEdition(source, fichier) {
-  const garder = { administrateur: COMPLET, utilisateur: !COMPLET };
+  const garder = { administrateur: COMPLET, utilisateur: !COMPLET, site: SITE };
   const resultat = source.replace(
-    /<!-- (administrateur|utilisateur) -->\n?([\s\S]*?)<!-- \/\1 -->\n?/g,
+    /<!-- (administrateur|utilisateur|site) -->\n?([\s\S]*?)<!-- \/\1 -->\n?/g,
     (_, edition, contenu) => (garder[edition] ? contenu : ''),
   );
-  if (/<!-- \/?(administrateur|utilisateur) -->/.test(resultat)) {
+  if (/<!-- \/?(administrateur|utilisateur|site) -->/.test(resultat)) {
     console.error(`Repère d'édition mal fermé dans ${fichier}`);
     process.exit(1);
   }
@@ -238,6 +248,11 @@ for (const p of PAGES) {
   }
 }
 
+if (SITE) {
+  mkdirSync(join(SORTIE, 'fichiers'), { recursive: true });
+  for (const f of FICHIERS_SITE) cpSync(f, join(SORTIE, 'fichiers', basename(f)));
+}
+
 // Contrôle : chaque lien interne mène à une page et à une ancre qui existent (sinon la construction échoue)
 const lues = new Map(PAGES.map((p) => [`${p.nom}.html`, readFileSync(join(SORTIE, `${p.nom}.html`), 'utf8')]));
 const ancres = new Map([...lues].map(([f, html]) => [f, new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
@@ -246,6 +261,10 @@ for (const [f, html] of lues) {
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
     if (/^(https?:|mailto:)|\.css$/.test(href)) continue;
     if (href.startsWith('images/')) continue; // vérifiées avec les <img>
+    if (href.startsWith('fichiers/')) {
+      if (!existsSync(join(SORTIE, href))) casses.push(`${f} → ${href} (fichier absent)`);
+      continue;
+    }
     const [fichier, ancreVisee] = href.split('#');
     const cible = fichier || f;
     if (!ancres.has(cible) || (ancreVisee && !ancres.get(cible).has(ancreVisee))) casses.push(`${f} → ${href}`);
