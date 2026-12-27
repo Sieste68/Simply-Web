@@ -12,7 +12,7 @@ Prérequis : Docker démarré, `npm install` fait dans `backend` et `frontend`.
 |---|---|
 | `bash outils/essais/verifier.sh` | Tout : `ecart` (prettier), `tsc`, `lint`, `build` (interface), `unit`, `e2e`. Une ligne `nom=0` par contrôle réussi. Environ 3 minutes. |
 | `bash outils/essais/e2e-un.sh "cloture\|caisse"` | Seulement les tests e2e dont le nom correspond au motif. |
-| `python3 outils/essais/secrets.py` | Après `git add`, avant `git commit` : refuse (code 1) si un fichier indexé contient une valeur des `.env`, un `.env`, `node_modules`, `dist`… N'affiche jamais les valeurs. |
+| `python3 outils/essais/secrets.py` | Après `git add`, avant `git commit` : refuse (code 1) si un fichier indexé contient une valeur des `.env` ou un jeton GitHub (`ghp_…`, `github_pat_…`), un `.env`, `node_modules`, `dist`… N'affiche jamais les valeurs. |
 
 `ecart` vaut 3 tant que trois anciens fichiers ne sont pas reformatés (`chiffrement.service.spec.ts`, `faux-smtp.ts`, `jest-e2e.json`) ; `activites.service.ts` en fait un quatrième.
 Avertissement de lint connu : `test/factures.e2e-spec.ts:1136`.

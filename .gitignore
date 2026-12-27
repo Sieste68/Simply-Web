@@ -19,3 +19,6 @@ frontend/guide-complet/
 
 # Exports de données 4D pour la reprise (données sensibles, jamais dans le dépôt)
 export_data/
+
+# Fichier personnel de l'utilisateur (contient un jeton GitHub), jamais dans le dépôt
+/outils/Simply Asso Web
