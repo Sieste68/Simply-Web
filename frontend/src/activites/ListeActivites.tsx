@@ -184,10 +184,12 @@ export function ListeActivites() {
               a.Prestation ? <Tag color="blue">Prestation</Tag> : periode(a),
           },
           {
-            title: 'Inscrits',
-            dataIndex: 'NbParticipations',
+            // Activité datée : membres inscrits ; prestation : nombre de fois fournie
+            title: 'Inscrits / fournies',
             align: 'right',
-            width: 90,
+            width: 110,
+            render: (_, a) =>
+              a.Prestation ? `${a.NbParticipations} fois` : a.NbParticipations,
           },
           {
             title: 'Tarif',
@@ -213,7 +215,7 @@ export function ListeActivites() {
                   icon={ICONES.membres}
                   onClick={() => setParticipants(a)}
                 >
-                  Participants
+                  {a.Prestation ? 'Bénéficiaires' : 'Participants'}
                 </Button>
                 <Button
                   type="link"
@@ -318,7 +320,7 @@ function exporter(activites: Activite[]): void {
       'Tarif HT',
       'Taux de TVA (%)',
       'Exonération',
-      'Inscrits',
+      'Inscrits / fournies',
     ],
     activites.map((a) => [
       a.Code,
@@ -372,7 +374,7 @@ const COLONNES_ACTIVITES: Colonne<Activite>[] = [
   { cle: 'TVA', titre: 'TVA', csv: (a) => formaterTVA(a) },
   {
     cle: 'Inscrits',
-    titre: 'Inscrits',
+    titre: 'Inscrits / fournies',
     csv: (a) => a.NbParticipations,
     centre: true,
   },

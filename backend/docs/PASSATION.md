@@ -213,7 +213,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Nom ou entreprise obligatoire. `Civilite` : vrai = Monsieur (défaut), faux = Madame.
 - Fiche (écran, 25/12/2026, demandes de l'utilisateur) : « Actif » sur la ligne du type de fiche, à droite ; libellé « Associé à » (plus de « famille ») ; pour un
   **prospect**, ni n° de licence, ni droit à l'image, ni assurance, ni certificat médical, ni dates de naissance, d'inscription et de sortie (champs masqués, valeurs gardées ; 26/12/2026 pour les dates). Bouton **« Nouvelle fiche »** (27/12/2026, au lieu de « Nouveau membre », ambigu pour un prospect) : type prospect proposé d'office si la liste affiche les Prospects ; titre de la fenêtre « Nouveau membre » ou « Nouveau prospect » selon le type choisi.
-- **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. On se rattache à la
+- **`Regroupement`** = « Facturation à », **`Famille`** = « Associé à » ; le membre lui-même par défaut. Effacement par la croix : l'écran envoie `null`
+  (corrigé le 27/12/2026, signalé par l'utilisateur : la valeur vidée n'était pas envoyée, donc gardée par le serveur ; parcours `general.mjs`). On se rattache à la
   tête du groupe du membre choisi ; refusé (409) si d'autres membres sont déjà rattachés à celui que l'on rattache.
 - **Adresses** : celles du membre « Facturation à », partagées par tout le groupe (comme dans 4D). `DefautCourrier` et
   `DefautFacturation` (colonnes web, **à conserver si le schéma est régénéré**) : toujours une seule de chaque dès qu'il y a
@@ -323,6 +324,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   - Un membre n'est inscrit qu'une fois à une activité datée (choix web : 4D ne le vérifie qu'à l'attribution en masse) ;
     une prestation peut être répétée. Membres supprimés exclus.
   - Feuille de présence imprimée par le navigateur (logo, nom de l'association, participants, case Présent).
+  - Libellés (27/12/2026, demande de l'utilisateur : une prestation n'a pas de « participants ») : colonne « Inscrits / fournies » (prestation : « N fois », nombre de participations) ;
+    prestation : bouton et fenêtre « Bénéficiaires », sans case Présent, « Tous présents/absents » ni feuille de présence (présences gardées en base, non affichées).
 - **Export** (`Export_Activites`) : bouton « Exporter la liste », fait par l'interface à partir de la liste affichée (filtre et
   recherche compris, toutes pages). `frontend/src/csv.ts`, à réutiliser pour factures, caisse et dons : `;`, virgule décimale,
   montants avec centimes et « € » (`enEuros`, demandé le 21/12/2026 : le tableur affichait « 12 »), UTF-8 avec BOM, textes commençant par `=`, `+`, `-` ou `@` précédés d'une apostrophe (formules neutralisées).

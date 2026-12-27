@@ -250,8 +250,26 @@ try {
     await bouton('Nouvelle fiche').click();
     await page.locator('.ant-drawer-title').getByText('Nouveau membre', { exact: true }).waitFor();
     await zone('Nom').fill('Temp');
+    // Rattachements choisis, puis effacés par la croix : l'effacement doit être enregistré
+    for (const champ of ['Associé à', 'Facturation à']) {
+      await fenetre().getByLabel(champ).click();
+      await fenetre().getByLabel(champ).fill('eloi');
+      await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'ÉLOI Marc' }).click();
+      await page.locator('.ant-select-dropdown:visible').waitFor({ state: 'detached' }).catch(() => {});
+    }
     await bouton('Créer la fiche').click();
     await page.getByRole('tab', { name: 'Coordonnées' }).waitFor();
+    await onglet('Fiche');
+    const rattachement = (champ) => fenetre().locator('.ant-form-item').filter({ hasText: champ });
+    for (const champ of ['Associé à', 'Facturation à']) {
+      await rattachement(champ).getByText('ÉLOI Marc').waitFor();
+      await rattachement(champ).locator('.ant-select').hover();
+      await rattachement(champ).locator('.ant-select-clear').click();
+    }
+    await bouton('Enregistrer').click();
+    await page.getByText('fiche enregistrée').filter({ visible: true }).first().waitFor();
+    // Le serveur renvoie la fiche : un rattachement non effacé reviendrait à l'écran
+    for (const champ of ['Associé à', 'Facturation à']) assert.equal(await rattachement(champ).getByText('ÉLOI Marc').count(), 0, champ);
     await bouton('Supprimer').click();
     await bouton('Supprimer définitivement').click();
     await page.locator('.ant-drawer').waitFor({ state: 'hidden' });
@@ -671,6 +689,21 @@ try {
     await vue('28-participants');
     await page.locator('.ant-drawer-close').click();
     await ligne('YOGA').getByRole('cell', { name: '1', exact: true }).waitFor();
+    // Prestation : « bénéficiaires », nombre de fois fournie, aucune présence à noter
+    await bouton('Nouvelle activité').click();
+    await zone('Code').fill('MASSAGE');
+    await zone('Description').fill('massage');
+    await enregistrer();
+    await ligne('MASSAGE').getByRole('cell', { name: '0 fois', exact: true }).waitFor();
+    assert.equal(await dans(ligne('MASSAGE'), 'Participants').count(), 0);
+    await dans(ligne('MASSAGE'), 'Bénéficiaires').click();
+    await tiroir.getByText('Bénéficiaires : MASSAGE').waitFor();
+    await tiroir.getByText('Aucun bénéficiaire').waitFor();
+    await tiroir.getByText('Fournie 0 fois').waitFor();
+    for (const n of ['Tous présents', 'Tous absents', 'Imprimer la feuille de présence']) assert.equal(await bouton(n).count(), 0, n);
+    assert.equal(await tiroir.getByRole('columnheader', { name: 'Présent' }).count(), 0);
+    await page.locator('.ant-drawer-close').click();
+    await tiroir.waitFor({ state: 'hidden' });
     await rubrique('Membres');
     await page.getByRole('cell', { name: 'ÉLOI Marc' }).click();
     await onglet('Activités');

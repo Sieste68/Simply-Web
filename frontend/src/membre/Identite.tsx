@@ -121,10 +121,16 @@ export function Identite({
     setErreur(undefined);
 
     try {
+      // Rattachement effacé par la croix : la liste vaut undefined, absent de la requête
+      // (= inchangé pour le serveur) ; null le remet sur la fiche elle-même.
+      const liens = {
+        Regroupement: saisie.Regroupement ?? null,
+        Famille: saisie.Famille ?? null,
+      };
       // SIRET et n° de TVA ne valent que pour un prospect : effacés s'il ne l'est plus
       const envoye = saisie.EstUnProspect
-        ? saisie
-        : { ...saisie, SIRET: '', NumTVA: '' };
+        ? { ...saisie, ...liens }
+        : { ...saisie, ...liens, SIRET: '', NumTVA: '' };
       const enregistre = await (membre
         ? appeler<FicheMembre>('PATCH', `/membres/${id}`, envoye)
         : appeler<FicheMembre>('POST', '/membres', envoye));

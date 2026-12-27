@@ -68,7 +68,7 @@ try {
   // Activités
   await page.getByRole('menuitem', { name: 'Activités' }).click();
   await page.getByRole('cell', { name: 'STAGE', exact: true }).waitFor();
-  r = await imprimerAvec(['Période', 'TVA', 'Inscrits'], ['Date de début', 'Quantité']);
+  r = await imprimerAvec(['Période', 'TVA', 'Inscrits / fournies'], ['Date de début', 'Quantité']);
   assert.deepEqual(r.titres, ['Code', 'Description', 'Tarif HT', 'Date de début', 'Quantité']);
   assert.deepEqual(r.pied, ['Total', '', '150,50 €', '', '']);
   await fermer();

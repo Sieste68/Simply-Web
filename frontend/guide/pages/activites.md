@@ -17,8 +17,9 @@ Une nouvelle fiche est une **prestation sans date** par défaut. Une activité s
 
 - Filtres **En cours et à venir** (activités non terminées, sans les prestations) et **Toutes**.
 - Recherche par **code ou description**.
-- Colonnes : code, description, dates, tarif, TVA, nombre d'**inscrits**.
-- Pour chaque ligne : **Participants**, **Modifier**, **Dupliquer**, **Supprimer**.
+- Colonnes : code, description, dates, tarif, TVA, et **Inscrits / fournies** : nombre de membres inscrits
+  à une activité datée, ou nombre de fois qu'une prestation a été fournie (« 3 fois »).
+- Pour chaque ligne : **Participants** (**Bénéficiaires** pour une prestation), **Modifier**, **Dupliquer**, **Supprimer**.
 - **Exporter la liste** crée un fichier CSV de la liste affichée ; **Colonnes au choix** imprime ou exporte
   les colonnes de votre choix (voir [Membres](membres.md#imprimer-et-exporter), même fonctionnement).
 
@@ -54,6 +55,10 @@ Le bouton **Participants** d'une activité ouvre la liste de ses inscrits :
 - la case **Présent** de chaque ligne, ou **Tous présents** / **Tous absents** ;
 - **Retirer** un inscrit ;
 - **Imprimer la feuille de présence** : logo, nom de l'association, participants et une case à cocher.
+
+Pour une **prestation**, le bouton s'appelle **Bénéficiaires** : la liste donne chaque membre et la date
+à laquelle la prestation lui a été fournie (un même membre peut y figurer plusieurs fois). Sans séance datée,
+il n'y a pas de présence à noter : ni case **Présent**, ni feuille de présence.
 
 Une inscription peut aussi se faire depuis la fiche du membre, onglet **Activités** : choisissez l'activité,
 la **Date** (par défaut, la date de début de l'activité) et, si besoin, un **Détail** qui remplace la description.

@@ -17,7 +17,10 @@ import type { Activite, Participant } from '../types';
 import { imprimerPresence } from './FeuillePresence';
 import { Inscription } from './Inscription';
 
-/** Participants d'une activité, comme l'écran Participations de 4D. */
+/**
+ * Participants d'une activité, comme l'écran Participations de 4D.
+ * Prestation (sans date) : « bénéficiaires », sans présence à noter (pas de séance datée).
+ */
 export function Participants({
   activite,
   surFermeture,
@@ -86,12 +89,15 @@ export function Participants({
 
   const tous = participants?.map((p) => p.PK_UUID) ?? [];
   const presents = participants?.filter((p) => p.Present).length ?? 0;
+  const prestation = activite.Prestation;
+  const nombre = participants?.length ?? 0;
+  const pluriel = (n: number) => (n > 1 ? 's' : '');
 
   return (
     <Drawer
       open
       size={760}
-      title={`Participants : ${activite.Code}`}
+      title={`${prestation ? 'Bénéficiaires' : 'Participants'} : ${activite.Code}`}
       onClose={surFermeture}
     >
       <Typography.Paragraph>
@@ -112,31 +118,35 @@ export function Participants({
         >
           Inscrire des membres
         </Button>
-        <Button
-          icon={ICONES.present}
-          disabled={!tous.length}
-          onClick={() => marquer(tous, true)}
-        >
-          Tous présents
-        </Button>
-        <Button
-          icon={ICONES.absent}
-          disabled={!tous.length}
-          onClick={() => marquer(tous, false)}
-        >
-          Tous absents
-        </Button>
-        <Button
-          icon={ICONES.imprimer}
-          disabled={!tous.length}
-          onClick={() =>
-            imprimerPresence(activite, participants ?? []).catch((e: unknown) =>
-              message.error(messageErreur(e)),
-            )
-          }
-        >
-          Imprimer la feuille de présence
-        </Button>
+        {!prestation && (
+          <>
+            <Button
+              icon={ICONES.present}
+              disabled={!tous.length}
+              onClick={() => marquer(tous, true)}
+            >
+              Tous présents
+            </Button>
+            <Button
+              icon={ICONES.absent}
+              disabled={!tous.length}
+              onClick={() => marquer(tous, false)}
+            >
+              Tous absents
+            </Button>
+            <Button
+              icon={ICONES.imprimer}
+              disabled={!tous.length}
+              onClick={() =>
+                imprimerPresence(activite, participants ?? []).catch(
+                  (e: unknown) => message.error(messageErreur(e)),
+                )
+              }
+            >
+              Imprimer la feuille de présence
+            </Button>
+          </>
+        )}
       </Flex>
       {erreur && (
         <Alert
@@ -149,11 +159,13 @@ export function Participants({
       <Flex align="center" justify="space-between" gap={8} wrap>
         <Typography.Text type="secondary">
           {participants &&
-            `${participants.length} participant${participants.length > 1 ? 's' : ''}, ${presents} présent${presents > 1 ? 's' : ''}`}
+            (prestation
+              ? `Fournie ${nombre} fois`
+              : `${nombre} participant${pluriel(nombre)}, ${presents} présent${pluriel(presents)}`)}
         </Typography.Text>
         {choisis.length > 0 && (
           <Popconfirm
-            title={`Retirer ${choisis.length} participant${choisis.length > 1 ? 's' : ''} ?`}
+            title={`Retirer ${choisis.length} ${prestation ? 'ligne' : 'participant'}${pluriel(choisis.length)} ?`}
             okText="Retirer"
             onConfirm={retirer}
           >
@@ -170,14 +182,19 @@ export function Participants({
         loading={!participants && !erreur}
         dataSource={participants}
         pagination={false}
-        locale={{ emptyText: 'Aucun participant' }}
+        locale={{
+          emptyText: prestation ? 'Aucun bénéficiaire' : 'Aucun participant',
+        }}
         rowSelection={{
           selectedRowKeys: choisis,
           onChange: (cles) => setChoisis(cles as string[]),
         }}
         columns={[
-          { title: 'Participant', dataIndex: 'NomComplet' },
-          ...(activite.Prestation
+          {
+            title: prestation ? 'Bénéficiaire' : 'Participant',
+            dataIndex: 'NomComplet',
+          },
+          ...(prestation
             ? [
                 {
                   title: 'Date',
@@ -185,19 +202,20 @@ export function Participants({
                   render: (_: unknown, p: Participant) => dateFr(p.DatePresta),
                 },
               ]
-            : []),
-          {
-            title: 'Présent',
-            width: 90,
-            align: 'center',
-            render: (_, p) => (
-              <Checkbox
-                checked={p.Present}
-                aria-label={`${p.NomComplet} présent`}
-                onChange={(e) => marquer([p.PK_UUID], e.target.checked)}
-              />
-            ),
-          },
+            : [
+                {
+                  title: 'Présent',
+                  width: 90,
+                  align: 'center' as const,
+                  render: (_: unknown, p: Participant) => (
+                    <Checkbox
+                      checked={p.Present}
+                      aria-label={`${p.NomComplet} présent`}
+                      onChange={(e) => marquer([p.PK_UUID], e.target.checked)}
+                    />
+                  ),
+                },
+              ]),
         ]}
       />
       {inscription && (
