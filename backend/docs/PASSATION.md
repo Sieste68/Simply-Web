@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 25/12/2026)
+# Simply Asso Web — passation (état au 27/12/2026, version publiée 0.9.7)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -145,7 +145,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - **Lettres types** : `GET`, `PUT /parametres/lettres-types` ; `MailFacture` (e-mail de facture), `MailDevis`, `MailRecu`
   (e-mails de devis et de reçu fiscal, absents de 4D) et `ConditionsSpecifiques` (pied des devis), en texte simple. Reprise 4D : `mailFacture`, `conditionsSpecifiques`, balises de style à retirer.
 
-## Interface (commencée, `frontend`)
+## Interface (faite, `frontend`)
 - Démarrage : base Docker, puis `npm run start:dev` dans `backend` et `npm run dev` dans `frontend` ; http://localhost:5173.
 - Le navigateur appelle `/api/…` ; Vite retire `/api` et transmet au serveur (port 3000, ou `SERVEUR_API`). Même origine,
   donc cookie et CSRF inchangés. En production (Docker), le serveur fournit l'interface et ses routes sont sous `/api` (voir Distribution Docker).
@@ -205,7 +205,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Le fichier est écrit avant la base et effacé après elle : en cas de panne, il peut rester un fichier en trop, jamais l'inverse.
 - `Documents.Extension` garde le point (`.pdf`), `RefTable` le numéro de table 4D (37 = Interactions).
 
-## Module Membres (étapes 1 à 4 faites, `src/membres`)
+## Module Membres (fait, `src/membres`)
 - Routes : `GET /membres` (`filtre` = `tous`, `membres`, `entreprises`, `anciens`, `inactifs` ; `recherche` dans nom, prénom,
   entreprise), `GET` et `PATCH /membres/:id`, `POST /membres`, `GET /membres/types-prospect`, `GET /membres/natures-contact`,
   `POST`, `PUT`, `DELETE` sur `/membres/:id/adresses` et `/membres/:id/contacts`.
@@ -1010,9 +1010,17 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
-4. Membres (en cours) → ~~Activités/Participations~~ → Factures/Caisse/Acomptes/Factur-X → ~~Devis~~ → Dons/CERFA (étape 1 faite : `docs/ANALYSE_DONS.md`) → autres.
-5. Interface React + Ant Design, en parallèle à partir de la connexion.
-6. Distribution Docker (préparée, voir ce titre ; publication à faire), licence (~~sauvegarde~~ faite) ; 7. Reprise des données 4D.
+4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
+5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
+6. ~~Distribution Docker~~ (publiée, 0.9.7 le 27/12/2026), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+8. **En attente** (27/12/2026) :
+   - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur) ; les corrections viendront après
+     (mentions de TVA et de pénalités, acompte, avoir partiel, reçu des cotisations, caisse, clôture ; conditions d'utilisation, CGV, RGPD, responsabilité de l'éditeur) ;
+   - choix d'une **plateforme agréée** (envoi des factures électroniques) ;
+   - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS.
+   Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
+   Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
+   Envoi sur GitHub : seulement quand l'utilisateur dit « pousse » (le contrôle automatique bloque sinon) ; étiquettes : demander à chaque fois.
 
 ## Questions en suspens
 - `npm audit` : **0** depuis le 25/12/2026 (28 avant). `npm audit fix` sans `--force`, `@nestjs/mau` retiré (inutilisé), et `overrides` dans `backend/package.json` : `effect` 3.22.6 et `mysql2` 3.27.0
