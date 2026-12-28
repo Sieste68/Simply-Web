@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 27/12/2026, version publiée 0.9.7)
+# Simply Asso Web — passation (état au 28/12/2026, version publiée 0.9.9)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1018,14 +1018,22 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.7 le 27/12/2026), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
-8. **En attente** (27/12/2026) :
-   - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur) ; les corrections viendront après
+6. ~~Distribution Docker~~ (publiée, 0.9.9 le 27/12/2026 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+8. **En attente** (28/12/2026) :
+   - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
+     comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
      (mentions de TVA et de pénalités, acompte, avoir partiel, reçu des cotisations, caisse, clôture ; conditions d'utilisation, CGV, RGPD, responsabilité de l'éditeur) ;
    - choix d'une **plateforme agréée** (envoi des factures électroniques) ;
-   - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS.
+   - **caisse** : décision entre en rester à « aide au suivi » (fait en 0.9.8) et la rendre conforme (option A de `docs/ANALYSE_CONFORMITE_CAISSE.md`, plusieurs étapes) ;
+   - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
+   **Reprise de la discussion** (état du 28/12/2026) : tout est commité et poussé (main = origin/main), dernière image 0.9.9 (étiquette `v0.9.9` poussée), zip du site
+   `dist/guide-simply-asso-web-0.9.9.zip` (15 pages, page Installation et fichiers compose à télécharger) **déposé sur le site de QualiSoft et essayé par l'utilisateur**
+   (téléchargements aux bons noms). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   Rien n'est en cours de développement : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
+   Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
+   **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
    Envoi sur GitHub : seulement quand l'utilisateur dit « pousse » (le contrôle automatique bloque sinon) ; étiquettes : demander à chaque fois.
 
 ## Questions en suspens
