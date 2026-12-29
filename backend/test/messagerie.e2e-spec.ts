@@ -143,6 +143,24 @@ describe('Messagerie et mot de passe oublié (e2e)', () => {
       ).toBe(1);
     });
 
+    it('garde la signature des e-mails, absente = inchangée', async () => {
+      const { body } = await regler(reglages()).expect(200);
+      expect(body.Signature).toBe('');
+      const { MotDePasse: _, ...sans } = reglages();
+      const signee = await regler({
+        ...sans,
+        Signature: '\r\nMarie DUPONT  \r\nTrésorière\n\n',
+      }).expect(200);
+      expect(signee.body.Signature).toBe('Marie DUPONT\nTrésorière');
+      await regler({ ...sans, NomExpediteur: 'Autre' }).expect(200);
+      const lu = await http()
+        .get('/parametres/messagerie')
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(lu.body.reglages.Signature).toBe('Marie DUPONT\nTrésorière');
+      await regler({ ...sans, Signature: 'x'.repeat(2001) }).expect(400);
+    });
+
     it("envoie un test à l'utilisateur connecté", async () => {
       const tester = () =>
         http().post('/parametres/messagerie/test').set('Cookie', cookie);

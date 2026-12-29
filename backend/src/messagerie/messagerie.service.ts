@@ -3,6 +3,7 @@ import { MailError, Mailer } from '@nestjs/mail';
 import type { MailAttachmentInput } from '@nestjs/mail';
 import { expliquerErreur } from './erreurs-messagerie';
 import { ParametresMessagerieService } from './parametres-messagerie.service';
+import { lettreSignee, signatureMessages } from './signature';
 
 @Injectable()
 export class MessagerieService {
@@ -13,6 +14,19 @@ export class MessagerieService {
 
   async estReglee(): Promise<boolean> {
     return (await this.parametres.lirePublic()) !== null;
+  }
+
+  /** Signature des e-mails écrits par l'association, à placer dans le texte proposé. */
+  async signature(nomAssociation: string | null | undefined): Promise<string> {
+    return signatureMessages(
+      await this.parametres.lireSignature(),
+      nomAssociation,
+    );
+  }
+
+  /** Lettre type suivie de la signature réglée (rien d'ajouté sans signature réglée). */
+  async signerLettre(lettre: string): Promise<string> {
+    return lettreSignee(lettre, await this.parametres.lireSignature());
   }
 
   /** Envoie un message texte depuis l'adresse réglée dans la fiche Messagerie. */

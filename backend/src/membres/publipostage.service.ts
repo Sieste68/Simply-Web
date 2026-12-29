@@ -40,6 +40,8 @@ export interface PreparationPublipostage {
   MessagerieReglee: boolean;
   /** Nom de l'association, pour la signature proposée. */
   Association: string;
+  /** Signature réglée dans Paramètres, Messagerie, ou « Cordialement, » et le nom de l'association. */
+  Signature: string;
   Destinataires: Destinataire[];
   /** Messages à envoyer (un par adresse) et durée estimée, en secondes. */
   Messages: number;
@@ -89,6 +91,7 @@ export class PublipostageService {
     return {
       MessagerieReglee,
       Association: association.Nom ?? '',
+      Signature: await this.messagerie.signature(association.Nom),
       Destinataires,
       Messages,
       DureeSecondes: Math.ceil(

@@ -235,6 +235,22 @@ describe('Envois et sceaux (e2e)', () => {
       Texte: 'Votre facture est jointe.',
     });
 
+    // Signature réglée : remplace « Cordialement, … » et suit la lettre type
+    await appel('put', '/parametres/messagerie', {
+      Hote: '127.0.0.1',
+      Port: port,
+      Utilisateur: 'asso',
+      Expediteur: 'club@exemple.fr',
+      NomExpediteur: 'Club Test',
+      Signature: 'Bien à vous,\nLe trésorier',
+    }).expect(200);
+    expect((await proposer(`/factures/${facture}`)).Texte).toBe(
+      'Votre facture est jointe.\n\nBien à vous,\nLe trésorier',
+    );
+    expect((await proposer(`/devis/${devis}`)).Texte).toBe(
+      `Bonjour,\n\nVeuillez trouver ci-joint le devis D${AN}-00001.\n\nBien à vous,\nLe trésorier`,
+    );
+
     // La lettre type parle d'une facture : l'avoir a son propre texte
     const avoir = (
       await appel('post', `/factures/${facture}/avoir`, {

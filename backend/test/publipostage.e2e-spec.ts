@@ -238,6 +238,7 @@ describe('Publipostage (e2e)', () => {
 
     const { body } = await appel('get', '/publipostage').expect(200);
     expect(body.Historique).toHaveLength(2);
+    expect(body.Signature).toMatch(/^Cordialement,/);
     // Même seconde : ordre non garanti entre les deux
     const premier = body.Historique.find(
       (m: { PiecesJointes: number }) => m.PiecesJointes === 1,

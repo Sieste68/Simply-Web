@@ -10,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { EMAIL_REGEX, nettoyer } from '../../utilisateurs/utilisateurs.regles';
+import { nettoyerSignature, SIGNATURE_MAX } from '../signature';
 
 const nettoyerTexte = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? nettoyer(value) : value;
@@ -49,4 +50,15 @@ export class ModifierMessagerieDto {
   @IsString()
   @MaxLength(255)
   NomExpediteur: string;
+
+  /** Signature des e-mails écrits par l'association ; absente : inchangée, vide : « Cordialement, » et le nom. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? nettoyerSignature(value) : value,
+  )
+  @IsString()
+  @MaxLength(SIGNATURE_MAX, {
+    message: `La signature ne doit pas dépasser ${SIGNATURE_MAX} caractères`,
+  })
+  Signature?: string;
 }

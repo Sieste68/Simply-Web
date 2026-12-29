@@ -45,10 +45,11 @@ export function objetConvocation(infos: InfosReunion): string {
   return `Convocation à ${titre.startsWith('a') ? "l'" : 'la '}${titre}${jour}`;
 }
 
-/** Texte proposé, à relire et modifier avant l'envoi. */
+/** Texte proposé, à relire et modifier avant l'envoi ; `signature` : celle de Paramètres, Messagerie. */
 export function texteConvocation(
   infos: InfosReunion,
   association: string,
+  signature: string,
 ): string {
   const titre = GENRES[infos.Genre];
   const de = association ? ` de ${association}` : '';
@@ -73,7 +74,7 @@ export function texteConvocation(
     phrase,
     ordre,
     absence,
-    ['Cordialement,', association].filter(Boolean).join('\n'),
+    signature || ['Cordialement,', association].filter(Boolean).join('\n'),
   ]
     .filter(Boolean)
     .join('\n\n');

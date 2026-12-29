@@ -51,7 +51,8 @@ sur les factures ; la **signature** est imprimée sur les reçus fiscaux.
 ## Lettres types
 
 Textes proposés pour les e-mails des factures, des devis et des reçus fiscaux, et **Conditions spécifiques des devis**
-imprimées au pied de chaque devis.
+imprimées au pied de chaque devis. Si une **signature des e-mails** est réglée (voir [Messagerie](#messagerie)), elle est
+ajoutée après chaque lettre type : n'y mettez pas de formule de politesse.
 
 ## Messagerie
 
@@ -61,7 +62,11 @@ mot de passe oublié :
 1. **Fournisseur** : Gmail, Free, Orange (réglages remplis d'office) ou autre ;
 2. **Serveur d'envoi**, **Port** (souvent 465 ou 587), **Identifiant**, **Mot de passe du compte**,
    **Adresse d'expédition**, **Nom affiché** ;
-3. **Envoyer un message d'essai** : il arrive à votre propre adresse.
+3. **Signature des e-mails** (facultative) : quelques lignes de texte simple (nom, fonction, téléphone, site…) placées à
+   la fin des messages proposés pour les factures, les devis, les reçus fiscaux, les e-mails aux membres et les
+   convocations, toujours modifiables avant l'envoi. Vide : « Cordialement, » suivi du nom de l'association. Les messages
+   techniques (code de mot de passe oublié, essai) n'en ont pas ;
+4. **Envoyer un message d'essai** : il arrive à votre propre adresse.
 
 > Gmail demande un « mot de passe d'application » ; chez Free, le « SMTP authentifié » doit être activé.
 > Les adresses Outlook et Hotmail ne sont pas utilisables (Microsoft exige une autre méthode de connexion).

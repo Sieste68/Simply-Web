@@ -214,6 +214,7 @@ describe('Convocation par e-mail (e2e)', () => {
     expect(bureau).toMatchObject({
       MessagerieReglee: false,
       Messages: 1,
+      Signature: expect.stringMatching(/^Cordialement,/),
       Historique: [],
       Etat: { Etape: 'aucun' },
     });

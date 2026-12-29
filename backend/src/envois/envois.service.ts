@@ -96,17 +96,18 @@ export class EnvoisService {
       this.messagerie.estReglee(),
     ]);
     const Envois = await this.lister(document.RefUUID);
+    const Texte = document.Lettre.trim()
+      ? await this.messagerie.signerLettre(document.Lettre)
+      : [
+          'Bonjour,',
+          document.Phrase,
+          await this.messagerie.signature(association.Nom),
+        ].join('\n\n');
     return {
       MessagerieReglee,
       Destinataire: document.Email,
       Objet: [document.Titre, association.Nom].filter(Boolean).join(' - '),
-      Texte:
-        document.Lettre.trim() ||
-        [
-          'Bonjour,',
-          document.Phrase,
-          ['Cordialement,', association.Nom].filter(Boolean).join('\n'),
-        ].join('\n\n'),
+      Texte,
       PieceJointe: `${document.Titre}.pdf`,
       Envois,
     };

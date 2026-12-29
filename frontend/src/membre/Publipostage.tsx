@@ -56,6 +56,7 @@ interface DetailMessage extends MessagePasse {
 interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
+  Signature: string;
   Destinataires: Destinataire[];
   Messages: number;
   DureeSecondes: number;
@@ -122,7 +123,7 @@ export function FenetrePublipostage({
         );
         form.setFieldsValue({
           Objet: '',
-          Texte: `Bonjour,\n\n\n\nCordialement,\n${lue.Association}`,
+          Texte: `Bonjour,\n\n\n\n${lue.Signature}`,
         });
       })
       .catch((e: unknown) => {

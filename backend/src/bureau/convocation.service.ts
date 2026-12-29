@@ -40,6 +40,8 @@ export interface PreparationConvocation {
   MessagerieReglee: boolean;
   /** Nom de l'association, pour le modèle de message. */
   Association: string;
+  /** Signature réglée dans Paramètres, Messagerie, ou « Cordialement, » et le nom de l'association. */
+  Signature: string;
   Convoques: Convoque[];
   /** Messages à envoyer (un par adresse) et durée estimée, en secondes. */
   Messages: number;
@@ -99,6 +101,7 @@ export class ConvocationService {
     return {
       MessagerieReglee,
       Association: association.Nom ?? '',
+      Signature: await this.messagerie.signature(association.Nom),
       Convoques,
       Messages,
       DureeSecondes: Math.ceil(

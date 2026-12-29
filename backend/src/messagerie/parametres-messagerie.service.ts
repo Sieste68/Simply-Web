@@ -11,12 +11,16 @@ import { ModifierMessagerieDto } from './dto/modifier-messagerie.dto';
 export const FICHE_MESSAGERIE = { XNom: 'Messagerie', XType: 'Configuration' };
 const FICHE = FICHE_MESSAGERIE;
 
-/** Contenu de XObjet : MotDePasse y est chiffré. */
-type Reglages = Required<ModifierMessagerieDto>;
+/** Contenu de XObjet : MotDePasse y est chiffré ; Signature absente des fiches d'avant le 29/12/2026. */
+type Reglages = Required<Omit<ModifierMessagerieDto, 'Signature'>> & {
+  Signature?: string;
+};
 
 /** Réglages renvoyés par l'API : jamais le mot de passe, même chiffré. */
-export type MessageriePublique = Omit<Reglages, 'MotDePasse'> & {
+export type MessageriePublique = Omit<Reglages, 'MotDePasse' | 'Signature'> & {
   MotDePasseDefini: boolean;
+  /** Vide : « Cordialement, » et le nom de l'association. */
+  Signature: string;
 };
 
 @Injectable()
@@ -34,8 +38,12 @@ export class ParametresMessagerieService {
       return null;
     }
 
-    const { MotDePasse, ...reste } = reglages;
-    return { ...reste, MotDePasseDefini: MotDePasse !== '' };
+    return this.publique(reglages);
+  }
+
+  /** Signature réglée (vide si aucune) ; la messagerie peut ne pas être réglée. */
+  async lireSignature(): Promise<string> {
+    return (await this.lireFiche())?.Signature ?? '';
   }
 
   /** Réglages complets, mot de passe déchiffré : pour l'envoi uniquement. */
@@ -63,12 +71,21 @@ export class ParametresMessagerieService {
       MotDePasse: this.motDePasseAStocker(dto, ancien),
       Expediteur: dto.Expediteur,
       NomExpediteur: dto.NomExpediteur,
+      Signature: dto.Signature ?? ancien?.Signature ?? '',
     };
 
     await this.fiches.ecrireObjet(FICHE, reglages);
 
-    const { MotDePasse, ...reste } = reglages;
-    return { ...reste, MotDePasseDefini: MotDePasse !== '' };
+    return this.publique(reglages);
+  }
+
+  private publique(reglages: Reglages): MessageriePublique {
+    const { MotDePasse, Signature, ...reste } = reglages;
+    return {
+      ...reste,
+      MotDePasseDefini: MotDePasse !== '',
+      Signature: Signature ?? '',
+    };
   }
 
   private motDePasseAStocker(

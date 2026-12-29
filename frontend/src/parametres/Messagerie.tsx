@@ -21,6 +21,8 @@ interface Reglages {
   Expediteur: string;
   NomExpediteur: string;
   MotDePasseDefini: boolean;
+  /** Vide : « Cordialement, » et le nom de l'association. */
+  Signature: string;
 }
 
 /** MotDePasse n'est jamais renvoyé par le serveur : vide = inchangé. */
@@ -33,6 +35,7 @@ const PAR_DEFAUT: Reglages = {
   Expediteur: '',
   NomExpediteur: '',
   MotDePasseDefini: false,
+  Signature: '',
 };
 
 export function Messagerie({ email }: { email: string }) {
@@ -46,6 +49,7 @@ export function Messagerie({ email }: { email: string }) {
       preparer={({ MotDePasse, ...reste }) => ({
         ...reste,
         Utilisateur: reste.Utilisateur ?? '',
+        Signature: reste.Signature ?? '',
         ...(MotDePasse ? { MotDePasse } : {}),
       })}
     >
@@ -140,6 +144,27 @@ export function Messagerie({ email }: { email: string }) {
               </Form.Item>
             </Col>
           </Row>
+          <Form.Item
+            name="Signature"
+            label="Signature des e-mails"
+            extra={
+              <>
+                Placée à la fin des messages proposés pour les factures, les
+                devis, les reçus fiscaux, les e-mails aux membres et les
+                convocations (modifiable avant chaque envoi), et ajoutée après
+                les lettres types : retirez-en alors leur propre formule de
+                politesse. Vide : « Cordialement, » suivi du nom de
+                l'association. Les messages techniques (code de mot de passe
+                oublié, essai) n'en ont pas.
+              </>
+            }
+          >
+            <Input.TextArea
+              rows={4}
+              maxLength={2000}
+              placeholder={'Cordialement,\nNom de l’association'}
+            />
+          </Form.Item>
           <Conseils motDePasseEnregistre={enregistre.MotDePasseDefini} />
           <Essai email={email} possible={enregistre.Hote !== '' && !modifie} />
         </>

@@ -129,6 +129,26 @@ try {
     await bouton("Envoyer un message d'essai").click();
     await page.getByText('Connexion refusée : vérifier le port').waitFor(); await vue('77-messagerie-erreur');
   });
+  await etape('signature des e-mails : réglée dans Messagerie, placée dans le message proposé', async () => {
+    await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: smtp.address().port, Utilisateur: '', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club' });
+    await rubrique('Devis'); await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Messagerie' }).click();
+    const champ = page.getByLabel('Signature des e-mails');
+    assert.equal(await champ.inputValue(), '');
+    await champ.fill('Bien à vous,\nMarie Dupont, trésorière\n06 01 02 03 04');
+    await bouton('Enregistrer').click(); await page.getByText('Modifications non enregistrées').waitFor({ state: 'hidden' });
+    assert.equal((await api('GET', '/parametres/messagerie')).reglages.Signature, 'Bien à vous,\nMarie Dupont, trésorière\n06 01 02 03 04');
+    await page.waitForTimeout(300); await vue('78-messagerie-signature');
+    await rubrique('Devis');
+    const fen = page.getByRole('dialog').filter({ has: page.locator('.ant-modal-title') }).last();
+    await l(`D${an}-00001`).getByRole('button', { name: 'Envoyer' }).click();
+    const texte = await fen.getByLabel('Message').inputValue();
+    assert.match(texte, /devis D\d{4}-00001\.\n\nBien à vous,\nMarie Dupont, trésorière\n06 01 02 03 04$/);
+    assert.doesNotMatch(texte, /Cordialement/);
+    await fen.getByRole('button', { name: 'Annuler' }).click();
+    await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: smtp.address().port, Utilisateur: '', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club', Signature: '' });
+    // Le petit écran qui suit se contrôle sur l'onglet Messagerie (où finissait l'étape précédente)
+    await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Messagerie' }).click(); await page.getByLabel('Signature des e-mails').waitFor();
+  });
   await etape('petit écran', async () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.waitForTimeout(300); await vue('75-sceaux-telephone');

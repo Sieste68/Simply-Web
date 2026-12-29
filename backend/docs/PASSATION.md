@@ -116,6 +116,11 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   installation. **À sauvegarder à part** : perdue, les données chiffrées sont illisibles.
 - Échec d'envoi : cause probable en français (`erreurs-messagerie.ts`) suivie du détail technique. Écran : réglages de Gmail, Free et Orange, et conseils si
   l'adresse, le serveur et l'identifiant ne vont pas ensemble. Adresses Outlook et Hotmail : OAuth exigé par Microsoft, non géré.
+- **Signature des e-mails** (29/12/2026, demande de l'utilisateur ; décisions : une pour l'association, texte simple, e-mails écrits seulement) : `Signature` dans la fiche
+  Messagerie (`PUT /parametres/messagerie` : absente = inchangée, vide = « Cordialement, » + nom de l'association ; 2 000 caractères ; aucune migration), `messagerie/signature.ts`.
+  Placée à la fin du texte proposé (factures, devis, reçus fiscaux ; `Signature` de `GET /publipostage` et de la convocation, utilisée par l'écran) ; **ajoutée après une lettre
+  type seulement si elle est réglée** (sinon la lettre garde sa propre formule), jamais deux fois. Code de mot de passe oublié, essai, commande de licence : sans signature.
+  Tests : `signature.spec.ts`, `test/messagerie.e2e-spec.ts`, `test/envois.e2e-spec.ts` ; parcours `envois.mjs`.
 - Reprise 4D : reporter le compte principal de la fiche Configuration dans cette fiche.
 
 ## Module Paramètres (fait, `src/parametres`)

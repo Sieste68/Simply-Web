@@ -64,6 +64,7 @@ interface ConvocationPassee {
 interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
+  Signature: string;
   Convoques: Convoque[];
   Messages: number;
   DureeSecondes: number;
@@ -145,16 +146,20 @@ export function FenetreConvocation({
   }, [population, inactifs]);
 
   // Modèle refait tant que le texte n'a pas été retouché
-  const refaire = (association = prep?.Association ?? '') => {
+  const refaire = (
+    association = prep?.Association ?? '',
+    signature = prep?.Signature ?? '',
+  ) => {
     const infos = form.getFieldsValue();
     form.setFieldsValue({
       Objet: objetConvocation(infos),
-      Texte: texteConvocation(infos, association),
+      Texte: texteConvocation(infos, association, signature),
     });
   };
 
   useEffect(() => {
-    if (prep && !form.getFieldValue('Texte')) refaire(prep.Association);
+    if (prep && !form.getFieldValue('Texte'))
+      refaire(prep.Association, prep.Signature);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prep]);
 
