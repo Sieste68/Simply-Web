@@ -38,6 +38,9 @@ export interface Commande {
   };
   Version: string;
   Serie: number;
+  /** Copie cachée à l'association proposée (réglage par défaut) et son adresse (vide : impossible). */
+  CopieAssociation: boolean;
+  EmailAssociation: string;
   Objet: string;
   Texte: string;
   Manques: string[];

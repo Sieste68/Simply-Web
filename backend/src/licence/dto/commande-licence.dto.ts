@@ -1,4 +1,4 @@
-import { IsBoolean, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CommandeLicenceDto {
   /** Évolutions souhaitées (facultatif). */
@@ -9,4 +9,9 @@ export class CommandeLicenceDto {
   /** Être tenu informé des évolutions par courriel. */
   @IsBoolean()
   Informee!: boolean;
+
+  /** Copie cachée à l'association ; absente : réglage par défaut de Paramètres, Messagerie. */
+  @IsOptional()
+  @IsBoolean()
+  CopieAssociation?: boolean;
 }

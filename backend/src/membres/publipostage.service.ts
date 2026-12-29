@@ -42,6 +42,9 @@ export interface PreparationPublipostage {
   Association: string;
   /** Signature réglée dans Paramètres, Messagerie, ou « Cordialement, » et le nom de l'association. */
   Signature: string;
+  /** Copie cachée à l'association proposée (réglage par défaut) et son adresse (vide : impossible). */
+  CopieAssociation: boolean;
+  EmailAssociation: string;
   Destinataires: Destinataire[];
   /** Messages à envoyer (un par adresse) et durée estimée, en secondes. */
   Messages: number;
@@ -92,6 +95,7 @@ export class PublipostageService {
       MessagerieReglee,
       Association: association.Nom ?? '',
       Signature: await this.messagerie.signature(association.Nom),
+      ...(await this.messagerie.copieProposee()),
       Destinataires,
       Messages,
       DureeSecondes: Math.ceil(
@@ -104,7 +108,12 @@ export class PublipostageService {
 
   async lancer(
     dto: ListerMembresDto,
-    demande: { Objet: string; Texte: string; Membres?: string[] },
+    demande: {
+      Objet: string;
+      Texte: string;
+      Membres?: string[];
+      CopieAssociation?: boolean;
+    },
     pieces: PieceRecue[],
   ): Promise<EtatSerie> {
     await this.serie.exigerLibre();
@@ -122,6 +131,7 @@ export class PublipostageService {
       Texte: demande.Texte,
       Envois: regrouperParAdresse(destinataires),
       Pieces: pieces,
+      CopieAssociation: demande.CopieAssociation,
     });
   }
 

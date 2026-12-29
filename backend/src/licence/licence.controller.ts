@@ -32,8 +32,13 @@ export class LicenceController {
 
   /** Bon de commande à imprimer, ou à vérifier avant l'envoi. */
   @Get('commande')
-  commande(): Promise<Commande> {
-    return this.licence.commande();
+  async commande(): Promise<
+    Commande & { CopieAssociation: boolean; EmailAssociation: string }
+  > {
+    return {
+      ...(await this.licence.commande()),
+      ...(await this.licence.copieProposee()),
+    };
   }
 
   /** Envoi de la commande à l'éditeur par la messagerie de l'association (administrateurs). */
@@ -41,6 +46,10 @@ export class LicenceController {
   @Post('commande')
   @HttpCode(204)
   commander(@Body() dto: CommandeLicenceDto): Promise<void> {
-    return this.licence.commander(dto.Evolutions, dto.Informee);
+    return this.licence.commander(
+      dto.Evolutions,
+      dto.Informee,
+      dto.CopieAssociation,
+    );
   }
 }

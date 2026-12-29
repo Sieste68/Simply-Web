@@ -15,6 +15,7 @@ import {
 import type { UploadFile } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { ChampCopieAssociation, copieDeDepart } from '../CopieAssociation';
 import { Avancement, duree, heure } from '../bureau/Convocation';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
@@ -57,6 +58,8 @@ interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
   Signature: string;
+  CopieAssociation: boolean;
+  EmailAssociation: string;
   Destinataires: Destinataire[];
   Messages: number;
   DureeSecondes: number;
@@ -67,6 +70,7 @@ interface Preparation {
 interface Saisie {
   Objet: string;
   Texte: string;
+  CopieAssociation: boolean;
 }
 
 const MO = 1024 * 1024;
@@ -124,6 +128,7 @@ export function FenetrePublipostage({
         form.setFieldsValue({
           Objet: '',
           Texte: `Bonjour,\n\n\n\n${lue.Signature}`,
+          CopieAssociation: copieDeDepart(lue),
         });
       })
       .catch((e: unknown) => {
@@ -183,6 +188,10 @@ export function FenetrePublipostage({
         corps.append('Objet', saisie.Objet);
         corps.append('Texte', saisie.Texte);
         corps.append('Membres', JSON.stringify(choisis));
+        corps.append(
+          'CopieAssociation',
+          saisie.CopieAssociation ? 'oui' : 'non',
+        );
         pieces.forEach((p) => {
           if (p.originFileObj) corps.append('pieces', p.originFileObj, p.name);
         });
@@ -295,6 +304,7 @@ export function FenetrePublipostage({
             <Button icon={ICONES.joindre}>Joindre des fichiers</Button>
           </Upload>
         </Form.Item>
+        {prep && <ChampCopieAssociation email={prep.EmailAssociation} />}
       </Form>
       <Divider titlePlacement="start">Destinataires : {description}</Divider>
       {erreur && <Alert type="error" showIcon title={erreur} />}

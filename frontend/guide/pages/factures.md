@@ -53,7 +53,7 @@ le numéro de TVA si l'association n'en est pas exonérée. Si le client n'a pas
 
 **Envoyer** ouvre le message proposé : **Adresse e-mail** du client, **Objet** et **Message** (d'après
 **Paramètres, Lettres types**), PDF joint. Les envois déjà faits sont rappelés. La messagerie de l'association
-doit être réglée (**Paramètres, Messagerie**).
+doit être réglée (**Paramètres, Messagerie**). La case **Copie cachée à l'association** envoie aussi le message à l'adresse e-mail de l'association, sans que le destinataire le voie ; elle est cochée d'office si un administrateur l'a choisi dans **Paramètres, Messagerie**.
 
 ## Règlements
 

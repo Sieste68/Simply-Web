@@ -121,6 +121,13 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   Placée à la fin du texte proposé (factures, devis, reçus fiscaux ; `Signature` de `GET /publipostage` et de la convocation, utilisée par l'écran) ; **ajoutée après une lettre
   type seulement si elle est réglée** (sinon la lettre garde sa propre formule), jamais deux fois. Code de mot de passe oublié, essai, commande de licence : sans signature.
   Tests : `signature.spec.ts`, `test/messagerie.e2e-spec.ts`, `test/envois.e2e-spec.ts` ; parcours `envois.mjs`.
+- **Copie cachée à l'association** (29/12/2026, demande de l'utilisateur ; décisions : adresse = `Email` de la fiche Association, **Cci**, **une seule copie** pour un envoi
+  en série) : réglage par défaut `CopieAssociation` de la fiche Messagerie (absent = inchangé, faux au départ ; aucune migration) ; chaque écran d'envoi a la case, cochée
+  d'après ce réglage (`frontend/src/CopieAssociation.tsx`) ; champ `CopieAssociation` des envois (factures, devis, reçus : booléen ; e-mail aux membres et convocation :
+  `oui`/`non` en multipart ; commande de licence : booléen), absent = réglage par défaut. `MessagerieService.adresseCopie` (400 si copie demandée sans adresse, **avant**
+  toute trace ou envoi), `copieProposee` (renvoyée par chaque préparation : `CopieAssociation`, `EmailAssociation`). Série : Cci sur le premier message parti (retentée
+  tant qu'aucun n'est parti) ; envoi groupé des reçus : une copie par reçu (PDF différents). Jamais pour le code de mot de passe oublié ni l'essai. La copie n'est pas notée
+  dans `Destinataires`. Tests : `test/envois.e2e-spec.ts`, `test/publipostage.e2e-spec.ts` ; parcours `envois.mjs` (RCPT du faux serveur).
 - Reprise 4D : reporter le compte principal de la fiche Configuration dans cette fiche.
 
 ## Module Paramètres (fait, `src/parametres`)

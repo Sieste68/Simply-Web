@@ -61,6 +61,10 @@ export class ConvocationController {
         Texte: dto.Texte,
         Membres:
           dto.Membres === undefined ? undefined : lireMembres(dto.Membres),
+        CopieAssociation:
+          dto.CopieAssociation === undefined
+            ? undefined
+            : dto.CopieAssociation === 'oui',
       },
       pieces,
     );

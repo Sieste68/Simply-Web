@@ -1,6 +1,7 @@
 import { Alert, App, Button, Form, Input } from 'antd';
 import { useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { ChampCopieAssociation, copieDeDepart } from '../CopieAssociation';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
@@ -10,6 +11,7 @@ interface Saisie {
   Destinataire: string;
   Objet: string;
   Texte: string;
+  CopieAssociation: boolean;
 }
 
 /** « 21/12/2026 à 16:05 ». */
@@ -72,6 +74,7 @@ export function BoutonEnvoi({
             Destinataire: preparation.Destinataire,
             Objet: preparation.Objet,
             Texte: preparation.Texte,
+            CopieAssociation: copieDeDepart(preparation),
           }}
           surFermeture={() => setPreparation(undefined)}
           enregistrer={async (saisie) => {
@@ -146,6 +149,7 @@ export function BoutonEnvoi({
               maxLength={10_000}
             />
           </Form.Item>
+          <ChampCopieAssociation email={preparation.EmailAssociation} />
         </FenetreSaisie>
       )}
     </>

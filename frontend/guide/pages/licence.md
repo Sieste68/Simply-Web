@@ -50,7 +50,8 @@ Un administrateur :
    à ce nom et à ce numéro ;
 2. ouvre **Paramètres, Licence**, puis **Commander une licence** : **Imprimer le bon de commande** (à envoyer avec
    le règlement) ou **Envoyer la commande par e-mail** à l'éditeur (la messagerie de l'association doit être réglée :
-   **Paramètres, Messagerie**). Le prix affiché est le tarif en vigueur ;
+   **Paramètres, Messagerie** ; case **Copie cachée à l'association** pour en garder une copie). Le prix affiché est
+   le tarif en vigueur ;
 3. reçoit de l'éditeur une **clé de licence** : un long texte qui commence par `SAW1.`.
 
 ## Saisir la clé

@@ -40,6 +40,10 @@ export interface PreparationEnvoi {
   PieceJointe: string;
   /** Du plus récent au plus ancien. */
   Envois: Envoi[];
+  /** Copie cachée à l'association proposée (réglage par défaut). */
+  CopieAssociation: boolean;
+  /** Adresse de la copie (Paramètres, Association) ; vide : pas de copie possible. */
+  EmailAssociation: string;
 }
 
 /** Reçu en vigueur à envoyer en nombre (reçus annuels). */
@@ -110,6 +114,7 @@ export class EnvoisService {
       Texte,
       PieceJointe: `${document.Titre}.pdf`,
       Envois,
+      ...(await this.messagerie.copieProposee()),
     };
   }
 
@@ -120,7 +125,12 @@ export class EnvoisService {
   async recusAEnvoyer(
     du: string,
     au: string,
-  ): Promise<{ MessagerieReglee: boolean; Recus: RecuAEnvoyer[] }> {
+  ): Promise<{
+    MessagerieReglee: boolean;
+    Recus: RecuAEnvoyer[];
+    CopieAssociation: boolean;
+    EmailAssociation: string;
+  }> {
     const [registre, MessagerieReglee] = await Promise.all([
       this.recus.registre(du, au),
       this.messagerie.estReglee(),
@@ -147,6 +157,7 @@ export class EnvoisService {
     ]);
     return {
       MessagerieReglee,
+      ...(await this.messagerie.copieProposee()),
       Recus: valables.flatMap((r) => {
         const PK_UUID = recus.find((x) => x.Numero === r.Numero)?.PK_UUID;
         const don = dons.find((d) => d.RecuUUID === PK_UUID);
@@ -181,6 +192,8 @@ export class EnvoisService {
     dto: EnvoyerDocumentDto,
   ): Promise<Envoi[]> {
     const { MembreUUID, RefUUID } = await this.lireDocument(genre, id);
+    // Contrôlée avant la trace : une copie impossible n'enregistre rien
+    const copie = await this.messagerie.adresseCopie(dto.CopieAssociation);
     const { nom, contenu } = await (
       genre === 'factures'
         ? this.emissionFactures
@@ -245,6 +258,7 @@ export class EnvoisService {
         dto.Objet,
         dto.Texte,
         [{ filename: nom, content: contenu, contentType: 'application/pdf' }],
+        copie,
       );
     } catch (erreur) {
       await this.oublier(PK_UUID);

@@ -37,7 +37,7 @@ ils seront repris par la facture (voir [Factures](factures.md#facturer-un-organi
 ## Envoyer, accepter, refuser
 
 - **Envoyer** : le PDF part par e-mail au client (messagerie de l'association réglée dans **Paramètres, Messagerie** ;
-  texte proposé d'après **Paramètres, Lettres types**).
+  texte proposé d'après **Paramètres, Lettres types** ; case **Copie cachée à l'association**, comme pour une facture).
 - **Accepté** : un **brouillon de facture** de même contenu est créé, avec la remarque « Conforme au devis … ».
   **Voir la facture** l'ouvre ; il reste modifiable avant d'être émis.
 - **Refusé** : le devis est classé refusé, sans retour possible.

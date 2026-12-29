@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { useAdministrateur } from '../connecte';
+import { CaseCopieAssociation, copieDeDepart } from '../CopieAssociation';
 import { ICONES } from '../icones';
 import { echapper, imprimerHtml } from '../impression';
 import {
@@ -76,6 +77,7 @@ function FenetreCommande({
   const { message } = App.useApp();
   const [evolutions, setEvolutions] = useState('');
   const [informee, setInformee] = useState(true);
+  const [copie, setCopie] = useState(() => copieDeDepart(commande));
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string>();
 
@@ -87,6 +89,7 @@ function FenetreCommande({
       await appeler('POST', '/licence/commande', {
         Evolutions: evolutions,
         Informee: informee,
+        CopieAssociation: copie,
       });
       message.success(`Commande envoyée à ${commande.Editeur.Email}`);
       fermer();
@@ -142,6 +145,13 @@ function FenetreCommande({
           >
             Être tenus informés des évolutions de Simply Asso Web par courriel
           </Checkbox>
+          <div style={{ marginTop: 8 }}>
+            <CaseCopieAssociation
+              email={commande.EmailAssociation}
+              checked={copie}
+              onChange={setCopie}
+            />
+          </div>
         </Form>
         {erreur && (
           <Alert

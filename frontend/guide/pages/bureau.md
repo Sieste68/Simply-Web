@@ -59,7 +59,8 @@ les mêmes personnes aux mêmes fonctions n'a rien à déclarer. Pour l'Alsace-M
    ceux qui n'ont pas d'adresse sont signalés « Pas d'adresse », à convoquer autrement ;
 2. **Date**, **Heure**, **Lieu**, **Ordre du jour** : l'**Objet** et le **Texte** sont rédigés d'après ces informations
    (retouchables ; **Refaire d'après les informations** pour repartir du modèle) ;
-3. **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout), puis **Envoyer**.
+3. **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout), puis **Envoyer**. Case **Copie cachée à
+   l'association** : une seule copie pour tout l'envoi (cochée d'office selon **Paramètres, Messagerie**).
 
 Chaque adresse reçoit son propre message. L'envoi se fait sur le serveur, à un rythme régulier, et continue si la fenêtre
 est fermée. Les **convocations déjà envoyées pour ce mandat** sont gardées.

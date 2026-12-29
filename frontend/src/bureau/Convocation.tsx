@@ -21,6 +21,7 @@ import {
 import type { UploadFile } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { ChampCopieAssociation, copieDeDepart } from '../CopieAssociation';
 import { ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
 import type { Genre, InfosReunion } from './modeleConvocation';
@@ -65,6 +66,8 @@ interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
   Signature: string;
+  CopieAssociation: boolean;
+  EmailAssociation: string;
   Convoques: Convoque[];
   Messages: number;
   DureeSecondes: number;
@@ -77,6 +80,7 @@ interface Saisie extends InfosReunion {
   Inactifs: boolean;
   Objet: string;
   Texte: string;
+  CopieAssociation: boolean;
 }
 
 const MO = 1024 * 1024;
@@ -158,8 +162,11 @@ export function FenetreConvocation({
   };
 
   useEffect(() => {
-    if (prep && !form.getFieldValue('Texte'))
+    if (prep && !form.getFieldValue('Texte')) {
       refaire(prep.Association, prep.Signature);
+      // Première lecture : copie cachée selon le réglage de Paramètres, Messagerie
+      form.setFieldValue('CopieAssociation', copieDeDepart(prep));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prep]);
 
@@ -210,6 +217,10 @@ export function FenetreConvocation({
         corps.append('Objet', saisie.Objet);
         corps.append('Texte', saisie.Texte);
         corps.append('Membres', JSON.stringify(choisis));
+        corps.append(
+          'CopieAssociation',
+          saisie.CopieAssociation ? 'oui' : 'non',
+        );
         pieces.forEach((p) => {
           if (p.originFileObj) corps.append('pieces', p.originFileObj, p.name);
         });
@@ -288,6 +299,7 @@ export function FenetreConvocation({
           OrdreDuJour: '',
           Objet: '',
           Texte: '',
+          CopieAssociation: false,
         }}
         onValuesChange={(change: Partial<Saisie>) => {
           if ('Genre' in change) {
@@ -418,6 +430,11 @@ export function FenetreConvocation({
             </Form.Item>
           )}
         </Flex>
+        {prep && (
+          <div style={{ marginTop: 12 }}>
+            <ChampCopieAssociation email={prep.EmailAssociation} />
+          </div>
+        )}
       </Form>
       {erreur && (
         <Alert type="error" showIcon title={erreur} style={{ marginTop: 16 }} />

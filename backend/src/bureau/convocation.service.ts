@@ -42,6 +42,9 @@ export interface PreparationConvocation {
   Association: string;
   /** Signature réglée dans Paramètres, Messagerie, ou « Cordialement, » et le nom de l'association. */
   Signature: string;
+  /** Copie cachée à l'association proposée (réglage par défaut) et son adresse (vide : impossible). */
+  CopieAssociation: boolean;
+  EmailAssociation: string;
   Convoques: Convoque[];
   /** Messages à envoyer (un par adresse) et durée estimée, en secondes. */
   Messages: number;
@@ -57,6 +60,8 @@ export interface DemandeConvocation {
   Texte: string;
   /** Personnes retenues (parmi celles de la population) ; absent : toutes celles qui ont une adresse. */
   Membres?: string[];
+  /** Copie cachée à l'association ; absente : réglage par défaut. */
+  CopieAssociation?: boolean;
 }
 
 const MAIL_PRINCIPAL = {
@@ -102,6 +107,7 @@ export class ConvocationService {
       MessagerieReglee,
       Association: association.Nom ?? '',
       Signature: await this.messagerie.signature(association.Nom),
+      ...(await this.messagerie.copieProposee()),
       Convoques,
       Messages,
       DureeSecondes: Math.ceil(
@@ -138,6 +144,7 @@ export class ConvocationService {
       Texte: demande.Texte,
       Envois: regrouperParAdresse(convoques),
       Pieces: pieces,
+      CopieAssociation: demande.CopieAssociation,
     });
     return this.etat();
   }

@@ -1,5 +1,6 @@
 import {
   Alert,
+  Checkbox,
   App,
   Button,
   Col,
@@ -23,6 +24,8 @@ interface Reglages {
   MotDePasseDefini: boolean;
   /** Vide : « Cordialement, » et le nom de l'association. */
   Signature: string;
+  /** Copie cachée à l'association cochée d'office à chaque envoi. */
+  CopieAssociation: boolean;
 }
 
 /** MotDePasse n'est jamais renvoyé par le serveur : vide = inchangé. */
@@ -36,6 +39,7 @@ const PAR_DEFAUT: Reglages = {
   NomExpediteur: '',
   MotDePasseDefini: false,
   Signature: '',
+  CopieAssociation: false,
 };
 
 export function Messagerie({ email }: { email: string }) {
@@ -50,6 +54,7 @@ export function Messagerie({ email }: { email: string }) {
         ...reste,
         Utilisateur: reste.Utilisateur ?? '',
         Signature: reste.Signature ?? '',
+        CopieAssociation: reste.CopieAssociation ?? false,
         ...(MotDePasse ? { MotDePasse } : {}),
       })}
     >
@@ -164,6 +169,15 @@ export function Messagerie({ email }: { email: string }) {
               maxLength={2000}
               placeholder={'Cordialement,\nNom de l’association'}
             />
+          </Form.Item>
+          <Form.Item
+            name="CopieAssociation"
+            valuePropName="checked"
+            extra="Copie cachée envoyée à l'adresse e-mail de l'association (Paramètres, Association) : le destinataire ne la voit pas. Cochée d'office sur chaque écran d'envoi, où elle peut être décochée ; pour un e-mail aux membres ou une convocation, une seule copie pour tout l'envoi. Le code de mot de passe oublié et le message d'essai n'en ont jamais."
+          >
+            <Checkbox>
+              Envoyer par défaut une copie de chaque e-mail à l'association
+            </Checkbox>
           </Form.Item>
           <Conseils motDePasseEnregistre={enregistre.MotDePasseDefini} />
           <Essai email={email} possible={enregistre.Hote !== '' && !modifie} />

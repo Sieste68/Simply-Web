@@ -118,7 +118,16 @@ export class LicenceService {
    * Envoie la commande à l'éditeur par la messagerie de l'association (décision G) : seulement sur action d'un
    * administrateur, jamais en arrière-plan.
    */
-  async commander(evolutions: string, informee: boolean): Promise<void> {
+  /** Copie cachée à l'association proposée pour l'envoi de la commande. */
+  copieProposee() {
+    return this.messagerie.copieProposee();
+  }
+
+  async commander(
+    evolutions: string,
+    informee: boolean,
+    copieAssociation?: boolean,
+  ): Promise<void> {
     if (!(await this.messagerie.estReglee())) {
       throw new ConflictException(
         "La messagerie n'est pas réglée (Paramètres, Messagerie) : imprimez plutôt le bon de commande.",
@@ -133,10 +142,13 @@ export class LicenceService {
       );
     }
 
+    const copie = await this.messagerie.adresseCopie(copieAssociation);
     await this.messagerie.envoyerUneFois(
       EDITEUR.Email,
       commande.Objet,
       messageCommande(commande, evolutions, informee),
+      undefined,
+      copie,
     );
   }
 

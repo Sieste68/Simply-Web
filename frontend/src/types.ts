@@ -227,6 +227,9 @@ export interface PreparationEnvoi {
   PieceJointe: string;
   /** Du plus récent au plus ancien. */
   Envois: Envoi[];
+  /** Copie cachée à l'association proposée (réglage par défaut) et son adresse (vide : impossible). */
+  CopieAssociation: boolean;
+  EmailAssociation: string;
 }
 
 /** Dates au format AAAA-MM-JJ. */

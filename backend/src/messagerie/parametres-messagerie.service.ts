@@ -11,16 +11,24 @@ import { ModifierMessagerieDto } from './dto/modifier-messagerie.dto';
 export const FICHE_MESSAGERIE = { XNom: 'Messagerie', XType: 'Configuration' };
 const FICHE = FICHE_MESSAGERIE;
 
-/** Contenu de XObjet : MotDePasse y est chiffré ; Signature absente des fiches d'avant le 29/12/2026. */
-type Reglages = Required<Omit<ModifierMessagerieDto, 'Signature'>> & {
+/** Contenu de XObjet : MotDePasse y est chiffré ; Signature et CopieAssociation absentes des fiches d'avant le 29/12/2026. */
+type Reglages = Required<
+  Omit<ModifierMessagerieDto, 'Signature' | 'CopieAssociation'>
+> & {
   Signature?: string;
+  CopieAssociation?: boolean;
 };
 
 /** Réglages renvoyés par l'API : jamais le mot de passe, même chiffré. */
-export type MessageriePublique = Omit<Reglages, 'MotDePasse' | 'Signature'> & {
+export type MessageriePublique = Omit<
+  Reglages,
+  'MotDePasse' | 'Signature' | 'CopieAssociation'
+> & {
   MotDePasseDefini: boolean;
   /** Vide : « Cordialement, » et le nom de l'association. */
   Signature: string;
+  /** Copie cachée à l'association proposée par défaut. */
+  CopieAssociation: boolean;
 };
 
 @Injectable()
@@ -44,6 +52,11 @@ export class ParametresMessagerieService {
   /** Signature réglée (vide si aucune) ; la messagerie peut ne pas être réglée. */
   async lireSignature(): Promise<string> {
     return (await this.lireFiche())?.Signature ?? '';
+  }
+
+  /** Copie cachée à l'association proposée par défaut (faux si la messagerie n'est pas réglée). */
+  async lireCopieParDefaut(): Promise<boolean> {
+    return (await this.lireFiche())?.CopieAssociation ?? false;
   }
 
   /** Réglages complets, mot de passe déchiffré : pour l'envoi uniquement. */
@@ -72,6 +85,8 @@ export class ParametresMessagerieService {
       Expediteur: dto.Expediteur,
       NomExpediteur: dto.NomExpediteur,
       Signature: dto.Signature ?? ancien?.Signature ?? '',
+      CopieAssociation:
+        dto.CopieAssociation ?? ancien?.CopieAssociation ?? false,
     };
 
     await this.fiches.ecrireObjet(FICHE, reglages);
@@ -80,11 +95,12 @@ export class ParametresMessagerieService {
   }
 
   private publique(reglages: Reglages): MessageriePublique {
-    const { MotDePasse, Signature, ...reste } = reglages;
+    const { MotDePasse, Signature, CopieAssociation, ...reste } = reglages;
     return {
       ...reste,
       MotDePasseDefini: MotDePasse !== '',
       Signature: Signature ?? '',
+      CopieAssociation: CopieAssociation ?? false,
     };
   }
 

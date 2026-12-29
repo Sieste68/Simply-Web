@@ -270,6 +270,49 @@ describe('Publipostage (e2e)', () => {
     await appel('get', `/publipostage/${mandat.PK_UUID}`).expect(404);
   });
 
+  it("une seule copie cachée à l'association pour toute la série", async () => {
+    for (const n of [1, 2, 3]) {
+      await membre({ Nom: `Membre${n}` }, `m${n}@exemple.fr`);
+    }
+    await reglerMessagerie();
+    const prepa = (await appel('get', '/publipostage').expect(200)).body;
+    expect(prepa).toMatchObject({
+      CopieAssociation: false,
+      EmailAssociation: '',
+    });
+    // Copie demandée sans adresse de l'association : refusée avant tout envoi
+    await envoyer({
+      Objet: 'Info',
+      Texte: 'Texte',
+      CopieAssociation: 'oui',
+    }).expect(400);
+    expect(smtp.messages).toHaveLength(0);
+    await appel('put', '/parametres/association', {
+      Nom: 'Club Test',
+      Adresse1: '',
+      Adresse2: '',
+      CP: '',
+      Ville: '',
+      Email: 'club@exemple.fr',
+      SIRET: '',
+      APE: '',
+    }).expect(200);
+    await envoyer({
+      Objet: 'Info',
+      Texte: 'Texte',
+      CopieAssociation: 'oui',
+    }).expect(202);
+    expect(await attendreFin()).toMatchObject({ Etape: 'termine', Reussis: 3 });
+    const destinataires = smtp.messages.map((m) => m.destinataires);
+    expect(destinataires).toHaveLength(3);
+    expect(
+      destinataires.flat().filter((d) => d === 'club@exemple.fr'),
+    ).toHaveLength(1);
+    expect(destinataires[0]).toContain('club@exemple.fr');
+    // Cachée : jamais dans les en-têtes
+    expect(smtp.messages[0].contenu).not.toMatch(/^(cc|bcc):/im);
+  });
+
   it("s'arrête à la demande", async () => {
     for (const n of [1, 2, 3, 4, 5]) {
       await membre({ Nom: `Membre${n}` }, `m${n}@exemple.fr`);

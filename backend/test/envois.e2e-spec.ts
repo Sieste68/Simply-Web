@@ -212,6 +212,8 @@ describe('Envois et sceaux (e2e)', () => {
       Texte: `Bonjour,\n\nVeuillez trouver ci-joint le devis D${AN}-00001.\n\nCordialement,\nClub Test`,
       PieceJointe: `Devis D${AN}-00001.pdf`,
       Envois: [],
+      CopieAssociation: false,
+      EmailAssociation: 'club@exemple.fr',
     });
     await appel('post', `/devis/${devis}/envoi`, MESSAGE).expect(503);
     expect(await prisma.messages.count()).toBe(0);
@@ -298,6 +300,54 @@ describe('Envois et sceaux (e2e)', () => {
       null,
       null,
     ]);
+  });
+
+  it("copie cachée à l'association : réglage par défaut, choix à l'envoi", async () => {
+    const marc = await preparer();
+    await reglerMessagerie();
+    const chemin = `/factures/${await emettre('factures', marc)}`;
+    expect((await appel('get', `${chemin}/envoi`)).body).toMatchObject({
+      CopieAssociation: false,
+      EmailAssociation: 'club@exemple.fr',
+    });
+    // Sans réglage : pas de copie
+    await appel('post', `${chemin}/envoi`, MESSAGE).expect(200);
+    expect(smtp.messages.at(-1)!.destinataires).toEqual(['marc@exemple.fr']);
+    // Demandée à l'envoi : copie cachée
+    await appel('post', `${chemin}/envoi`, {
+      ...MESSAGE,
+      CopieAssociation: true,
+    }).expect(200);
+    const copie = smtp.messages.at(-1)!;
+    expect(copie.destinataires).toEqual(['marc@exemple.fr', 'club@exemple.fr']);
+    expect(copie.contenu).not.toMatch(/^(cc|bcc):/im);
+    // Réglage par défaut, puis refusée à l'envoi
+    await appel('put', '/parametres/messagerie', {
+      Hote: '127.0.0.1',
+      Port: port,
+      Utilisateur: 'asso',
+      Expediteur: 'club@exemple.fr',
+      NomExpediteur: 'Club Test',
+      CopieAssociation: true,
+    }).expect(200);
+    expect((await appel('get', `${chemin}/envoi`)).body.CopieAssociation).toBe(
+      true,
+    );
+    await appel('post', `${chemin}/envoi`, MESSAGE).expect(200);
+    expect(smtp.messages.at(-1)!.destinataires).toContain('club@exemple.fr');
+    await appel('post', `${chemin}/envoi`, {
+      ...MESSAGE,
+      CopieAssociation: false,
+    }).expect(200);
+    expect(smtp.messages.at(-1)!.destinataires).toEqual(['marc@exemple.fr']);
+    // Sans adresse de l'association : refusée, rien n'est noté
+    await prisma.xData.updateMany({
+      where: { XNom: 'Association', XType: 'Configuration' },
+      data: { XObjet: { Nom: 'Club Test', Email: '' } },
+    });
+    const avant = await prisma.messages.count();
+    await appel('post', `${chemin}/envoi`, MESSAGE).expect(400);
+    expect(await prisma.messages.count()).toBe(avant);
   });
 
   it('refuse un brouillon, une saisie incorrecte ou un client supprimé', async () => {
@@ -399,6 +449,8 @@ describe('Envois et sceaux (e2e)', () => {
         Texte: `Bonjour,\n\nVeuillez trouver ci-joint votre reçu fiscal n° ${AN}-00001, pour vos dons à Club Test.\n\nNous vous remercions de votre soutien.\n\nCordialement,\nClub Test`,
         PieceJointe: `Reçu fiscal ${AN}-00001.pdf`,
         Envois: [],
+        CopieAssociation: false,
+        EmailAssociation: 'club@exemple.fr',
       });
       await appel('post', chemin, {
         ...MESSAGE,
@@ -445,7 +497,12 @@ describe('Envois et sceaux (e2e)', () => {
       const periode = `du=${AN}-01-01&au=${AN}-12-31`;
       expect(
         (await appel('get', `/dons/recus/envois?${periode}`).expect(200)).body,
-      ).toEqual({ MessagerieReglee: false, Recus: [] });
+      ).toEqual({
+        MessagerieReglee: false,
+        Recus: [],
+        CopieAssociation: false,
+        EmailAssociation: 'club@exemple.fr',
+      });
       await reglerMessagerie();
       const d1 = await don();
       const d2 = await don({

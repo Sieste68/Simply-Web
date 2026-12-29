@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -61,4 +62,9 @@ export class ModifierMessagerieDto {
     message: `La signature ne doit pas dépasser ${SIGNATURE_MAX} caractères`,
   })
   Signature?: string;
+
+  /** Copie cachée à l'association proposée par défaut à chaque envoi ; absente : inchangée. */
+  @IsOptional()
+  @IsBoolean()
+  CopieAssociation?: boolean;
 }

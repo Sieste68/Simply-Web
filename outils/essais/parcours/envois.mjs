@@ -4,9 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 const recus = [];
+const rcpt = []; // RCPT TO de chaque message (copie cachée comprise)
 const smtp = createServer((k) => { let t = '', d = false; const r = (x) => k.write(x + '\r\n'); k.on('error', () => {}); r('220 essai ESMTP');
   k.on('data', (m) => { t += m; for (;;) { const f = t.indexOf(d ? '\r\n.\r\n' : '\r\n'); if (f < 0) return; const l = t.slice(0, f); t = t.slice(f + (d ? 5 : 2));
-    if (d) { d = false; recus.push(l); r('250 OK'); } else if (/^EHLO/.test(l)) r('250 essai'); else if (/^DATA/.test(l)) { d = true; r('354 OK'); } else if (/^QUIT/.test(l)) { r('221 OK'); k.end(); } else r('250 OK'); } }); });
+    if (d) { d = false; recus.push(l); r('250 OK'); } else if (/^EHLO/.test(l)) r('250 essai'); else if (/^RCPT TO:/.test(l)) { rcpt.push(l); r('250 OK'); } else if (/^DATA/.test(l)) { d = true; r('354 OK'); } else if (/^QUIT/.test(l)) { r('221 OK'); k.end(); } else r('250 OK'); } }); });
 await new Promise((ok) => smtp.listen(0, '127.0.0.1', ok));
 const nav = await chromium.launch();
 const ctx = await nav.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
@@ -146,6 +147,32 @@ try {
     assert.doesNotMatch(texte, /Cordialement/);
     await fen.getByRole('button', { name: 'Annuler' }).click();
     await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: smtp.address().port, Utilisateur: '', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club', Signature: '' });
+  });
+  await etape('copie cachée à l\'association : réglée par défaut, décochable à l\'envoi', async () => {
+    await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: smtp.address().port, Utilisateur: '', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club' });
+    await rubrique('Devis'); await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Messagerie' }).click();
+    const parDefaut = page.getByLabel("Envoyer par défaut une copie de chaque e-mail à l'association");
+    assert.equal(await parDefaut.isChecked(), false);
+    await parDefaut.check(); await bouton('Enregistrer').click(); await page.getByText('Modifications non enregistrées').waitFor({ state: 'hidden' });
+    assert.equal((await api('GET', '/parametres/messagerie')).reglages.CopieAssociation, true);
+    await rubrique('Devis');
+    const fen = page.getByRole('dialog').filter({ has: page.locator('.ant-modal-title') }).last();
+    await l(`D${an}-00001`).getByRole('button', { name: 'Envoyer' }).click();
+    const caseCopie = fen.getByLabel("Copie cachée à l'association (club@exemple.fr)");
+    assert.equal(await caseCopie.isChecked(), true);
+    await page.waitForTimeout(300); await vue('79-envoi-copie');
+    await fen.getByLabel('Adresse e-mail').fill('marc@exemple.fr');
+    rcpt.length = 0;
+    await fen.getByRole('button', { name: 'Envoyer le message' }).click(); await fen.waitFor({ state: 'hidden' });
+    assert.deepEqual(rcpt.map((x) => /<(.*)>/.exec(x)[1]), ['marc@exemple.fr', 'club@exemple.fr']);
+    assert.doesNotMatch(recus.at(-1), /^(cc|bcc):/im);
+    await l(`D${an}-00001`).getByRole('button', { name: 'Envoyer' }).click();
+    await fen.getByLabel("Copie cachée à l'association (club@exemple.fr)").uncheck();
+    await fen.getByLabel('Adresse e-mail').fill('marc@exemple.fr');
+    rcpt.length = 0;
+    await fen.getByRole('button', { name: 'Envoyer le message' }).click(); await fen.waitFor({ state: 'hidden' });
+    assert.deepEqual(rcpt.map((x) => /<(.*)>/.exec(x)[1]), ['marc@exemple.fr']);
+    await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: smtp.address().port, Utilisateur: '', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club', CopieAssociation: false });
     // Le petit écran qui suit se contrôle sur l'onglet Messagerie (où finissait l'étape précédente)
     await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Messagerie' }).click(); await page.getByLabel('Signature des e-mails').waitFor();
   });

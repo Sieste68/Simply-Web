@@ -1,4 +1,10 @@
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { Transformer } from '../factures/dto/factures.dto';
 import { nettoyer } from '../utilisateurs/utilisateurs.regles';
 import { ListerMembresDto } from './dto/membres.dto';
@@ -21,4 +27,9 @@ export class PublipostageDto extends ListerMembresDto {
   @IsString()
   @MaxLength(200_000)
   Membres?: string;
+
+  /** `oui` : copie cachée à l'association ; absente : réglage par défaut de Paramètres, Messagerie. */
+  @IsOptional()
+  @IsIn(['oui', 'non'])
+  CopieAssociation?: 'oui' | 'non';
 }

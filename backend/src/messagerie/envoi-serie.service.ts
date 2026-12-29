@@ -62,6 +62,11 @@ export interface DemandeSerie {
   Texte: string;
   Envois: Envoi[];
   Pieces: PieceRecue[];
+  /**
+   * Copie cachée à l'association (une seule pour toute la série : même texte, mêmes pièces) ;
+   * absente : réglage par défaut de Paramètres, Messagerie.
+   */
+  CopieAssociation?: boolean;
 }
 
 const ETAT_VIDE: EtatSerie = {
@@ -135,6 +140,8 @@ export class EnvoiSerieService {
       );
     }
 
+    const copie = await this.messagerie.adresseCopie(demande.CopieAssociation);
+
     // Vérifié de nouveau juste avant de partir : deux demandes simultanées
     if (this.etatCourant.Etape === 'envoi') {
       await this.exigerLibre();
@@ -180,7 +187,7 @@ export class EnvoiSerieService {
       content: p.buffer,
       contentType: p.mimetype || 'application/octet-stream',
     }));
-    void this.envoyerTous(PK_UUID, demande, jointes).catch(
+    void this.envoyerTous(PK_UUID, demande, jointes, copie).catch(
       (erreur: unknown) => {
         // Erreur imprévue (base indisponible) : l'envoi s'arrête, l'état le dit
         this.journal.error('Envoi en série interrompu', erreur);
@@ -211,6 +218,7 @@ export class EnvoiSerieService {
     MessageUUID: string,
     demande: DemandeSerie,
     jointes: MailAttachmentInput[],
+    copie: string | undefined,
   ): Promise<void> {
     let echecsDeSuite = 0;
 
@@ -239,6 +247,8 @@ export class EnvoiSerieService {
           demande.Objet,
           demande.Texte,
           jointes,
+          // Copie jointe au premier message parti (et retentée tant qu'aucun n'est parti)
+          this.etatCourant.Reussis === 0 ? copie : undefined,
         );
       } catch (erreur) {
         echec = messageEchec(erreur);

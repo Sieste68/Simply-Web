@@ -63,6 +63,8 @@ utiliser le reçu annulé.
 - Plusieurs : **Envoyer les reçus** ; sont cochés d'office les reçus jamais envoyés dont le donateur a une adresse e-mail.
   Les messages partent à un rythme régulier ; **Arrêter après ce message** interrompt l'envoi. La fenêtre doit rester
   ouverte pendant l'envoi.
+- Case **Copie cachée à l'association**, comme pour une facture : avec l'envoi groupé, l'association reçoit une copie
+  de chaque reçu (chaque PDF est différent).
 
 La liste rappelle le nombre de reçus des 12 derniers mois pas encore envoyés.
 

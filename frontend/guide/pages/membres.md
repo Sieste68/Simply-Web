@@ -156,6 +156,8 @@ Le bouton **E-mail** écrit à toutes les personnes de la **liste affichée** :
   qui partage une adresse ne reçoit le message qu'une fois.
 - Les messages partent à un rythme régulier (une pause toutes les 30) pour ne pas être refusés par le serveur
   de messagerie. L'envoi continue sur le serveur même si la fenêtre est fermée ; **Arrêter après ce message** l'interrompt.
+- Case **Copie cachée à l'association** : l'association reçoit **une seule** copie du message pour tout l'envoi
+  (cochée d'office si un administrateur l'a choisi dans **Paramètres, Messagerie**).
 - **Messages déjà envoyés** garde l'historique : **Voir** le message, ou **Reprendre l'objet et le texte** pour un nouvel envoi.
   Les pièces jointes ne sont pas gardées.
 

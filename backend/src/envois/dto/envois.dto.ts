@@ -1,4 +1,10 @@
-import { IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { Transformer } from '../../factures/dto/factures.dto';
 import { EMAIL_REGEX, nettoyer } from '../../utilisateurs/utilisateurs.regles';
 
@@ -19,4 +25,9 @@ export class EnvoyerDocumentDto {
   @Matches(/\S/, { message: 'Le message est obligatoire' })
   @MaxLength(10_000)
   Texte: string;
+
+  /** Copie cachée à l'association ; absente : réglage par défaut de Paramètres, Messagerie. */
+  @IsOptional()
+  @IsBoolean()
+  CopieAssociation?: boolean;
 }

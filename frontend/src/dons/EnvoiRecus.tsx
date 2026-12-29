@@ -12,6 +12,7 @@ import {
 import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
+import { CaseCopieAssociation, copieDeDepart } from '../CopieAssociation';
 import { dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
@@ -76,12 +77,16 @@ export function EnvoiRecus({ surFermeture }: { surFermeture: () => void }) {
   const [donnees, setDonnees] = useState<{
     MessagerieReglee: boolean;
     Recus: RecuAEnvoyer[];
+    CopieAssociation: boolean;
+    EmailAssociation: string;
   }>();
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string>();
   const [choix, setChoix] = useState<string[]>([]);
   const [etats, setEtats] = useState<Record<string, Etat>>({});
   const [envoi, setEnvoi] = useState(false);
+  // Copie cachée à l'association : une par reçu (chaque PDF est différent)
+  const [copie, setCopie] = useState(false);
   const arret = useRef(false);
   const [avancement, setAvancement] = useState<Avancement>();
   const [maintenant, setMaintenant] = useState(() => Date.now());
@@ -100,12 +105,15 @@ export function EnvoiRecus({ surFermeture }: { surFermeture: () => void }) {
       const lues = await appeler<{
         MessagerieReglee: boolean;
         Recus: RecuAEnvoyer[];
+        CopieAssociation: boolean;
+        EmailAssociation: string;
       }>('GET', `/dons/recus/envois?${new URLSearchParams(p).toString()}`);
       setDonnees(lues);
       setErreur(undefined);
 
       // Par défaut : ceux qui ont une adresse et ne sont jamais partis
       if (!garder) {
+        setCopie(copieDeDepart(lues));
         setChoix(
           lues.Recus.filter((r) => r.Email && !r.DernierEnvoi).map(
             (r) => r.PK_UUID,
@@ -173,7 +181,12 @@ export function EnvoiRecus({ surFermeture }: { surFermeture: () => void }) {
           'GET',
           chemin,
         );
-        await appeler('POST', chemin, { Destinataire, Objet, Texte });
+        await appeler('POST', chemin, {
+          Destinataire,
+          Objet,
+          Texte,
+          CopieAssociation: copie,
+        });
         partis++;
         setAvancement((a) => a && { ...a, Faits: partis });
         setEtats((e) => ({ ...e, [r.PK_UUID]: { genre: 'envoye' } }));
@@ -318,6 +331,15 @@ export function EnvoiRecus({ surFermeture }: { surFermeture: () => void }) {
           )}
         </Flex>
       </Flex>
+      {donnees && (
+        <div style={{ marginTop: 12 }}>
+          <CaseCopieAssociation
+            email={donnees.EmailAssociation}
+            checked={copie}
+            onChange={setCopie}
+          />
+        </div>
+      )}
       {donnees && !reglee && (
         <Alert
           type="warning"
