@@ -238,12 +238,22 @@ try {
     await page.locator('.ant-drawer-title').getByText('Nouveau prospect', { exact: true }).waitFor();
     await zone('Entreprise').fill('ACME');
     await zone('Type de prospect').fill('Sponsor');
+    // Le payeur d'un prospect est un autre prospect : aucun membre proposé
     await fenetre().getByLabel('Payeur').fill('eloi');
-    await page.locator('.ant-select-item-option', { hasText: 'ÉLOI Marc' }).click();
+    await page.locator('.ant-select-dropdown:visible').getByText('ÉLOI Marc').waitFor({ state: 'detached', timeout: 2000 }).catch(() => {});
+    assert.equal(await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'ÉLOI Marc' }).count(), 0);
+    await page.keyboard.press('Escape');
     await bouton('Créer la fiche').click();
     await page.getByRole('tab', { name: 'Coordonnées' }).waitFor();
-    await onglet('Coordonnées');
-    await page.getByText('Adresses de ÉLOI Marc').filter({ visible: true }).first().waitFor();
+    await fermer();
+    // Second prospect payé par le premier
+    await bouton('Nouvelle fiche').click();
+    await page.locator('.ant-drawer-title').getByText('Nouveau prospect', { exact: true }).waitFor();
+    await zone('Entreprise').fill('Filiale');
+    await fenetre().getByLabel('Payeur').fill('acm');
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'ACME' }).click();
+    await bouton('Créer la fiche').click();
+    await page.getByRole('tab', { name: 'Coordonnées' }).waitFor();
     await fermer();
     // La liste est passée aux prospects (fiche créée) : retour aux membres, sinon Temp serait un prospect
     await page.locator('.ant-segmented').getByText('Membres', { exact: true }).click();
@@ -274,7 +284,9 @@ try {
     await bouton('Supprimer définitivement').click();
     await page.locator('.ant-drawer').waitFor({ state: 'hidden' });
     await page.getByRole('cell', { name: 'TEMP' }).waitFor({ state: 'detached' });
-    await page.getByRole('cell', { name: 'ÉLOI Marc' }).click();
+    // ACME paie pour Filiale : suppression refusée
+    await page.locator('.ant-segmented').getByText('Prospects', { exact: true }).click();
+    await page.getByRole('cell', { name: 'ACME', exact: true }).click();
     await bouton('Supprimer').click();
     await bouton('Supprimer définitivement').click();
     await page.getByText(/1 personne\(s\) rattachée/).filter({ visible: true }).first().waitFor();
@@ -283,8 +295,8 @@ try {
   });
   await etape('filtre et recherche sans accent', async () => {
     await page.locator('.ant-segmented').getByText('Tous').click();
-    await page.getByText('2 fiches').filter({ visible: true }).first().waitFor();
-    await page.getByRole('row', { name: /ACME.*03 88 12 34 56.*marc@exemple.fr.*contact de ÉLOI Marc.*Strasbourg.*Payeur : ÉLOI Marc/ }).waitFor();
+    await page.getByText('3 fiches').filter({ visible: true }).first().waitFor();
+    await page.getByRole('row', { name: /Filiale.*Prospect.*Payeur : ACME/ }).waitFor();
     await vue('3-liste');
     await page.getByLabel('Rechercher un membre').fill('elo');
     await page.getByText('1 fiche', { exact: true }).waitFor();

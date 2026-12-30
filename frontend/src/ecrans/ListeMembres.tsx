@@ -37,6 +37,7 @@ import {
   imprimerAnnuaire,
   imprimerListe,
   lireDetails,
+  texteImpayes,
 } from '../membre/sortiesMembres';
 
 /** Filtres de l'écran principal de 4D, plus les payeurs d'une facture non soldée. */
@@ -141,6 +142,18 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
             {g}
           </Tag>
         )),
+    },
+  },
+  {
+    cle: 'Impayes',
+    titre: 'Factures non payées',
+    colonne: {
+      render: (_, m) =>
+        m.Impayes && (
+          <Typography.Text type="danger">
+            {texteImpayes(m.Impayes)}
+          </Typography.Text>
+        ),
     },
   },
 ];

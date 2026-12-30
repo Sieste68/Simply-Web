@@ -29,6 +29,8 @@ export interface MembreListe {
   AssocieA: string | null;
   /** Noms des groupes du membre. */
   Groupes: string[];
+  /** Factures émises non soldées dont la fiche est le payeur ; null s'il n'y en a pas. */
+  Impayes: { Nombre: number; Reste: number } | null;
 }
 
 /** Membre de la liste en détail (GET /membres/details), pour l'impression et l'export. */
@@ -65,6 +67,8 @@ export interface MembreDetail {
   AssocieA: string | null;
   /** Noms des groupes du membre. */
   Groupes: string[];
+  /** Factures émises non soldées dont la fiche est le payeur ; null s'il n'y en a pas. */
+  Impayes: { Nombre: number; Reste: number } | null;
 }
 
 export interface Lien {

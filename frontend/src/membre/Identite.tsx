@@ -94,11 +94,15 @@ export function Identite({
   const estUnProspect =
     Form.useWatch('EstUnProspect', form) ?? prospect ?? false;
   useEffect(() => surType?.(estUnProspect), [estUnProspect, surType]);
-  const [autres, setAutres] = useState<{ value: string; label: string }[]>([]);
+  const [autres, setAutres] = useState<
+    { value: string; label: string; prospect: boolean }[]
+  >([]);
   const [types, setTypes] = useState<{ value: string }[]>([]);
   const [erreur, setErreur] = useState<string>();
   const [envoi, setEnvoi] = useState(false);
   const id = membre?.PK_UUID;
+  const payeur = Form.useWatch('Regroupement', form) as
+    string | null | undefined;
 
   useEffect(() => {
     void Promise.all([
@@ -109,7 +113,11 @@ export function Identite({
         setAutres(
           membres
             .filter((m) => m.PK_UUID !== id)
-            .map((m) => ({ value: m.PK_UUID, label: m.NomComplet })),
+            .map((m) => ({
+              value: m.PK_UUID,
+              label: m.NomComplet,
+              prospect: m.EstUnProspect,
+            })),
         );
         setTypes(natures.map((value) => ({ value })));
       })
@@ -146,11 +154,11 @@ export function Identite({
     setEnvoi(false);
   };
 
-  const choixMembre = (
+  const choixMembre = (options = autres) => (
     <Select
       allowClear
       placeholder="Personne"
-      options={autres}
+      options={options}
       showSearch={{
         filterOption: (texte, option) =>
           sansAccent(option?.label ?? '').includes(sansAccent(texte)),
@@ -323,7 +331,7 @@ export function Identite({
               label="Associé à"
               extra="Fiche de référence à laquelle celle-ci est rattachée."
             >
-              {choixMembre}
+              {choixMembre()}
             </Form.Item>
           </Col>
         )}
@@ -331,9 +339,33 @@ export function Identite({
           <Form.Item
             name="Regroupement"
             label={estUnProspect ? 'Payeur' : 'Facturation à'}
-            extra="Cette personne est facturée, et ses adresses sont utilisées."
+            extra={
+              estUnProspect
+                ? 'Un autre prospect, facturé à sa place ; ses adresses sont utilisées.'
+                : 'Cette personne est facturée, et ses adresses sont utilisées.'
+            }
+            rules={[
+              {
+                // Le payeur d'un prospect est un autre prospect, jamais un membre
+                validator: (_, valeur?: string | null) =>
+                  !estUnProspect ||
+                  !valeur ||
+                  autres.find((a) => a.value === valeur)?.prospect !== false
+                    ? Promise.resolve()
+                    : Promise.reject(
+                        new Error(
+                          "Le payeur d'un prospect doit être un autre prospect",
+                        ),
+                      ),
+              },
+            ]}
           >
-            {choixMembre}
+            {choixMembre(
+              // Le payeur déjà choisi reste lisible, même s'il est refusé
+              estUnProspect
+                ? autres.filter((a) => a.prospect || a.value === payeur)
+                : autres,
+            )}
           </Form.Item>
         </Col>
       </Row>

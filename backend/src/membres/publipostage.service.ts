@@ -14,7 +14,7 @@ import { MessagerieService } from '../messagerie/messagerie.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DestinatairesPublipostageDto } from './publipostage.dto';
-import { ecrireDate, nomComplet } from './membres.regles';
+import { ecrireDate, emailEnvoi, nomComplet } from './membres.regles';
 import { MembresService } from './membres.service';
 
 export interface MessagePasse {
@@ -218,23 +218,27 @@ export class PublipostageService {
             allContacts: MAIL_PRINCIPAL,
           },
         },
+        FamilleToMembres: {
+          select: {
+            PK_UUID: true,
+            Nom: true,
+            Prenom: true,
+            Entreprise: true,
+            DateSuppression: true,
+            allContacts: MAIL_PRINCIPAL,
+          },
+        },
       },
     });
 
     return membres.map((m) => {
-      const propre = m.allContacts[0]?.Coordonnee ?? '';
-      const payeur =
-        !propre &&
-        m.billTo &&
-        m.billTo.PK_UUID !== m.PK_UUID &&
-        !m.billTo.DateSuppression
-          ? m.billTo
-          : null;
+      // La sienne ; à défaut celle de l'« Associé à », sinon du « Facturation à »
+      const { Email, EmailDe } = emailEnvoi(m);
       return {
         MembreUUID: m.PK_UUID,
         Nom: nomComplet(m),
-        Email: propre || payeur?.allContacts[0]?.Coordonnee || '',
-        EmailDe: payeur?.allContacts[0] ? nomComplet(payeur) : null,
+        Email,
+        EmailDe,
       };
     });
   }

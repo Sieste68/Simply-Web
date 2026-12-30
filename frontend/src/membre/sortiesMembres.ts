@@ -7,6 +7,7 @@ import {
 import { telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
 import { echapper, imprimer } from '../impression';
+import { formaterEuros } from '../montants';
 import type { MembreDetail } from '../types';
 
 /** Membres de la liste affichée (même filtre, même recherche, même groupe), en détail. */
@@ -108,6 +109,12 @@ export function exporterMembres(membres: MembreDetail[]): void {
   );
 }
 
+/** « 2 factures, 120,00 € » ; vide si rien n'est dû. */
+export const texteImpayes = (i: MembreDetail['Impayes']) =>
+  i
+    ? `${i.Nombre} facture${i.Nombre > 1 ? 's' : ''}, ${formaterEuros(i.Reste)}`
+    : '';
+
 /** Colonne possible de la liste imprimée ou exportée des membres. */
 export type ColonneMembre = Colonne<MembreDetail>;
 
@@ -206,6 +213,11 @@ export const COLONNES_MEMBRES: ColonneMembre[] = [
   { cle: 'FactureA', titre: 'Facturation à', csv: (m) => m.FactureA },
   { cle: 'AssocieA', titre: 'Associé à', csv: (m) => m.AssocieA },
   { cle: 'Groupes', titre: 'Groupes', csv: (m) => m.Groupes.join(', ') },
+  {
+    cle: 'Impayes',
+    titre: 'Factures non payées',
+    csv: (m) => texteImpayes(m.Impayes),
+  },
   {
     cle: 'TypeProspect',
     titre: 'Type de prospect',

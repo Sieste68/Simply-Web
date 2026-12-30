@@ -1,4 +1,5 @@
 import {
+  emailEnvoi,
   ecrireDate,
   lireDate,
   nomComplet,
@@ -38,5 +39,60 @@ describe('Règles des membres', () => {
     expect(date && ecrireDate(date)).toBe('2024-02-29');
     expect(lireDate('2023-02-29')).toBeNull();
     expect(lireDate('2024-13-01')).toBeNull();
+  });
+});
+
+describe("Adresse d'envoi d'un membre", () => {
+  const lien = (
+    PK_UUID: string,
+    Nom: string,
+    adresse = '',
+    supprime = false,
+  ) => ({
+    PK_UUID,
+    Nom,
+    Prenom: '',
+    Entreprise: '',
+    DateSuppression: supprime ? new Date() : null,
+    allContacts: adresse ? [{ Coordonnee: adresse }] : [],
+  });
+  const membre = (
+    propre: string,
+    associe: ReturnType<typeof lien> | null,
+    payeur: ReturnType<typeof lien> | null,
+  ) => ({
+    PK_UUID: 'M',
+    allContacts: propre ? [{ Coordonnee: propre }] : [],
+    FamilleToMembres: associe,
+    billTo: payeur,
+  });
+
+  it("prend la sienne, sinon celle de l'Associé à, sinon celle du Facturation à", () => {
+    const tete = lien('T', 'TETE', 't@exemple.fr');
+    const payeur = lien('P', 'PAYEUR', 'p@exemple.fr');
+    expect(emailEnvoi(membre('m@exemple.fr', tete, payeur))).toEqual({
+      Email: 'm@exemple.fr',
+      EmailDe: null,
+    });
+    expect(emailEnvoi(membre('', tete, payeur))).toEqual({
+      Email: 't@exemple.fr',
+      EmailDe: 'TETE',
+    });
+    expect(emailEnvoi(membre('', lien('T', 'TETE'), payeur))).toEqual({
+      Email: 'p@exemple.fr',
+      EmailDe: 'PAYEUR',
+    });
+  });
+
+  it('ignore la fiche elle-même et les fiches supprimées', () => {
+    expect(
+      emailEnvoi(
+        membre(
+          '',
+          lien('M', 'LUI', 'm@exemple.fr'),
+          lien('P', 'PAYEUR', 'p@exemple.fr', true),
+        ),
+      ),
+    ).toEqual({ Email: '', EmailDe: null });
   });
 });

@@ -69,6 +69,42 @@ export function nomComplet(membre: {
   );
 }
 
+/** Fiche liée, avec son adresse e-mail principale (au plus une). */
+interface LienEmail {
+  PK_UUID: string;
+  Nom: string;
+  Prenom: string;
+  Entreprise: string;
+  DateSuppression: Date | null;
+  allContacts: { Coordonnee: string }[];
+}
+
+/**
+ * Adresse d'envoi d'un membre : la sienne ; à défaut celle de son « Associé à », sinon celle de son
+ * « Facturation à » (décision du 30/12/2026). `EmailDe` : nom de la fiche prêteuse.
+ */
+export function emailEnvoi(m: {
+  PK_UUID: string;
+  allContacts: { Coordonnee: string }[];
+  FamilleToMembres: LienEmail | null;
+  billTo: LienEmail | null;
+}): { Email: string; EmailDe: string | null } {
+  const propre = m.allContacts[0]?.Coordonnee ?? '';
+  if (propre) return { Email: propre, EmailDe: null };
+  for (const lien of [m.FamilleToMembres, m.billTo]) {
+    const adresse = lien?.allContacts[0]?.Coordonnee;
+    if (
+      lien &&
+      lien.PK_UUID !== m.PK_UUID &&
+      !lien.DateSuppression &&
+      adresse
+    ) {
+      return { Email: adresse, EmailDe: nomComplet(lien) };
+    }
+  }
+  return { Email: '', EmailDe: null };
+}
+
 /** Date AAAA-MM-JJ en date de base (minuit UTC), ou null si elle n'existe pas. */
 export function lireDate(texte: string): Date | null {
   const date = new Date(`${texte}T00:00:00Z`);

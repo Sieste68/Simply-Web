@@ -331,8 +331,9 @@ describe('Membres (e2e)', () => {
     });
     await prisma.factures.createMany({
       data: [
-        facture('A', payeur, 2),
-        facture('B', partiel, 3),
+        { ...facture('A', payeur, 2), TotalHT: 100, TotalTVA: 20 },
+        { ...facture('F', payeur, 2), IDFacture: 'F-F', TotalHT: 10 },
+        { ...facture('B', partiel, 3), TotalHT: 50, Acompte: 10 },
         facture('C', solde, 4),
         facture('D', avoir, 2, 381),
         facture('E', brouillon, 1),
@@ -341,6 +342,29 @@ describe('Membres (e2e)', () => {
 
     expect(await noms('?filtre=impayes')).toEqual(['PARTIEL', 'PAYEUR']);
     expect(await noms('?filtre=impayes&recherche=pay')).toEqual(['PAYEUR']);
+    // Colonne « Factures non payées » : nombre et reste à payer
+    const impayes = Object.fromEntries(
+      (await get('/membres').expect(200)).body.map(
+        (m: { NomComplet: string; Impayes: unknown }) => [
+          m.NomComplet,
+          m.Impayes,
+        ],
+      ),
+    );
+    expect(impayes).toMatchObject({
+      PAYEUR: { Nombre: 2, Reste: 130 },
+      PARTIEL: { Nombre: 1, Reste: 40 },
+      SOLDÉ: null,
+      AVOIR: null,
+      BROUILLON: null,
+    });
+    const { body: details } = await get(
+      '/membres/details?filtre=impayes',
+    ).expect(200);
+    expect(details.map((m: { Impayes: unknown }) => m.Impayes)).toEqual([
+      { Nombre: 1, Reste: 40 },
+      { Nombre: 2, Reste: 130 },
+    ]);
   });
 
   describe('famille et facturation', () => {
@@ -382,30 +406,49 @@ describe('Membres (e2e)', () => {
       await patch(a.PK_UUID, { Regroupement: c.PK_UUID }).expect(409);
     });
 
-    it("n'associe pas un prospect à un autre membre, mais garde son payeur", async () => {
+    it("n'associe pas un prospect à un autre membre ; son payeur est un autre prospect", async () => {
       const tete = await creer({ Nom: 'Tete' });
+      const societe = await creer({ Nom: 'Societe', EstUnProspect: true });
+      // Payeur membre : refusé, à la création comme à la modification
+      const refus = await http()
+        .post('/membres')
+        .set('Cookie', cookie)
+        .send({
+          Actif: true,
+          Nom: 'Prospect',
+          EstUnProspect: true,
+          Regroupement: tete.PK_UUID,
+        })
+        .expect(400);
+      expect(refus.body.message).toBe(
+        "Le payeur d'un prospect doit être un autre prospect",
+      );
       const prospect = await creer({
         Nom: 'Prospect',
         EstUnProspect: true,
         Famille: tete.PK_UUID,
-        Regroupement: tete.PK_UUID,
+        Regroupement: societe.PK_UUID,
       });
       expect(prospect).toMatchObject({
         Famille: prospect.PK_UUID,
-        Regroupement: tete.PK_UUID,
+        Regroupement: societe.PK_UUID,
       });
+      await patch(prospect.PK_UUID, { Regroupement: tete.PK_UUID }).expect(400);
       const membre = await creer({
         Nom: 'Membre',
         Famille: tete.PK_UUID,
         Regroupement: tete.PK_UUID,
       });
-      // Devenu prospect : « Associé à » remis sur lui-même, payeur gardé
+      // Devenu prospect avec un membre pour payeur : refusé
+      await patch(membre.PK_UUID, { EstUnProspect: true }).expect(400);
+      // Devenu prospect avec un prospect pour payeur : « Associé à » remis sur lui-même
       const { body } = await patch(membre.PK_UUID, {
         EstUnProspect: true,
+        Regroupement: societe.PK_UUID,
       }).expect(200);
       expect(body).toMatchObject({
         Famille: membre.PK_UUID,
-        Regroupement: tete.PK_UUID,
+        Regroupement: societe.PK_UUID,
       });
     });
 
@@ -641,6 +684,23 @@ describe('Membres (e2e)', () => {
       ContactsDe: 'PAYEUR',
       Ville: 'Strasbourg',
     });
+    // L'« Associé à » passe avant le « Facturation à »
+    const tete = await creer({ Nom: 'Tete' });
+    await patch(enfant.PK_UUID, { Famille: tete.PK_UUID }).expect(200);
+    expect(await ligne('ENFANT')).toMatchObject({ ContactsDe: 'PAYEUR' });
+    await contact(tete.PK_UUID, 'Tél mobile', '0699887766');
+    expect(await ligne('ENFANT')).toMatchObject({
+      Contacts: ['06 99 88 77 66'],
+      ContactsDe: 'TETE',
+      Telephone: '06 99 88 77 66',
+      Email: null,
+      // Les adresses restent celles du « Facturation à »
+      Ville: 'Strasbourg',
+    });
+    const { body: details } = await get('/membres/details').expect(200);
+    expect(
+      details.find((m: { NomComplet: string }) => m.NomComplet === 'ENFANT'),
+    ).toMatchObject({ ContactsDe: 'TETE' });
     await contact(enfant.PK_UUID, 'Tél mobile', '0611223344');
     expect(await ligne('ENFANT')).toMatchObject({
       Contacts: ['06 11 22 33 44'],

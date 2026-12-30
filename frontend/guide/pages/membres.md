@@ -30,7 +30,8 @@ et la liste **Tous les groupes** n'affiche que les membres d'un groupe.
 ### Colonnes affichées
 
 Le bouton **Colonnes** choisit les colonnes de la liste : **État**, **Téléphone / e-mail**, **Téléphone**,
-**E-mail**, **Ville**, **Rattachement** et **Groupes**. Cochez-les, réglez leur ordre avec les flèches, puis
+**E-mail**, **Ville**, **Rattachement**, **Groupes** et **Factures non payées** (nombre de factures émises non soldées
+et reste à payer, pour la fiche à qui elles sont adressées). Cochez-les, réglez leur ordre avec les flèches, puis
 **Appliquer**. Le nom reste toujours affiché, en premier. Votre choix est gardé pour la prochaine fois, pour
 vous seul ; **Colonnes par défaut** revient aux colonnes de départ
 (voir [Choisir les colonnes d'une liste](demarrer.md#choisir-les-colonnes-dune-liste)).
@@ -91,7 +92,7 @@ Pour un prospect, la fiche demande en plus :
 Un prospect n'a ni civilité, ni dates (naissance, inscription, sortie), ni licence, ni droit à l'image,
 ni assurance, ni certificat médical, ni onglet **Activités**. Il n'est « Associé à » aucune autre fiche
 (une fiche qui devient prospect perd ce rattachement), mais il peut avoir un **Payeur** : c'est le « Facturation à »
-des membres. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
+des membres. Le payeur d'un prospect est toujours **un autre prospect**, jamais un membre. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
 
 ### La photo
 
@@ -110,6 +111,10 @@ Deux zones relient une fiche à une autre :
 
 Par défaut, une fiche est rattachée à elle-même. On se rattache toujours à la **tête** du groupe :
 une fiche à laquelle d'autres sont déjà rattachées ne peut pas, elle-même, être rattachée ailleurs.
+
+Une fiche **sans téléphone ni e-mail** reprend ceux de la personne **Associé à** ; à défaut, ceux de la personne
+de **Facturation à** (ou du **Payeur**). La liste, l'impression, l'export, l'e-mail aux membres et la convocation
+l'indiquent par « contact de … ».
 
 ## Coordonnées : adresses et contacts
 
@@ -174,7 +179,7 @@ sans groupe coché, c'est la liste affichée) :
 
 1. Vérifiez les destinataires : seuls ceux qui ont une adresse e-mail sont proposés ; les autres sont nommés
    dans un bandeau au-dessus de la liste, pour les joindre autrement.
-   Sans adresse propre, l'adresse de la personne de **Facturation à** (ou du **Payeur**) est utilisée.
+   Sans adresse propre, l'adresse de la personne **Associé à** est utilisée, à défaut celle de **Facturation à** (ou du **Payeur**).
 2. Saisissez l'**Objet** et le **Texte**. Le texte proposé est la lettre type **Information générale**
    (Paramètres, Lettres types), sinon « Bonjour, » et la signature ; **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout).
 3. Cliquez sur **Envoyer**.
@@ -198,7 +203,7 @@ Le bouton **Imprimer** propose :
 | Choix | Résultat |
 |---|---|
 | **Liste des membres** | Liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à l'image. |
-| **Liste avec colonnes au choix…** | Vous cochez les colonnes (28 au choix, dont **Groupes**) et les ordonnez avec les flèches, puis **Imprimer** ou **Exporter**. Votre choix est gardé pour la prochaine fois. |
+| **Liste avec colonnes au choix…** | Vous cochez les colonnes (29 au choix, dont **Groupes** et **Factures non payées**) et les ordonnez avec les flèches, puis **Imprimer** ou **Exporter**. Votre choix est gardé pour la prochaine fois. |
 | **Annuaire avec photos** | Une carte par personne, deux par ligne. |
 | **Étiquettes d'adresses…** | Planches d'étiquettes autocollantes (voir ci-dessous). |
 

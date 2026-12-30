@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 28/12/2026, version publiée 0.9.9)
+# Simply Asso Web — passation (état au 30/12/2026, version publiée 0.9.13)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -128,6 +128,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   toute trace ou envoi), `copieProposee` (renvoyée par chaque préparation : `CopieAssociation`, `EmailAssociation`). Série : Cci sur le premier message parti (retentée
   tant qu'aucun n'est parti) ; envoi groupé des reçus : une copie par reçu (PDF différents). Jamais pour le code de mot de passe oublié ni l'essai. La copie n'est pas notée
   dans `Destinataires`. Tests : `test/envois.e2e-spec.ts`, `test/publipostage.e2e-spec.ts` ; parcours `envois.mjs` (RCPT du faux serveur).
+  **Depuis la 0.9.13** : plus de case pour l'e-mail aux membres et la convocation (l'association y est toujours le destinataire « À », voir « Évolutions du 30/12/2026 ») ;
+  la case reste pour les factures, devis, reçus et la commande de licence.
 - Reprise 4D : reporter le compte principal de la fiche Configuration dans cette fiche.
 
 ## Module Paramètres (fait, `src/parametres`)
@@ -306,7 +308,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   groupe) ; `GET /publipostage` (destinataires avec l'adresse, la leur sinon celle du « Facturation à » ; historique : 50 derniers messages sans membre ni fiche d'origine, ceux
   de 4D compris), `GET /publipostage/etat`, `GET /publipostage/:id` (texte et destinataires, pour le relire ou le reprendre), `POST /publipostage` (multipart comme la convocation :
   `Objet`, `Texte`, `Membres` retenus, pièces « pieces » 10 fichiers et 10 Mo, en mémoire seulement ; 202), `POST /publipostage/arret` (permis en lecture seule). Écarts avec 4D :
-  **un message par adresse** au lieu d'un seul en copie cachée, pas de brouillon enregistré, pièces jointes non gardées. **Moteur commun avec la convocation**
+  ~~un message par adresse~~ (**depuis la 0.9.13 : lots de 50 en Cci**, voir « Évolutions du 30/12/2026 »), pas de brouillon enregistré, pièces jointes non gardées. **Moteur commun avec la convocation**
   (`messagerie/envoi-serie.service.ts`, `envoi-serie.regles.ts`) : **un seul envoi en série à la fois**, convocation et publipostage confondus (même rythme pour le serveur SMTP).
   Écran : bouton « E-mail » de la liste des membres (`membre/Publipostage.tsx`), texte proposé « Bonjour, … Cordialement, <association> », historique avec « Voir » et « Reprendre
   l'objet et le texte ». Tests : `test/publipostage.e2e-spec.ts` (convocation inchangée : `test/convocation.e2e-spec.ts`) ; parcours `groupes.mjs`.
@@ -1024,13 +1026,46 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
+## Évolutions du 30/12/2026 (0.9.12 et 0.9.13, demandes de l'utilisateur)
+- **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
+  `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
+- **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
+  ordre à l'écran : Devis, Conditions devis, Facture, Reçu fiscal, Information générale.
+- **Envois** : les membres sans adresse e-mail ne sont plus proposés (e-mail aux membres, convocation ; reçus fiscaux inchangés).
+- **Envoi groupé** (e-mail aux membres, convocation) : lots de **50 adresses en Cci** (`ADRESSES_PAR_MESSAGE`, `grouperEnLots`, `envoi-serie.regles.ts`), « À » = adresse de
+  l'association (`adresseAssociationExigee` : 400 sans adresse ; l'écran prévient et grise Envoyer, affiche le nombre de messages). `CopieAssociation` retiré de ces deux envois.
+- **Groupes dans l'e-mail aux membres** : choix d'un ou plusieurs groupes (`groupes` = ids séparés par des virgules ; union des groupes, filtre de la liste ignoré).
+- **Corrections de la caisse** : option dans Paramètres, **Contrôle des sceaux** (fiche XData `CORRECTIONS`, `GET/PUT /parametres/corrections`, PUT administrateur) ; droit
+  par utilisateur (`XUtilisateurs.Corrections`, migration `20261230100000_utilisateurs_corrections`, donné par un administrateur) ; `CaisseService.exigerDroitCorrection` (403)
+  sur modification, inversion et retrait ; écran : `usePeutCorrigerCaisse` masque Modifier, Inverser, Retirer.
+- **Verrou des fiches** (`src/verrous`, migration `20261230110000_verrous`, table `XVerrous` dans `TABLES_SESSIONS` et `MIGRATIONS_AJOUT_SEUL`) : fiche ouverte par un autre
+  = consultation seule, bandeau « Recharger » et « Forcer » (administrateurs) ; verrou de 2 min renouvelé toutes les 30 s par l'onglet (en-tête `X-Onglet`, `api.ts`), libéré à
+  la fermeture. Serveur : `@Verrouillee(table)` (`VerrouGuard`) sur les routes qui modifient Membres (et participations du membre), Factures (règlements, reçu de cotisation),
+  Devis, Dons, Activites, Bureau ; 409 « Fiche en cours de modification par X ». Écran : `useFicheVerrouillee` (`frontend/src/verrou.tsx`) dans les fenêtres. Impression et PDF
+  restent possibles ; fenêtre Participants d'une activité non verrouillée (voulu). Piège antd : `disabled={false}` passe outre `ConfigProvider componentDisabled` (écrire `cond || undefined`).
+  Tests : `test/membres.e2e-spec.ts` ; parcours `verrou.mjs`.
+- **Colonnes affichées** de toutes les listes (membres, factures, devis, activités, caisse, dons, bureau, utilisateurs) : bouton **Colonnes**, `useColonnesEcran`
+  (`ChoixColonnes.tsx`), choix par utilisateur dans `/preferences/colonnes/ecran…` ; première colonne et actions toujours affichées, colonnes `fixe` (description de la caisse,
+  reçu fiscal des dons) déplaçables mais pas masquables ; totaux de la caisse alignés sur les colonnes choisies. Membres : colonnes Téléphone, E-mail, **Groupes** (aussi à
+  l'impression et l'export). L'ancien bouton « Colonnes au choix » s'appelle « Imprimer ou exporter au choix… ». Parcours `groupes.mjs`, `colonnes.mjs`.
+- **Après la 0.9.13** (30/12/2026, décisions de l'utilisateur) :
+  - **payeur d'un prospect = un autre prospect**, jamais un membre (`resoudreLiens(…, prospect)` : 400 ; aussi quand un membre devient prospect en gardant un membre
+    pour payeur ; fiche : seuls les prospects proposés, règle de validation) ; les données existantes ne sont pas corrigées (refus au prochain enregistrement) ;
+  - **contacts repris** faute de contact propre : ceux de l'**« Associé à »**, sinon du « Facturation à » (avant : Facturation à seulement) — liste, détails
+    (impression, export), e-mail aux membres et convocation (`sourceContacts` dans `membres.service.ts`, `emailEnvoi` dans `membres.regles.ts`) ; adresses inchangées
+    (toujours celles du « Facturation à ») ;
+  - colonne **Factures non payées** (« 2 factures, 120,00 € ») : `Impayes` `{ Nombre, Reste }` de `GET /membres` et `/membres/details` (factures émises ou payées
+    en partie, hors avoirs, dont la fiche est le payeur ; `resteCentimes`) ; au choix à l'écran et à l'impression ou l'export.
+- Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
+- Défaut connu, non corrigé : la liste des devis déborde de 45 px sur un écran de 390 px.
+
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
 2. ~~Connexion + déconnexion après inactivité~~
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.9 le 27/12/2026 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.13 le 30/12/2026 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1040,10 +1075,9 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 28/12/2026) : tout est commité et poussé (main = origin/main), dernière image 0.9.9 (étiquette `v0.9.9` poussée), zip du site
-   `dist/guide-simply-asso-web-0.9.9.zip` (15 pages, page Installation et fichiers compose à télécharger) **déposé sur le site de QualiSoft et essayé par l'utilisateur**
-   (téléchargements aux bons noms). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
-   Rien n'est en cours de développement : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
+   **Reprise de la discussion** (état du 30/12/2026) : tout est commité et poussé (main = origin/main), dernière image 0.9.13 (étiquette `v0.9.13` poussée), zip du site
+   `dist/guide-simply-asso-web-0.9.13.zip` (15 pages) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   Rien n'est en cours de développement (évolutions du 30/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
    Envoi sur GitHub : seulement quand l'utilisateur dit « pousse » (le contrôle automatique bloque sinon) ; étiquettes : demander à chaque fois.

@@ -7,7 +7,11 @@ import {
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { STATUT_EMISE, TYPE_AVOIR } from '../factures/factures.regles';
-import { STATUT_PARTIEL } from '../factures/reglements.regles';
+import {
+  CHAMPS_DEDUITE,
+  resteCentimes,
+  STATUT_PARTIEL,
+} from '../factures/reglements.regles';
 import {
   problemeNumTVA,
   sirenValide,
@@ -59,6 +63,59 @@ const CHAMPS_NOM = {
   Prenom: true,
   Entreprise: true,
 } satisfies Prisma.MembresSelect;
+
+/** Factures émises non soldées dont le membre est le payeur (même règle que le filtre « Factures non payées »). */
+const CHAMPS_IMPAYES = {
+  allFactures: {
+    where: {
+      Statut: { in: [STATUT_EMISE, STATUT_PARTIEL] },
+      Type: { not: TYPE_AVOIR },
+    },
+    select: {
+      Statut: true,
+      Type: true,
+      TotalHT: true,
+      TotalTVA: true,
+      RemiseCalculee: true,
+      Acompte: true,
+      allReglements: { select: { Montant: true } },
+      allAcomptesDeduits: { select: CHAMPS_DEDUITE },
+    },
+  },
+} satisfies Prisma.MembresSelect;
+
+/** Nombre et reste à payer des factures non soldées ; null s'il n'y en a pas. */
+function impayes(
+  factures: Prisma.MembresGetPayload<{
+    select: typeof CHAMPS_IMPAYES;
+  }>['allFactures'],
+): Impayes | null {
+  if (!factures.length) return null;
+  const centimes = factures.reduce(
+    (total, f) => total + resteCentimes({ ...f, oneOrigine: null }),
+    0,
+  );
+  return { Nombre: factures.length, Reste: centimes / 100 };
+}
+
+/**
+ * Contacts d'une fiche ; faute de contact propre, ceux de son « Associé à », sinon de son « Facturation à »
+ * (décision du 30/12/2026). `de` : fiche dont les contacts sont empruntés.
+ */
+function sourceContacts<C, M extends { PK_UUID: string; allContacts: C[] }>(
+  id: string,
+  propres: C[],
+  liens: (M | null)[],
+  utile: (contacts: C[]) => boolean,
+): { contacts: C[]; de: M | null } {
+  if (utile(propres)) return { contacts: propres, de: null };
+  for (const lien of liens) {
+    if (lien && lien.PK_UUID !== id && utile(lien.allContacts)) {
+      return { contacts: lien.allContacts, de: lien };
+    }
+  }
+  return { contacts: propres, de: null };
+}
 
 /** Groupes du membre, pour la colonne Groupes de la liste, de l'impression et de l'export. */
 const CHAMPS_GROUPES = {
@@ -137,13 +194,20 @@ type DatesEnTexte<T> = {
   [K in keyof T]: Date extends T[K] ? string | null : T[K];
 };
 
+/** Factures non soldées du payeur. */
+export interface Impayes {
+  Nombre: number;
+  /** Reste à payer, en euros. */
+  Reste: number;
+}
+
 export type MembreListe = DatesEnTexte<
   Prisma.MembresGetPayload<{ select: typeof CHAMPS_LISTE }>
 > & {
   NomComplet: string;
   /** Téléphone principal, puis e-mail principal. */
   Contacts: string[];
-  /** Nom du membre « Facturation à » si les contacts sont les siens, faute de contact propre. */
+  /** Faute de contact propre : nom de l'« Associé à », sinon du « Facturation à », dont les contacts sont repris. */
   ContactsDe: string | null;
   /** Téléphone et e-mail principaux, pris comme `Contacts` (colonnes séparées de la liste). */
   Telephone: string | null;
@@ -152,6 +216,8 @@ export type MembreListe = DatesEnTexte<
   Ville: string | null;
   /** Noms des groupes du membre, dans l'ordre alphabétique. */
   Groupes: string[];
+  /** Factures non soldées dont la fiche est le payeur ; null s'il n'y en a pas. */
+  Impayes: Impayes | null;
   /** Nom du membre de rattachement, ou null s'il n'est rattaché qu'à lui-même. */
   FactureA: string | null;
   AssocieA: string | null;
@@ -167,13 +233,15 @@ export type MembreDetail = DatesEnTexte<
     Adresse,
     'Adresse1' | 'Adresse2' | 'CP' | 'Ville' | 'Pays'
   > | null;
-  /** Tous les contacts, principaux d'abord ; à défaut, ceux du membre « Facturation à ». */
+  /** Tous les contacts, principaux d'abord ; à défaut, ceux de l'« Associé à », sinon du « Facturation à ». */
   Contacts: Pick<Contact, 'Nature' | 'Coordonnee' | 'Principal'>[];
   ContactsDe: string | null;
   FactureA: string | null;
   AssocieA: string | null;
   /** Noms des groupes du membre, dans l'ordre alphabétique. */
   Groupes: string[];
+  /** Factures non soldées dont la fiche est le payeur ; null s'il n'y en a pas. */
+  Impayes: Impayes | null;
 };
 
 interface Lien {
@@ -242,8 +310,11 @@ export class MembresService {
         ...CHAMPS_LISTE,
         ...CHAMPS_JOINDRE,
         ...CHAMPS_GROUPES,
+        ...CHAMPS_IMPAYES,
         billTo: { select: { ...CHAMPS_NOM, ...CHAMPS_JOINDRE } },
-        FamilleToMembres: { select: CHAMPS_NOM },
+        FamilleToMembres: {
+          select: { ...CHAMPS_NOM, allContacts: CHAMPS_JOINDRE.allContacts },
+        },
       },
     });
 
@@ -252,27 +323,28 @@ export class MembresService {
         allContacts,
         allAdresses,
         allMembres,
+        allFactures,
         billTo,
         FamilleToMembres,
         ...ligne
       }) => {
         const FactureA = nomAutre(billTo, ligne.PK_UUID);
-        const contacts = coordonnees(allContacts);
-        const empruntes = contacts.length
-          ? []
-          : coordonnees(billTo?.allContacts ?? []);
-        const source = contacts.length
-          ? allContacts
-          : (billTo?.allContacts ?? []);
+        const source = sourceContacts(
+          ligne.PK_UUID,
+          allContacts,
+          [FamilleToMembres, billTo],
+          (c) => coordonnees(c).length > 0,
+        );
         const principal = (type: string) =>
-          source.find((c) => c.Nature.startsWith(type))?.Coordonnee ?? null;
+          source.contacts.find((c) => c.Nature.startsWith(type))?.Coordonnee ??
+          null;
 
         return {
           ...ligne,
           DateSortie: ligne.DateSortie && ecrireDate(ligne.DateSortie),
           NomComplet: nomComplet(ligne),
-          Contacts: contacts.length ? contacts : empruntes,
-          ContactsDe: empruntes.length ? FactureA : null,
+          Contacts: coordonnees(source.contacts),
+          ContactsDe: source.de && nomComplet(source.de),
           Telephone: principal('Tél'),
           Email: principal('Mail'),
           // Les adresses sont celles du membre « Facturation à »
@@ -280,6 +352,7 @@ export class MembresService {
           FactureA,
           AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
           Groupes: nomsGroupes(allMembres),
+          Impayes: impayes(allFactures),
         };
       },
     );
@@ -311,6 +384,7 @@ export class MembresService {
         ...CHAMPS_FICHE,
         Photo: true,
         ...CHAMPS_GROUPES,
+        ...CHAMPS_IMPAYES,
         allContacts: contacts,
         allAdresses: adresse,
         billTo: {
@@ -320,7 +394,7 @@ export class MembresService {
             allAdresses: adresse,
           },
         },
-        FamilleToMembres: { select: CHAMPS_NOM },
+        FamilleToMembres: { select: { ...CHAMPS_NOM, allContacts: contacts } },
       },
     });
 
@@ -331,6 +405,7 @@ export class MembresService {
         billTo,
         FamilleToMembres,
         allMembres,
+        allFactures,
         Photo,
         Notes: _notes,
         Regroupement: _regroupement,
@@ -338,7 +413,12 @@ export class MembresService {
         ...ligne
       }) => {
         const FactureA = nomAutre(billTo, ligne.PK_UUID);
-        const empruntes = allContacts.length ? [] : (billTo?.allContacts ?? []);
+        const source = sourceContacts(
+          ligne.PK_UUID,
+          allContacts,
+          [FamilleToMembres, billTo],
+          (c) => c.length > 0,
+        );
         return {
           ...ligne,
           DatedeNaissance:
@@ -350,11 +430,12 @@ export class MembresService {
           PhotoEnregistree: Photo !== null,
           // Les adresses sont celles du membre « Facturation à »
           Adresse: (billTo?.allAdresses ?? allAdresses)[0] ?? null,
-          Contacts: allContacts.length ? allContacts : empruntes,
-          ContactsDe: empruntes.length ? FactureA : null,
+          Contacts: source.contacts,
+          ContactsDe: source.de && nomComplet(source.de),
           FactureA,
           AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
           Groupes: nomsGroupes(allMembres),
+          Impayes: impayes(allFactures),
         };
       },
     );
@@ -428,7 +509,12 @@ export class MembresService {
     const champs = this.champs(dto, null);
 
     await this.prisma.$transaction(async (tx) => {
-      const liens = await this.resoudreLiens(tx, id, sansLiensProspect(dto));
+      const liens = await this.resoudreLiens(
+        tx,
+        id,
+        sansLiensProspect(dto),
+        dto.EstUnProspect ?? false,
+      );
       await tx.membres.create({
         data: {
           ...champs,
@@ -451,7 +537,16 @@ export class MembresService {
       const liens = await this.resoudreLiens(
         tx,
         id,
-        sansLiensProspect(dto, membre.EstUnProspect),
+        {
+          ...sansLiensProspect(dto, membre.EstUnProspect),
+          // Devenu prospect : le payeur gardé est contrôlé lui aussi
+          ...(dto.EstUnProspect &&
+            !membre.EstUnProspect &&
+            dto.Regroupement === undefined && {
+              Regroupement: membre.Regroupement,
+            }),
+        },
+        dto.EstUnProspect ?? membre.EstUnProspect,
       );
       const { count } = await tx.membres.updateMany({
         where: { PK_UUID: id, DateSuppression: null },
@@ -803,6 +898,8 @@ export class MembresService {
     tx: Prisma.TransactionClient,
     id: string,
     dto: Pick<ModifierMembreDto, 'Regroupement' | 'Famille'>,
+    /** Fiche de prospect : son payeur ne peut être qu'un autre prospect. */
+    prospect = false,
   ): Promise<{ Regroupement?: string; Famille?: string }> {
     const resultat: { Regroupement?: string; Famille?: string } = {};
 
@@ -833,6 +930,19 @@ export class MembresService {
       }
 
       const tete = membre[lien] ?? cible;
+
+      if (prospect && lien === 'Regroupement') {
+        const payeur = await tx.membres.findUnique({
+          where: { PK_UUID: tete },
+          select: { EstUnProspect: true },
+        });
+
+        if (!payeur?.EstUnProspect) {
+          throw new BadRequestException(
+            "Le payeur d'un prospect doit être un autre prospect",
+          );
+        }
+      }
 
       if (tete !== id) {
         const rattaches = await tx.membres.count({
