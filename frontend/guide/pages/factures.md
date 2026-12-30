@@ -12,7 +12,7 @@ les données de la facture, lisibles par les logiciels comptables et les platefo
   **Supprimer** (brouillon seulement).
 - **Imprimer la liste** : factures et avoirs émis, dans l'ordre des numéros, avec les totaux et l'empreinte
   de contrôle (voir [Sécurité des données](securite.md#lempreinte-imprimee)). Les numéros absents sont signalés.
-- **Exporter la liste** (CSV), **Colonnes au choix** (impression ou export des colonnes choisies, montants totalisés),
+- **Exporter la liste** (CSV), **Imprimer ou exporter au choix…** (impression ou export des colonnes choisies, montants totalisés),
   **Graphique** (facturé, payé et reste par saison ; facturé par activité).
 
 ![Liste des factures avec les totaux](images/factures-liste.png)

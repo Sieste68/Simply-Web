@@ -15,6 +15,7 @@ import {
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { ICONES } from '../icones';
+import { useColonnesEcran, type ColonneEcran } from '../ChoixColonnes';
 import { appeler, messageErreur } from '../api';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import type { Utilisateur } from '../types';
@@ -68,21 +69,59 @@ export function ListeUtilisateurs({
     await charger();
   };
 
+  /** Colonnes au choix ; la première colonne et les actions restent affichées. */
+  const catalogue: ColonneEcran<Utilisateur>[] = [
+    {
+      cle: 'Nom',
+      titre: 'Nom',
+      colonne: { dataIndex: 'Nom' },
+    },
+    {
+      cle: 'Prenom',
+      titre: 'Prénom',
+      colonne: { dataIndex: 'Prenom' },
+    },
+    {
+      cle: 'Email',
+      titre: 'Adresse e-mail',
+      colonne: { dataIndex: 'Email' },
+    },
+    {
+      cle: 'Role',
+      titre: 'Rôle',
+      colonne: {
+        width: 150,
+        render: (_, u) => (
+          <>
+            {u.Administrateur && <Tag color="blue">Administrateur</Tag>}
+            {u.Corrections && !u.Administrateur && (
+              <Tag>Corrections caisse</Tag>
+            )}
+          </>
+        ),
+      },
+    },
+  ];
+  const ecran = useColonnesEcran('ecranUtilisateurs', catalogue);
+
   return (
     <Card>
       <Flex align="center" justify="space-between" gap={16} wrap>
         <Typography.Title level={1} style={{ fontSize: 24, margin: 0 }}>
           Utilisateurs
         </Typography.Title>
-        {administrateur && (
-          <Button
-            type="primary"
-            icon={ICONES.ajouter}
-            onClick={() => setCreation(true)}
-          >
-            Nouvel utilisateur
-          </Button>
-        )}
+        <Flex gap={8} wrap>
+          {ecran.bouton}
+          {administrateur && (
+            <Button
+              type="primary"
+              icon={ICONES.ajouter}
+              onClick={() => setCreation(true)}
+            >
+              Nouvel utilisateur
+            </Button>
+          )}
+        </Flex>
       </Flex>
       <Typography.Paragraph type="secondary" style={{ marginBlock: 16 }}>
         Personnes qui peuvent se connecter à l'application. Un utilisateur n'est
@@ -108,21 +147,7 @@ export function ListeUtilisateurs({
         pagination={false}
         columns={[
           { title: 'Initiales', dataIndex: 'Initiales', width: 120 },
-          { title: 'Nom', dataIndex: 'Nom' },
-          { title: 'Prénom', dataIndex: 'Prenom' },
-          { title: 'Adresse e-mail', dataIndex: 'Email' },
-          {
-            title: 'Rôle',
-            width: 150,
-            render: (_, u) => (
-              <>
-                {u.Administrateur && <Tag color="blue">Administrateur</Tag>}
-                {u.Corrections && !u.Administrateur && (
-                  <Tag>Corrections caisse</Tag>
-                )}
-              </>
-            ),
-          },
+          ...ecran.colonnes,
           {
             title: 'Actions',
             align: 'right',
@@ -260,6 +285,7 @@ export function ListeUtilisateurs({
           )}
         </FenetreSaisie>
       )}
+      {ecran.fenetre}
     </Card>
   );
 }

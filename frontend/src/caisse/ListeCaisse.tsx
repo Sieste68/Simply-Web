@@ -17,7 +17,11 @@ import type { Key } from 'react';
 import { appeler, messageErreur } from '../api';
 import { useAdministrateur, usePeutCorrigerCaisse } from '../connecte';
 import { adresseAide } from '../guide';
-import { ChoixColonnes } from '../ChoixColonnes';
+import {
+  ChoixColonnes,
+  useColonnesEcran,
+  type ColonneEcran,
+} from '../ChoixColonnes';
 import {
   type Colonne,
   colonneMontant,
@@ -62,6 +66,13 @@ const valeur = (m: Mouvement, champ: Champ) =>
 /** Somme en centimes : pas d'écart d'arrondi. */
 const somme = (mouvements: Mouvement[], champ: Champ) =>
   mouvements.reduce((s, m) => s + Math.round(valeur(m, champ) * 100), 0) / 100;
+
+/** Colonnes totalisées en bas de la liste. */
+const TOTAUX: Record<string, Champ | undefined> = {
+  HT: 'MontantHT',
+  TVA: 'MontantTVA',
+  TTC: 'MontantTTC',
+};
 
 const nature = (m: Mouvement) =>
   m.Annulation === 'inverse'
@@ -164,12 +175,94 @@ export function ListeCaisse() {
   const recettes = lignes.filter((m) => m.Recette);
   const depenses = lignes.filter((m) => !m.Recette);
 
-  const montant = (champ: Champ, title: string) => ({
-    title,
+  const montant = (champ: Champ): ColonneEcran<Mouvement>['colonne'] => ({
     align: 'right' as const,
     width: 100,
     render: (_: unknown, m: Mouvement) => formaterEuros(valeur(m, champ)),
   });
+
+  /** Colonnes au choix ; la date et les actions restent affichées, la description aussi (justificatifs). */
+  const catalogue: ColonneEcran<Mouvement>[] = [
+    {
+      cle: 'Sens',
+      titre: 'Sens',
+      colonne: {
+        width: 140,
+        render: (_, m) => (
+          <>
+            <Tag
+              color={
+                m.Annulation === 'inverse'
+                  ? 'default'
+                  : !m.Recette
+                    ? 'red'
+                    : m.MontantTTC < 0
+                      ? 'orange'
+                      : 'green'
+              }
+            >
+              {nature(m)}
+            </Tag>
+            {m.Verifie && (
+              <div title={`Vérifié le ${dateFr(m.DateVerification)}`}>
+                <Typography.Text type="secondary">
+                  {m.Annulation === 'annule' ? 'Annulé' : 'Vérifié'}
+                </Typography.Text>
+              </div>
+            )}
+          </>
+        ),
+      },
+    },
+    {
+      cle: 'Description',
+      titre: 'Description',
+      fixe: true,
+      colonne: {
+        render: (_, m) => (
+          <>
+            <div>{m.Description}</div>
+            <Typography.Text type="secondary">
+              {[
+                // Déjà dans la description d'un règlement
+                !m.Facture &&
+                  [m.TypePaiement, m.NumeroCheque].filter(Boolean).join(' '),
+                m.PieceNumero && `Pièce ${m.PieceNumero}`,
+                m.CotisationSociale && 'Soumis à cotisation',
+              ]
+                .filter(Boolean)
+                .join(' - ')}
+            </Typography.Text>
+            <div>
+              <Button
+                type="link"
+                size="small"
+                icon={ICONES.joindre}
+                style={{ paddingInline: 0 }}
+                aria-label={`Justificatifs de ${m.Description} : ${m.NbJustificatifs}`}
+                onClick={() =>
+                  setFenetre({ genre: 'justificatifs', mouvement: m })
+                }
+              >
+                {m.NbJustificatifs === 0
+                  ? 'Joindre un justificatif'
+                  : `${m.NbJustificatifs} justificatif${m.NbJustificatifs > 1 ? 's' : ''}`}
+              </Button>
+            </div>
+          </>
+        ),
+      },
+    },
+    {
+      cle: 'Imputation',
+      titre: 'Imputation',
+      colonne: { width: 110, dataIndex: 'CodeImputation' },
+    },
+    { cle: 'HT', titre: 'HT', colonne: montant('MontantHT') },
+    { cle: 'TVA', titre: 'TVA', colonne: montant('MontantTVA') },
+    { cle: 'TTC', titre: 'TTC', colonne: montant('MontantTTC') },
+  ];
+  const ecran = useColonnesEcran('ecranCaisse', catalogue);
 
   return (
     <Card>
@@ -178,6 +271,7 @@ export function ListeCaisse() {
           Caisse
         </Typography.Title>
         <Flex gap={8} wrap>
+          {ecran.bouton}
           <Button
             icon={ICONES.graphique}
             onClick={() => setFenetre({ genre: 'graphique' })}
@@ -219,7 +313,7 @@ export function ListeCaisse() {
             disabled={chargement || !lignes.length}
             onClick={() => setColonnes(true)}
           >
-            Colonnes au choix
+            Imprimer ou exporter au choix…
           </Button>
           <Button
             icon={ICONES.present}
@@ -346,75 +440,7 @@ export function ListeCaisse() {
             width: 105,
             render: (_, m) => dateFr(m.DateEmission),
           },
-          {
-            title: 'Sens',
-            width: 140,
-            render: (_, m) => (
-              <>
-                <Tag
-                  color={
-                    m.Annulation === 'inverse'
-                      ? 'default'
-                      : !m.Recette
-                        ? 'red'
-                        : m.MontantTTC < 0
-                          ? 'orange'
-                          : 'green'
-                  }
-                >
-                  {nature(m)}
-                </Tag>
-                {m.Verifie && (
-                  <div title={`Vérifié le ${dateFr(m.DateVerification)}`}>
-                    <Typography.Text type="secondary">
-                      {m.Annulation === 'annule' ? 'Annulé' : 'Vérifié'}
-                    </Typography.Text>
-                  </div>
-                )}
-              </>
-            ),
-          },
-          {
-            title: 'Description',
-            render: (_, m) => (
-              <>
-                <div>{m.Description}</div>
-                <Typography.Text type="secondary">
-                  {[
-                    // Déjà dans la description d'un règlement
-                    !m.Facture &&
-                      [m.TypePaiement, m.NumeroCheque]
-                        .filter(Boolean)
-                        .join(' '),
-                    m.PieceNumero && `Pièce ${m.PieceNumero}`,
-                    m.CotisationSociale && 'Soumis à cotisation',
-                  ]
-                    .filter(Boolean)
-                    .join(' - ')}
-                </Typography.Text>
-                <div>
-                  <Button
-                    type="link"
-                    size="small"
-                    icon={ICONES.joindre}
-                    style={{ paddingInline: 0 }}
-                    aria-label={`Justificatifs de ${m.Description} : ${m.NbJustificatifs}`}
-                    onClick={() =>
-                      setFenetre({ genre: 'justificatifs', mouvement: m })
-                    }
-                  >
-                    {m.NbJustificatifs === 0
-                      ? 'Joindre un justificatif'
-                      : `${m.NbJustificatifs} justificatif${m.NbJustificatifs > 1 ? 's' : ''}`}
-                  </Button>
-                </div>
-              </>
-            ),
-          },
-          { title: 'Imputation', width: 110, dataIndex: 'CodeImputation' },
-          montant('MontantHT', 'HT'),
-          montant('MontantTVA', 'TVA'),
-          montant('MontantTTC', 'TTC'),
+          ...ecran.colonnes,
           {
             title: 'Actions',
             align: 'right',
@@ -431,17 +457,21 @@ export function ListeCaisse() {
         summary={() =>
           lignes.length > 1 && (
             <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={5}>
+              {/* Case à cocher et date ; puis une case par colonne choisie */}
+              <Table.Summary.Cell index={0} colSpan={2}>
                 <strong>Résultat de la liste</strong>
               </Table.Summary.Cell>
-              {(['MontantHT', 'MontantTVA', 'MontantTTC'] as const).map(
-                (champ, i) => (
-                  <Table.Summary.Cell key={champ} index={i + 1} align="right">
-                    <strong>{formaterEuros(somme(lignes, champ))}</strong>
+              {ecran.cles.map((cle, i) => {
+                const champ = TOTAUX[cle];
+                return (
+                  <Table.Summary.Cell key={cle} index={i + 1} align="right">
+                    {champ && (
+                      <strong>{formaterEuros(somme(lignes, champ))}</strong>
+                    )}
                   </Table.Summary.Cell>
-                ),
-              )}
-              <Table.Summary.Cell index={4} />
+                );
+              })}
+              <Table.Summary.Cell index={ecran.cles.length + 1} />
             </Table.Summary.Row>
           )
         }
@@ -564,6 +594,7 @@ export function ListeCaisse() {
           }
         />
       )}
+      {ecran.fenetre}
     </Card>
   );
 }

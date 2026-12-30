@@ -97,7 +97,7 @@ par exemple le total des comptes et des espèces au premier jour d'utilisation.
 
 - **Imprimer le journal** : la liste affichée, du plus ancien au plus récent, avec les totaux et l'empreinte de contrôle
   (voir [Sécurité des données](securite.md#lempreinte-imprimee)).
-- **Exporter la liste** (CSV) et **Colonnes au choix** (impression ou export, recettes et dépenses séparées, montants totalisés).
+- **Exporter la liste** (CSV) et **Imprimer ou exporter au choix…** (impression ou export, recettes et dépenses séparées, montants totalisés).
 - **Graphique** : recettes, dépenses et résultat par saison de gestion, ou par imputation.
 
 ## Clôture d'un exercice

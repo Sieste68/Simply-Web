@@ -20,7 +20,7 @@ Une nouvelle fiche est une **prestation sans date** par défaut. Une activité s
 - Colonnes : code, description, dates, tarif, TVA, et **Inscrits / fournies** : nombre de membres inscrits
   à une activité datée, ou nombre de fois qu'une prestation a été fournie (« 3 fois »).
 - Pour chaque ligne : **Participants** (**Bénéficiaires** pour une prestation), **Modifier**, **Dupliquer**, **Supprimer**.
-- **Exporter la liste** crée un fichier CSV de la liste affichée ; **Colonnes au choix** imprime ou exporte
+- **Exporter la liste** crée un fichier CSV de la liste affichée ; **Imprimer ou exporter au choix…** imprime ou exporte
   les colonnes de votre choix (voir [Membres](membres.md#imprimer-et-exporter), même fonctionnement).
 
 ![Liste des activités et prestations](images/activites-liste.png)

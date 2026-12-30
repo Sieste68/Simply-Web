@@ -105,7 +105,13 @@ describe('Préférences de colonnes (e2e)', () => {
       'Recette',
     ]);
     expect((await lire(admin.cookie)).body.Colonnes).toEqual(['Nom', 'Ville']);
-    for (const liste of ['factures', 'activites', 'ecranMembres']) {
+    for (const liste of [
+      'factures',
+      'activites',
+      'ecranMembres',
+      'ecranCaisse',
+      'ecranUtilisateurs',
+    ]) {
       expect((await lire(admin.cookie, liste).expect(200)).body).toEqual({
         Colonnes: null,
       });

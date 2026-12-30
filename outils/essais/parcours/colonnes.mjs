@@ -16,7 +16,7 @@ const choix = page.getByRole('dialog', { name: 'Colonnes à imprimer ou exporter
 const fermer = () => choix.getByRole('button', { name: 'Fermer', exact: true }).last().click();
 /** Ouvre la fenêtre, applique les cases, puis imprime ; rend les titres et le pied du tableau imprimé. */
 const imprimerAvec = async (decocher, cocher) => {
-  await page.getByRole('button', { name: 'Colonnes au choix' }).click();
+  await page.getByRole('button', { name: 'Imprimer ou exporter au choix…' }).click();
   await choix.getByText(/colonnes? retenues?/).waitFor();
   for (const c of decocher) await choix.getByRole('checkbox', { name: new RegExp(`^(\\d+\\. )?${c}$`) }).uncheck();
   for (const c of cocher) await choix.getByRole('checkbox', { name: new RegExp(`^${c}$`) }).check();
@@ -57,7 +57,7 @@ try {
   assert.equal(r.titre, 'Liste des factures : Toutes');
   await pdf('vues/colonnes-factures.pdf');
   await fermer();
-  await page.getByRole('button', { name: 'Colonnes au choix' }).click();
+  await page.getByRole('button', { name: 'Imprimer ou exporter au choix…' }).click();
   await choix.getByText('7 colonnes retenues (paysage)').waitFor();
   let csv = await exporter();
   assert.equal(csv[0], '"Numéro";"Client";"Date";"Total HT";"TVA";"Total TTC";"Type"');
@@ -83,6 +83,28 @@ try {
   await pdf('vues/colonnes-caisse.pdf');
   await fermer();
   ok('caisse : recettes et dépenses à part, total signé');
+
+  // Caisse à l'écran : Description grisée (justificatifs), totaux sous les colonnes choisies
+  const entetes = async () => (await page.locator('.ant-table-thead th').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+  assert.deepEqual(await entetes(), ['Date', 'Sens', 'Description', 'Imputation', 'HT', 'TVA', 'TTC', 'Actions']);
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  const ecran = page.getByRole('dialog', { name: 'Colonnes affichées' });
+  const caseDe = (t) => ecran.getByRole('checkbox', { name: new RegExp(`^(\\d+\\. )?${t}$`) });
+  assert.equal(await caseDe('Description').isDisabled(), true);
+  await caseDe('HT').uncheck();
+  await caseDe('Sens').uncheck();
+  await ecran.getByRole('button', { name: 'Descendre Description' }).click();
+  await ecran.getByRole('button', { name: 'Appliquer' }).click();
+  await ecran.waitFor({ state: 'hidden' });
+  assert.deepEqual(await entetes(), ['Date', 'Imputation', 'Description', 'TVA', 'TTC', 'Actions']);
+  const pied = (await page.locator('.ant-table-summary td').allInnerTexts()).map((t) => t.replace(/[\u00a0\u202f]/g, ' ').trim());
+  assert.deepEqual(pied, ['Résultat de la liste', '', '', '0,00 €', '-39,75 €', '']);
+  await page.screenshot({ path: 'vues/colonnes-ecran-caisse.png' });
+  await page.reload();
+  await page.getByRole('menuitem', { name: 'Caisse' }).click();
+  await page.getByText('Buvette', { exact: true }).waitFor();
+  assert.deepEqual(await entetes(), ['Date', 'Imputation', 'Description', 'TVA', 'TTC', 'Actions']);
+  ok('caisse à l\'écran : colonnes choisies, description gardée, totaux alignés, choix gardé');
 
   // Choix gardés par liste
   const prefs = await Promise.all(['factures', 'activites', 'caisse', 'membres'].map((l) => api('GET', `/preferences/colonnes/${l}`)));

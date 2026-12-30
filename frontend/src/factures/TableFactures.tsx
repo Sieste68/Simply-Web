@@ -1,4 +1,6 @@
 import { App, Button, Table, Typography } from 'antd';
+import type { ColumnType } from 'antd/es/table';
+import type { ColonneEcran } from '../ChoixColonnes';
 import { useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { dateFr } from '../dates';
@@ -28,6 +30,17 @@ export const totalFactures = (factures: FactureListe[], champ: Champ) =>
     .filter((f) => champ !== 'Reste' || f.Statut >= STATUT_EMISE)
     .reduce((s, f) => s + Math.round(valeur(f, champ) * 100), 0) / 100;
 
+/** Colonnes au choix de l'écran Factures ; le numéro et les actions restent affichés. */
+export const COLONNES_ECRAN_FACTURES: ColonneEcran<FactureListe>[] = [
+  { cle: 'Client', titre: 'Client' },
+  { cle: 'Date', titre: 'Date' },
+  { cle: 'Etat', titre: 'État' },
+  { cle: 'HT', titre: 'HT' },
+  { cle: 'TVA', titre: 'TVA' },
+  { cle: 'TTC', titre: 'TTC' },
+  { cle: 'Reste', titre: 'Reste à payer' },
+];
+
 /** Liste de factures, avec leurs totaux : écran Factures et fiche du membre. */
 export function TableFactures({
   factures,
@@ -35,6 +48,7 @@ export function TableFactures({
   sansClient = false,
   totalEnBas = true,
   vide,
+  cles,
   surOuverture,
   surChangement,
 }: {
@@ -44,6 +58,8 @@ export function TableFactures({
   /** Faux : les totaux sont affichés au-dessus, par l'écran. */
   totalEnBas?: boolean;
   vide: string;
+  /** Colonnes choisies (`COLONNES_ECRAN_FACTURES`), dans leur ordre ; à défaut, toutes. */
+  cles?: string[];
   surOuverture: (id: string) => void;
   surChangement: () => void;
 }) {
@@ -70,12 +86,55 @@ export function TableFactures({
       },
     });
 
-  const montant = (champ: Champ, title: string) => ({
+  const montant = (champ: Champ, title: string): ColumnType<FactureListe> => ({
     title,
     align: 'right' as const,
     width: 105,
     render: (_: unknown, f: FactureListe) => formaterEuros(valeur(f, champ)),
   });
+
+  /** Colonnes au choix, par clé. */
+  const choix: Record<string, ColumnType<FactureListe>> = {
+    Client: {
+      title: 'Client',
+      render: (_, f) =>
+        f.NomClient || (
+          <Typography.Text type="secondary">Client supprimé</Typography.Text>
+        ),
+    },
+    Date: {
+      title: 'Date',
+      width: 110,
+      render: (_, f) => dateFr(f.DateEmission),
+    },
+    Etat: {
+      title: 'État',
+      width: 130,
+      render: (_, f) => (
+        <>
+          <Statut statut={f.Statut} type={f.Type} />
+          {f.Type !== 380 && <div>{TYPES[f.Type]}</div>}
+        </>
+      ),
+    },
+    HT: montant('HT', 'HT'),
+    TVA: montant('TVA', 'TVA'),
+    TTC: montant('TTC', 'TTC'),
+    Reste: {
+      title: 'Reste à payer',
+      align: 'right',
+      width: 115,
+      render: (_, f) =>
+        f.Statut < STATUT_EMISE ? '-' : formaterEuros(valeur(f, 'Reste')),
+    },
+  };
+  // Fiche du membre, plus étroite : HT et TVA se lisent dans la facture
+  const ordre = (
+    cles ??
+    (sansClient
+      ? ['Date', 'Etat', 'TTC', 'Reste']
+      : COLONNES_ECRAN_FACTURES.map((c) => c.cle))
+  ).filter((cle) => choix[cle]);
 
   return (
     <>
@@ -104,44 +163,7 @@ export function TableFactures({
                 f.IDFacture
               ),
           },
-          ...(sansClient
-            ? []
-            : [
-                {
-                  title: 'Client',
-                  render: (_: unknown, f: FactureListe) =>
-                    f.NomClient || (
-                      <Typography.Text type="secondary">
-                        Client supprimé
-                      </Typography.Text>
-                    ),
-                },
-              ]),
-          {
-            title: 'Date',
-            width: 110,
-            render: (_, f) => dateFr(f.DateEmission),
-          },
-          {
-            title: 'État',
-            width: 130,
-            render: (_, f) => (
-              <>
-                <Statut statut={f.Statut} type={f.Type} />
-                {f.Type !== 380 && <div>{TYPES[f.Type]}</div>}
-              </>
-            ),
-          },
-          // Fiche du membre, plus étroite : HT et TVA se lisent dans la facture
-          ...(sansClient ? [] : [montant('HT', 'HT'), montant('TVA', 'TVA')]),
-          montant('TTC', 'TTC'),
-          {
-            title: 'Reste à payer',
-            align: 'right',
-            width: 115,
-            render: (_, f) =>
-              f.Statut < STATUT_EMISE ? '-' : formaterEuros(valeur(f, 'Reste')),
-          },
+          ...ordre.map((cle) => ({ ...choix[cle], key: cle })),
           {
             title: 'Actions',
             align: 'right',

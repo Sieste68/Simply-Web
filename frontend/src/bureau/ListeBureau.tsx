@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
+import { useColonnesEcran, type ColonneEcran } from '../ChoixColonnes';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
 import { EtatDeclaration } from './EtatDeclaration';
 import { FicheMandatFenetre } from './FicheMandat';
@@ -77,6 +78,41 @@ export function ListeBureau() {
       },
     });
 
+  /** Colonnes au choix ; la première colonne et les actions restent affichées. */
+  const catalogue: ColonneEcran<Mandat>[] = [
+    {
+      cle: 'Declaration',
+      titre: 'Déclaration',
+      colonne: {
+        render: (_, m) => <EtatDeclaration mandat={m} />,
+      },
+    },
+    {
+      cle: 'AG',
+      titre: 'AG',
+      colonne: {
+        dataIndex: 'DateAG',
+        width: 120,
+        render: (d: string | null) => dateFr(d),
+      },
+    },
+    {
+      cle: 'Description',
+      titre: 'Description',
+      colonne: { dataIndex: 'Description' },
+    },
+    {
+      cle: 'Personnes',
+      titre: 'Personnes',
+      colonne: {
+        dataIndex: 'NbPersonnes',
+        align: 'right',
+        width: 100,
+      },
+    },
+  ];
+  const ecran = useColonnesEcran('ecranBureau', catalogue);
+
   return (
     <Card>
       <Flex align="center" justify="space-between" gap={16} wrap>
@@ -84,6 +120,7 @@ export function ListeBureau() {
           Bureau et comité de direction
         </Typography.Title>
         <Flex gap={8} wrap>
+          {ecran.bouton}
           <Button icon={ICONES.ajouter} onClick={() => setOuverte('')}>
             Mandat vide
           </Button>
@@ -161,23 +198,7 @@ export function ListeBureau() {
               </Flex>
             ),
           },
-          {
-            title: 'Déclaration',
-            render: (_, m) => <EtatDeclaration mandat={m} />,
-          },
-          {
-            title: 'AG',
-            dataIndex: 'DateAG',
-            width: 120,
-            render: (d: string | null) => dateFr(d),
-          },
-          { title: 'Description', dataIndex: 'Description' },
-          {
-            title: 'Personnes',
-            dataIndex: 'NbPersonnes',
-            align: 'right',
-            width: 100,
-          },
+          ...ecran.colonnes,
           {
             title: 'Actions',
             align: 'right',
@@ -257,6 +278,7 @@ export function ListeBureau() {
           surChangement={recharger}
         />
       )}
+      {ecran.fenetre}
     </Card>
   );
 }

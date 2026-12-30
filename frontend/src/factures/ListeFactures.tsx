@@ -28,7 +28,13 @@ import { Graphique } from './Graphique';
 import { imprimerFactures } from './ImpressionFactures';
 import type { FactureListe } from '../types';
 import { lireStatut, STATUT_EMISE, TYPES } from './statuts';
-import { TableFactures, totalFactures, valeur } from './TableFactures';
+import {
+  COLONNES_ECRAN_FACTURES,
+  TableFactures,
+  totalFactures,
+  valeur,
+} from './TableFactures';
+import { useColonnesEcran } from '../ChoixColonnes';
 import { useFactures } from './useFactures';
 
 const FILTRES = [
@@ -46,6 +52,7 @@ export function ListeFactures() {
   const [graphique, setGraphique] = useState(false);
   const [colonnes, setColonnes] = useState(false);
   const [ouverte, setOuverte] = useState<{ id?: string }>();
+  const ecran = useColonnesEcran('ecranFactures', COLONNES_ECRAN_FACTURES);
   const { factures, chargement, erreur, recharger } = useFactures({
     filtre,
     recherche,
@@ -64,6 +71,7 @@ export function ListeFactures() {
           Factures
         </Typography.Title>
         <Flex gap={8} wrap>
+          {ecran.bouton}
           <Button icon={ICONES.graphique} onClick={() => setGraphique(true)}>
             Graphique
           </Button>
@@ -90,7 +98,7 @@ export function ListeFactures() {
             disabled={chargement || !factures.length}
             onClick={() => setColonnes(true)}
           >
-            Colonnes au choix
+            Imprimer ou exporter au choix…
           </Button>
           <Button
             type="primary"
@@ -142,6 +150,7 @@ export function ListeFactures() {
         factures={factures}
         chargement={chargement}
         totalEnBas={false}
+        cles={ecran.cles}
         vide={
           recherche
             ? 'Aucun résultat pour cette recherche'
@@ -188,6 +197,7 @@ export function ListeFactures() {
           surEnregistrement={recharger}
         />
       )}
+      {ecran.fenetre}
     </Card>
   );
 }

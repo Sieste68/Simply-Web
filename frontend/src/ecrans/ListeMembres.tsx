@@ -13,7 +13,6 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useState } from 'react';
-import type { ColumnType } from 'antd/es/table';
 import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
 import type { MembreListe } from '../types';
@@ -24,7 +23,11 @@ import { ImportMembres } from '../membre/ImportMembres';
 import { BandeauAnniversaires } from '../membre/Anniversaires';
 import { FenetreGroupes, type Groupe } from '../membre/Groupes';
 import { FenetrePublipostage } from '../membre/Publipostage';
-import { ChoixColonnes, useColonnesChoisies } from '../ChoixColonnes';
+import {
+  ChoixColonnes,
+  useColonnesEcran,
+  type ColonneEcran,
+} from '../ChoixColonnes';
 import { FenetreEtiquettes } from '../membre/Etiquettes';
 import {
   COLONNES_DEFAUT,
@@ -55,11 +58,7 @@ const FILTRES = [
 ];
 
 /** Colonnes de l'écran au choix de l'utilisateur ; le nom est toujours affiché, en premier. */
-const COLONNES_ECRAN: {
-  cle: string;
-  titre: string;
-  colonne: ColumnType<MembreListe>;
-}[] = [
+const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
   {
     cle: 'Etat',
     titre: 'État',
@@ -168,11 +167,7 @@ export function ListeMembres() {
   const [publipostage, setPublipostage] = useState(false);
   const [choixColonnes, setChoixColonnes] = useState(false);
   const [etiquettes, setEtiquettes] = useState(false);
-  const [colonnesEcran, setColonnesEcran] = useColonnesChoisies(
-    'ecranMembres',
-    ECRAN_DEFAUT,
-  );
-  const [choixEcran, setChoixEcran] = useState(false);
+  const ecran = useColonnesEcran('ecranMembres', COLONNES_ECRAN, ECRAN_DEFAUT);
   const { message } = App.useApp();
 
   /** Filtre, recherche et groupe de la liste affichée, tels que le serveur les attend. */
@@ -277,13 +272,7 @@ export function ListeMembres() {
           Membres
         </Typography.Title>
         <Flex gap={8} wrap>
-          <Button
-            icon={ICONES.colonnes}
-            disabled={!colonnesEcran}
-            onClick={() => setChoixEcran(true)}
-          >
-            Colonnes
-          </Button>
+          {ecran.bouton}
           <Button icon={ICONES.graphique} onClick={() => setGraphique(true)}>
             Graphique
           </Button>
@@ -406,14 +395,7 @@ export function ListeMembres() {
               </Button>
             ),
           },
-          // Colonnes choisies, dans leur ordre (une clé inconnue est ignorée)
-          ...(colonnesEcran ?? ECRAN_DEFAUT).flatMap((cle) =>
-            COLONNES_ECRAN.filter((c) => c.cle === cle).map((c) => ({
-              ...c.colonne,
-              key: c.cle,
-              title: c.titre,
-            })),
-          ),
+          ...ecran.colonnes,
         ]}
       />
       {graphique && <Graphique surFermeture={() => setGraphique(false)} />}
@@ -437,18 +419,7 @@ export function ListeMembres() {
           surExporter={(cles) => sortir('export', cles)}
         />
       )}
-      {choixEcran && colonnesEcran && (
-        <ChoixColonnes
-          liste="ecranMembres"
-          catalogue={COLONNES_ECRAN}
-          defaut={ECRAN_DEFAUT}
-          surFermeture={() => setChoixEcran(false)}
-          surAppliquer={(cles) => {
-            setColonnesEcran(cles);
-            setChoixEcran(false);
-          }}
-        />
-      )}
+      {ecran.fenetre}
       {etiquettes && (
         <FenetreEtiquettes
           selection={selection}

@@ -129,6 +129,14 @@ Le menu en haut de l'écran donne accès aux rubriques :
   (si le module est activé ; voir [Post-it](postit.md)).
 - Le point d'interrogation, à côté, ouvre dans un nouvel onglet la page de ce guide qui décrit la rubrique affichée.
 
+### Choisir les colonnes d'une liste
+
+Chaque liste (membres, activités, devis, factures, caisse, dons, bureau, utilisateurs) a un bouton
+**Colonnes** : cochez les colonnes à afficher, réglez leur ordre avec les flèches, puis **Appliquer**.
+La première colonne (nom, numéro, code, date…) et les boutons d'action restent toujours affichés ; une colonne
+grisée dans la fenêtre porte une action et ne se masque pas, mais elle se déplace. Votre choix est gardé pour
+la prochaine fois, pour vous seul ; **Colonnes par défaut** revient aux colonnes de départ.
+
 > Quand une nouvelle version vient d'être installée pendant que le logiciel était ouvert, un avis
 > **Nouvelle version installée** apparaît en bas à gauche : cliquez sur **Recharger**.
 

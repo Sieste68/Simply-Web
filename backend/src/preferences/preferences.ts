@@ -4,8 +4,15 @@ export const LISTES_COLONNES = [
   'factures',
   'activites',
   'caisse',
-  // Colonnes affichées à l'écran (liste Membres)
+  // Colonnes affichées à l'écran
   'ecranMembres',
+  'ecranFactures',
+  'ecranDevis',
+  'ecranActivites',
+  'ecranCaisse',
+  'ecranDons',
+  'ecranBureau',
+  'ecranUtilisateurs',
 ] as const;
 export type ListeColonnes = (typeof LISTES_COLONNES)[number];
 

@@ -12,7 +12,11 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { appeler, messageErreur } from '../api';
-import { ChoixColonnes } from '../ChoixColonnes';
+import {
+  ChoixColonnes,
+  useColonnesEcran,
+  type ColonneEcran,
+} from '../ChoixColonnes';
 import {
   type Colonne,
   colonneMontant,
@@ -39,6 +43,49 @@ const FILTRES = [
 ];
 
 /** Catalogue des activités et des prestations. */
+/** Colonnes au choix de l'écran ; le code et les actions restent affichés. */
+const COLONNES_ECRAN: ColonneEcran<Activite>[] = [
+  {
+    cle: 'Description',
+    titre: 'Description',
+    colonne: { dataIndex: 'Description' },
+  },
+  {
+    cle: 'Dates',
+    titre: 'Dates',
+    colonne: {
+      width: 210,
+      render: (_, a) =>
+        a.Prestation ? <Tag color="blue">Prestation</Tag> : periode(a),
+    },
+  },
+  {
+    // Activité datée : membres inscrits ; prestation : nombre de fois fournie
+    cle: 'Inscrits',
+    titre: 'Inscrits / fournies',
+    colonne: {
+      align: 'right',
+      width: 110,
+      render: (_, a) =>
+        a.Prestation ? `${a.NbParticipations} fois` : a.NbParticipations,
+    },
+  },
+  {
+    cle: 'Tarif',
+    titre: 'Tarif',
+    colonne: {
+      align: 'right',
+      width: 120,
+      render: (_, a) => formaterEuros(a.Tarif),
+    },
+  },
+  {
+    cle: 'TVA',
+    titre: 'TVA',
+    colonne: { align: 'right', width: 130, render: (_, a) => formaterTVA(a) },
+  },
+];
+
 export function ListeActivites() {
   const { message, modal } = App.useApp();
   const [filtre, setFiltre] = useState('toutes');
@@ -52,6 +99,7 @@ export function ListeActivites() {
   const [ouverte, setOuverte] = useState<Partial<Activite>>();
   const [participants, setParticipants] = useState<Activite>();
   const [colonnes, setColonnes] = useState(false);
+  const ecran = useColonnesEcran('ecranActivites', COLONNES_ECRAN);
 
   // Recherche lancée après une courte pause dans la frappe
   useEffect(() => {
@@ -116,6 +164,7 @@ export function ListeActivites() {
           Activités et prestations
         </Typography.Title>
         <Flex gap={8} wrap>
+          {ecran.bouton}
           <Button
             icon={ICONES.exporter}
             disabled={chargement || !activites.length}
@@ -128,7 +177,7 @@ export function ListeActivites() {
             disabled={chargement || !activites.length}
             onClick={() => setColonnes(true)}
           >
-            Colonnes au choix
+            Imprimer ou exporter au choix…
           </Button>
           <Button
             type="primary"
@@ -176,33 +225,7 @@ export function ListeActivites() {
         }}
         columns={[
           { title: 'Code', dataIndex: 'Code', width: 130 },
-          { title: 'Description', dataIndex: 'Description' },
-          {
-            title: 'Dates',
-            width: 210,
-            render: (_, a) =>
-              a.Prestation ? <Tag color="blue">Prestation</Tag> : periode(a),
-          },
-          {
-            // Activité datée : membres inscrits ; prestation : nombre de fois fournie
-            title: 'Inscrits / fournies',
-            align: 'right',
-            width: 110,
-            render: (_, a) =>
-              a.Prestation ? `${a.NbParticipations} fois` : a.NbParticipations,
-          },
-          {
-            title: 'Tarif',
-            align: 'right',
-            width: 120,
-            render: (_, a) => formaterEuros(a.Tarif),
-          },
-          {
-            title: 'TVA',
-            align: 'right',
-            width: 130,
-            render: (_, a) => formaterTVA(a),
-          },
+          ...ecran.colonnes,
           {
             title: 'Actions',
             align: 'right',
@@ -302,6 +325,7 @@ export function ListeActivites() {
           }}
         />
       )}
+      {ecran.fenetre}
     </Card>
   );
 }

@@ -32,7 +32,8 @@ et la liste **Tous les groupes** n'affiche que les membres d'un groupe.
 Le bouton **Colonnes** choisit les colonnes de la liste : **État**, **Téléphone / e-mail**, **Téléphone**,
 **E-mail**, **Ville**, **Rattachement** et **Groupes**. Cochez-les, réglez leur ordre avec les flèches, puis
 **Appliquer**. Le nom reste toujours affiché, en premier. Votre choix est gardé pour la prochaine fois, pour
-vous seul ; **Colonnes par défaut** revient aux colonnes de départ.
+vous seul ; **Colonnes par défaut** revient aux colonnes de départ
+(voir [Choisir les colonnes d'une liste](demarrer.md#choisir-les-colonnes-dune-liste)).
 
 ### Anniversaires et fête du jour
 

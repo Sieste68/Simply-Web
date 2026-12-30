@@ -3,7 +3,18 @@ import { echapper, imprimer } from './impression';
 
 /** Listes dont l'utilisateur choisit les colonnes (même nom côté serveur, `/preferences/colonnes/:liste`). */
 export type ListeColonnes =
-  'membres' | 'factures' | 'activites' | 'caisse' | 'ecranMembres';
+  | 'membres'
+  | 'factures'
+  | 'activites'
+  | 'caisse'
+  | 'ecranMembres'
+  | 'ecranFactures'
+  | 'ecranDevis'
+  | 'ecranActivites'
+  | 'ecranCaisse'
+  | 'ecranDons'
+  | 'ecranBureau'
+  | 'ecranUtilisateurs';
 
 /** Colonne possible d'une liste imprimée ou exportée (ListeStandard de 4D : colonnes au choix). */
 export interface Colonne<T> {

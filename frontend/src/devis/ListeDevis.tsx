@@ -7,7 +7,8 @@ import type { DevisListe } from '../types';
 import { useListe } from '../useListe';
 import { lireStatut } from './devis';
 import { FenetreDevis } from './FenetreDevis';
-import { TableDevis } from './TableDevis';
+import { COLONNES_ECRAN_DEVIS, TableDevis } from './TableDevis';
+import { useColonnesEcran } from '../ChoixColonnes';
 
 const FILTRES = [
   { value: 'tous', label: 'Tous' },
@@ -22,6 +23,7 @@ export function ListeDevis() {
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [ouverte, setOuverte] = useState<{ id?: string }>();
+  const ecran = useColonnesEcran('ecranDevis', COLONNES_ECRAN_DEVIS);
   const { lignes, chargement, erreur, recharger } = useListe<DevisListe>(
     '/devis',
     { filtre, recherche },
@@ -40,6 +42,7 @@ export function ListeDevis() {
           Devis
         </Typography.Title>
         <Flex gap={8} wrap>
+          {ecran.bouton}
           <Button
             icon={ICONES.exporter}
             disabled={chargement || !lignes.length}
@@ -79,6 +82,7 @@ export function ListeDevis() {
       <TableDevis
         devis={lignes}
         chargement={chargement}
+        cles={ecran.cles}
         vide={
           recherche
             ? 'Aucun résultat pour cette recherche'
@@ -94,6 +98,7 @@ export function ListeDevis() {
           surEnregistrement={recharger}
         />
       )}
+      {ecran.fenetre}
     </Card>
   );
 }

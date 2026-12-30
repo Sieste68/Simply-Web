@@ -8,10 +8,88 @@ import {
   Modal,
   Typography,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import type { ColumnType } from 'antd/es/table';
+import { useEffect, useState, type ReactNode } from 'react';
 import { appeler, messageErreur } from './api';
 import type { ListeColonnes } from './colonnes';
 import { ICONES } from './icones';
+
+/** Colonne d'un écran que l'utilisateur peut masquer ou déplacer. */
+export interface ColonneEcran<T> {
+  cle: string;
+  titre: string;
+  /** Définition de la colonne ; son titre est `titre`. */
+  colonne?: ColumnType<T>;
+  /** Toujours affichée (elle porte une action) : déplaçable, pas décochable. */
+  fixe?: boolean;
+}
+
+/** Ajoute les colonnes fixes oubliées, à leur place du catalogue. */
+const avecFixes = (
+  cles: string[],
+  catalogue: { cle: string; fixe?: boolean }[],
+) => {
+  const suite = cles.filter((cle) => catalogue.some((c) => c.cle === cle));
+  catalogue.forEach((c, i) => {
+    if (!c.fixe || suite.includes(c.cle)) return;
+    // Après la colonne qui la précède dans le catalogue, si elle est retenue
+    const avant = catalogue
+      .slice(0, i)
+      .map((x) => suite.indexOf(x.cle))
+      .reduce((a, b) => Math.max(a, b), -1);
+    suite.splice(avant + 1, 0, c.cle);
+  });
+  return suite;
+};
+
+/**
+ * Colonnes au choix d'une liste à l'écran : bouton **Colonnes**, fenêtre de choix, et colonnes retenues
+ * dans leur ordre (`colonnes` : celles du catalogue qui ont une définition ; `cles` : toutes).
+ * Les colonnes fixes (nom, actions) restent hors du catalogue.
+ */
+export function useColonnesEcran<T>(
+  liste: ListeColonnes,
+  catalogue: ColonneEcran<T>[],
+  defaut: string[] = catalogue.map((c) => c.cle),
+): {
+  cles: string[];
+  colonnes: ColumnType<T>[];
+  bouton: ReactNode;
+  fenetre: ReactNode;
+} {
+  const [choisies, setChoisies] = useColonnesChoisies(liste, defaut);
+  const [ouvert, setOuvert] = useState(false);
+  const cles = avecFixes(choisies ?? defaut, catalogue);
+  return {
+    cles,
+    colonnes: cles.flatMap((cle) =>
+      catalogue
+        .filter((c) => c.cle === cle && c.colonne)
+        .map((c) => ({ ...c.colonne, key: c.cle, title: c.titre })),
+    ),
+    bouton: (
+      <Button
+        icon={ICONES.colonnes}
+        disabled={!choisies}
+        onClick={() => setOuvert(true)}
+      >
+        Colonnes
+      </Button>
+    ),
+    fenetre: ouvert && choisies && (
+      <ChoixColonnes
+        liste={liste}
+        catalogue={catalogue}
+        defaut={defaut}
+        surFermeture={() => setOuvert(false)}
+        surAppliquer={(retenues) => {
+          setChoisies(retenues);
+          setOuvert(false);
+        }}
+      />
+    ),
+  };
+}
 
 /**
  * Colonnes d'une liste lues pour l'utilisateur connecté : `null` tant qu'elles ne sont pas lues,
@@ -49,7 +127,7 @@ export function ChoixColonnes({
 }: {
   liste: ListeColonnes;
   /** Toutes les colonnes proposées, dans l'ordre de la fenêtre. */
-  catalogue: { cle: string; titre: string }[];
+  catalogue: { cle: string; titre: string; fixe?: boolean }[];
   /** Colonnes proposées tant que l'utilisateur n'a rien choisi. */
   defaut: string[];
   surFermeture: () => void;
@@ -72,10 +150,12 @@ export function ChoixColonnes({
   const [erreur, setErreur] = useState<string>();
   const [action, setAction] = useState<'imprimer' | 'exporter' | 'appliquer'>();
 
-  const appliquer = (retenues: string[]) => {
+  const appliquer = (choix: string[]) => {
+    const retenues = avecFixes(choix, catalogue);
     setOrdre(ordonner(retenues));
-    setCoches(retenues.filter((c) => toutes.includes(c)));
+    setCoches(retenues);
   };
+  const fixe = (cle: string) => catalogue.some((c) => c.cle === cle && c.fixe);
 
   useEffect(() => {
     appeler<{ Colonnes: string[] | null }>(
@@ -179,7 +259,7 @@ export function ChoixColonnes({
         Cochez les colonnes et réglez leur ordre avec les flèches. Votre choix
         est retenu pour la prochaine fois.
         {surAppliquer
-          ? ' Le nom reste toujours affiché, en premier.'
+          ? ' Les autres colonnes restent toujours affichées.'
           : " Au-delà de 6 colonnes, la liste s'imprime en paysage."}
       </Typography.Paragraph>
       <Typography.Paragraph>
@@ -226,6 +306,7 @@ export function ChoixColonnes({
             >
               <Checkbox
                 checked={rang >= 0}
+                disabled={fixe(cle)}
                 onChange={(e) =>
                   setCoches((c) =>
                     e.target.checked ? [...c, cle] : c.filter((x) => x !== cle),

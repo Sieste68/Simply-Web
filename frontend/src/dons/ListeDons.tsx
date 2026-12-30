@@ -23,6 +23,7 @@ import { FenetreSaisie } from '../membre/FenetreSaisie';
 import { formaterEuros } from '../montants';
 import type { Don } from '../types';
 import { useListe } from '../useListe';
+import { useColonnesEcran, type ColonneEcran } from '../ChoixColonnes';
 import { FenetreDon } from './FenetreDon';
 import { FenetreRecu } from './FenetreRecu';
 import { libelleForme, libelleNature, nomDonateur } from './libelles';
@@ -107,6 +108,164 @@ export function ListeDons() {
     dons.reduce((s, d) => s + Math.round(d.Montant * 100), 0) / 100;
   const fermer = () => setFenetre(undefined);
 
+  /** Colonnes au choix ; le n° et les actions restent affichés, le reçu fiscal aussi (délivrance). */
+  const catalogue: ColonneEcran<Don>[] = [
+    {
+      cle: 'Date',
+      titre: 'Date',
+      colonne: {
+        width: 105,
+        render: (_, d) => dateFr(d.DateDuDon),
+      },
+    },
+    {
+      cle: 'Donateur',
+      titre: 'Donateur',
+      colonne: {
+        render: (_, d) => (
+          <>
+            <div>
+              {nomDonateur(d)}
+              {d.Entreprise && (
+                <Tag style={{ marginInlineStart: 8 }}>Entreprise</Tag>
+              )}
+              {d.MembreUUID && (
+                <Tag color="blue" style={{ marginInlineStart: 8 }}>
+                  Membre
+                </Tag>
+              )}
+            </div>
+            <Typography.Text type="secondary">
+              {[d.CP, d.Ville].filter(Boolean).join(' ')}
+            </Typography.Text>
+          </>
+        ),
+      },
+    },
+    {
+      cle: 'Nature',
+      titre: 'Nature',
+      colonne: {
+        render: (_, d) => (
+          <>
+            <div>
+              {libelleNature(d.Nature)}
+              {d.FactureUUID && (
+                <Tag
+                  color="purple"
+                  style={{ marginInlineStart: 8 }}
+                  title={d.Detail}
+                >
+                  Cotisation
+                </Tag>
+              )}
+            </div>
+            <Typography.Text type="secondary">
+              {[d.TypePaiement, d.NumeroCheque].filter(Boolean).join(' ')}
+            </Typography.Text>
+          </>
+        ),
+      },
+    },
+    {
+      cle: 'Montant',
+      titre: 'Montant',
+      colonne: {
+        align: 'right',
+        width: 120,
+        render: (_, d) =>
+          d.Annule ? (
+            <Typography.Text delete>{formaterEuros(d.Montant)}</Typography.Text>
+          ) : (
+            formaterEuros(d.Montant)
+          ),
+      },
+    },
+    {
+      cle: 'Caisse',
+      titre: 'Caisse',
+      colonne: {
+        width: 105,
+        render: (_, d) =>
+          d.Annule ? (
+            <Tag color="red">Annulé</Tag>
+          ) : !d.Mouvement ? (
+            <Typography.Text
+              type="secondary"
+              title={
+                d.FactureUUID
+                  ? 'Encaissé par les règlements de la facture'
+                  : undefined
+              }
+            >
+              {d.FactureUUID ? 'Par la facture' : '-'}
+            </Typography.Text>
+          ) : d.Mouvement.Verifie ? (
+            <Tag color="green">Vérifié</Tag>
+          ) : (
+            <Tag>À vérifier</Tag>
+          ),
+      },
+    },
+    {
+      cle: 'Recu',
+      titre: 'Reçu fiscal',
+      fixe: true,
+      colonne: {
+        width: 150,
+        render: (_, d) => (
+          <>
+            {d.Recu ? (
+              <>
+                <Button
+                  type="link"
+                  size="small"
+                  icon={ICONES.pdf}
+                  href={`/api/dons/${d.PK_UUID}/recu`}
+                  target="_blank"
+                  style={{ paddingInline: 0 }}
+                >
+                  {d.Recu.Numero}
+                </Button>
+                <div>
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    style={{ paddingInline: 0 }}
+                    onClick={() =>
+                      setFenetre({ genre: 'annulationRecu', don: d })
+                    }
+                  >
+                    Annuler le reçu
+                  </Button>
+                </div>
+              </>
+            ) : d.Annule ? (
+              <Typography.Text type="secondary">-</Typography.Text>
+            ) : (
+              <Button
+                size="small"
+                icon={ICONES.emettre}
+                onClick={() => setFenetre({ genre: 'recu', don: d })}
+              >
+                Délivrer
+              </Button>
+            )}
+            {d.RecusAnnules.length > 0 && (
+              <div>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Annulé : {d.RecusAnnules.join(', ')}
+                </Typography.Text>
+              </div>
+            )}
+          </>
+        ),
+      },
+    },
+  ];
+  const ecran = useColonnesEcran('ecranDons', catalogue);
+
   return (
     <Card>
       <Flex align="center" justify="space-between" gap={16} wrap>
@@ -114,6 +273,7 @@ export function ListeDons() {
           Dons
         </Typography.Title>
         <Flex gap={8} wrap>
+          {ecran.bouton}
           <Button
             icon={ICONES.graphique}
             onClick={() => setFenetre({ genre: 'graphique' })}
@@ -279,142 +439,7 @@ export function ListeDons() {
         }}
         columns={[
           { title: 'N°', dataIndex: 'ID_Don', width: 80 },
-          {
-            title: 'Date',
-            width: 105,
-            render: (_, d) => dateFr(d.DateDuDon),
-          },
-          {
-            title: 'Donateur',
-            render: (_, d) => (
-              <>
-                <div>
-                  {nomDonateur(d)}
-                  {d.Entreprise && (
-                    <Tag style={{ marginInlineStart: 8 }}>Entreprise</Tag>
-                  )}
-                  {d.MembreUUID && (
-                    <Tag color="blue" style={{ marginInlineStart: 8 }}>
-                      Membre
-                    </Tag>
-                  )}
-                </div>
-                <Typography.Text type="secondary">
-                  {[d.CP, d.Ville].filter(Boolean).join(' ')}
-                </Typography.Text>
-              </>
-            ),
-          },
-          {
-            title: 'Nature',
-            render: (_, d) => (
-              <>
-                <div>
-                  {libelleNature(d.Nature)}
-                  {d.FactureUUID && (
-                    <Tag
-                      color="purple"
-                      style={{ marginInlineStart: 8 }}
-                      title={d.Detail}
-                    >
-                      Cotisation
-                    </Tag>
-                  )}
-                </div>
-                <Typography.Text type="secondary">
-                  {[d.TypePaiement, d.NumeroCheque].filter(Boolean).join(' ')}
-                </Typography.Text>
-              </>
-            ),
-          },
-          {
-            title: 'Montant',
-            align: 'right',
-            width: 120,
-            render: (_, d) =>
-              d.Annule ? (
-                <Typography.Text delete>
-                  {formaterEuros(d.Montant)}
-                </Typography.Text>
-              ) : (
-                formaterEuros(d.Montant)
-              ),
-          },
-          {
-            title: 'Caisse',
-            width: 105,
-            render: (_, d) =>
-              d.Annule ? (
-                <Tag color="red">Annulé</Tag>
-              ) : !d.Mouvement ? (
-                <Typography.Text
-                  type="secondary"
-                  title={
-                    d.FactureUUID
-                      ? 'Encaissé par les règlements de la facture'
-                      : undefined
-                  }
-                >
-                  {d.FactureUUID ? 'Par la facture' : '-'}
-                </Typography.Text>
-              ) : d.Mouvement.Verifie ? (
-                <Tag color="green">Vérifié</Tag>
-              ) : (
-                <Tag>À vérifier</Tag>
-              ),
-          },
-          {
-            title: 'Reçu fiscal',
-            width: 150,
-            render: (_, d) => (
-              <>
-                {d.Recu ? (
-                  <>
-                    <Button
-                      type="link"
-                      size="small"
-                      icon={ICONES.pdf}
-                      href={`/api/dons/${d.PK_UUID}/recu`}
-                      target="_blank"
-                      style={{ paddingInline: 0 }}
-                    >
-                      {d.Recu.Numero}
-                    </Button>
-                    <div>
-                      <Button
-                        type="link"
-                        size="small"
-                        danger
-                        style={{ paddingInline: 0 }}
-                        onClick={() =>
-                          setFenetre({ genre: 'annulationRecu', don: d })
-                        }
-                      >
-                        Annuler le reçu
-                      </Button>
-                    </div>
-                  </>
-                ) : d.Annule ? (
-                  <Typography.Text type="secondary">-</Typography.Text>
-                ) : (
-                  <Button
-                    size="small"
-                    icon={ICONES.emettre}
-                    onClick={() => setFenetre({ genre: 'recu', don: d })}
-                  >
-                    Délivrer
-                  </Button>
-                )}
-                {d.RecusAnnules.length > 0 && (
-                  <div>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      Annulé : {d.RecusAnnules.join(', ')}
-                    </Typography.Text>
-                  </div>
-                )}
-              </>
-            ),
-          },
+          ...ecran.colonnes,
           {
             title: 'Actions',
             align: 'right',
@@ -603,6 +628,7 @@ export function ListeDons() {
           </Form.Item>
         </FenetreSaisie>
       )}
+      {ecran.fenetre}
     </Card>
   );
 }
