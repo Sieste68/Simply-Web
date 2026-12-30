@@ -74,7 +74,8 @@ try {
     await f.getByText('MARTIN Anne').waitFor();
     assert.equal(await f.getByLabel('Objet').inputValue(), 'Convocation à la réunion du bureau');
     await f.getByText("1 personne sans adresse e-mail, à convoquer autrement").waitFor();
-    await f.getByText("Pas d'adresse").waitFor();
+    // Sans adresse : nommé dans le bandeau, absent de la liste
+    assert.equal(await f.locator('.ant-table').getByText('DURAND Luc').count(), 0);
     await f.getByText('Présidente').waitFor();
     assert.match(await f.getByRole('button', { name: /^Envoyer/ }).textContent(), /^Envoyer$/);
   });

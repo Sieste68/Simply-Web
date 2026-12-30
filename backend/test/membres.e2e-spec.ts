@@ -381,7 +381,7 @@ describe('Membres (e2e)', () => {
       await patch(a.PK_UUID, { Regroupement: c.PK_UUID }).expect(409);
     });
 
-    it('ne rattache pas un prospect à un autre membre', async () => {
+    it("n'associe pas un prospect à un autre membre, mais garde son payeur", async () => {
       const tete = await creer({ Nom: 'Tete' });
       const prospect = await creer({
         Nom: 'Prospect',
@@ -391,20 +391,20 @@ describe('Membres (e2e)', () => {
       });
       expect(prospect).toMatchObject({
         Famille: prospect.PK_UUID,
-        Regroupement: prospect.PK_UUID,
+        Regroupement: tete.PK_UUID,
       });
       const membre = await creer({
         Nom: 'Membre',
         Famille: tete.PK_UUID,
         Regroupement: tete.PK_UUID,
       });
-      // Devenu prospect : ses liens sont remis sur lui-même
+      // Devenu prospect : « Associé à » remis sur lui-même, payeur gardé
       const { body } = await patch(membre.PK_UUID, {
         EstUnProspect: true,
       }).expect(200);
       expect(body).toMatchObject({
         Famille: membre.PK_UUID,
-        Regroupement: membre.PK_UUID,
+        Regroupement: tete.PK_UUID,
       });
     });
 

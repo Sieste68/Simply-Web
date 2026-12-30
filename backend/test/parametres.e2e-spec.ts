@@ -319,6 +319,7 @@ describe('Paramètres (e2e)', () => {
       MailDevis: '',
       MailRecu: '',
       ConditionsSpecifiques: '',
+      MailInformation: '',
     });
     const textes = {
       MailFacture: 'Bonjour,\n\nVotre facture est jointe.\n',
@@ -326,8 +327,16 @@ describe('Paramètres (e2e)', () => {
       MailRecu: '',
       ConditionsSpecifiques: '',
     };
+    await ecrire('lettres-types', {
+      ...textes,
+      MailInformation: 'Bonjour,\n\nAssemblée générale le 12 mars.',
+    }).expect(200);
+    // Information générale absente de la demande : gardée
     await ecrire('lettres-types', textes).expect(200);
-    expect((await lire('lettres-types')).body).toEqual(textes);
+    expect((await lire('lettres-types')).body).toEqual({
+      ...textes,
+      MailInformation: 'Bonjour,\n\nAssemblée générale le 12 mars.',
+    });
     await ecrire('lettres-types', { MailFacture: 'seul' }).expect(400);
   });
 

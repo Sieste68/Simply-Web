@@ -123,11 +123,9 @@ export function Identite({
     try {
       // Rattachement effacé par la croix : la liste vaut undefined, absent de la requête
       // (= inchangé pour le serveur) ; null le remet sur la fiche elle-même.
-      // Un prospect n'est rattaché à personne : liens remis sur la fiche elle-même
+      // Un prospect n'est « Associé à » personne : lien remis sur la fiche elle-même
       const liens = {
-        Regroupement: saisie.EstUnProspect
-          ? null
-          : (saisie.Regroupement ?? null),
+        Regroupement: saisie.Regroupement ?? null,
         Famille: saisie.EstUnProspect ? null : (saisie.Famille ?? null),
       };
       // SIRET et n° de TVA ne valent que pour un prospect : effacés s'il ne l'est plus
@@ -316,9 +314,9 @@ export function Identite({
           </Col>
         </Row>
       )}
-      {/* Rattachements : membres seulement (un prospect n'est rattaché à personne) */}
-      {!estUnProspect && (
-        <Row gutter={16}>
+      {/* Rattachements : « Associé à » pour les membres seulement ; un prospect n'a qu'un payeur */}
+      <Row gutter={16}>
+        {!estUnProspect && (
           <Col xs={24} sm={12}>
             <Form.Item
               name="Famille"
@@ -328,17 +326,17 @@ export function Identite({
               {choixMembre}
             </Form.Item>
           </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item
-              name="Regroupement"
-              label="Facturation à"
-              extra="Cette personne est facturée, et ses adresses sont utilisées."
-            >
-              {choixMembre}
-            </Form.Item>
-          </Col>
-        </Row>
-      )}
+        )}
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name="Regroupement"
+            label={estUnProspect ? 'Payeur' : 'Facturation à'}
+            extra="Cette personne est facturée, et ses adresses sont utilisées."
+          >
+            {choixMembre}
+          </Form.Item>
+        </Col>
+      </Row>
       {/* Licence et pièces du dossier : membres seulement */}
       {!estUnProspect && (
         <>

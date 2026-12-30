@@ -50,8 +50,9 @@ sur les factures ; la **signature** est imprimée sur les reçus fiscaux.
 
 ## Lettres types
 
-Textes proposés pour les e-mails des factures, des devis et des reçus fiscaux, et **Conditions spécifiques des devis**
-imprimées au pied de chaque devis. Si une **signature des e-mails** est réglée (voir [Messagerie](#messagerie)), elle est
+Dans cet ordre : message d'envoi d'un **devis**, **Conditions spécifiques des devis** imprimées au pied de chaque devis,
+messages d'envoi d'une **facture** et d'un **reçu fiscal**, et **Information générale** : texte proposé pour un
+[e-mail aux membres](membres.md#envoyer-un-e-mail-aux-membres). Si une **signature des e-mails** est réglée (voir [Messagerie](#messagerie)), elle est
 ajoutée après chaque lettre type : n'y mettez pas de formule de politesse.
 
 ## Messagerie

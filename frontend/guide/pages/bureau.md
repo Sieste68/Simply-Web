@@ -56,7 +56,7 @@ les mêmes personnes aux mêmes fonctions n'a rien à déclarer. Pour l'Alsace-M
 **Convoquer par e-mail** prépare la convocation d'une **Réunion** (bureau, assemblée générale ordinaire ou extraordinaire) :
 
 1. **Destinataires** : **Membres du bureau** ou **Tous les membres** (case **Avec les membres inactifs**) ;
-   ceux qui n'ont pas d'adresse sont signalés « Pas d'adresse », à convoquer autrement ;
+   seuls ceux qui ont une adresse e-mail sont proposés ; les autres sont nommés dans un bandeau, à convoquer autrement ;
 2. **Date**, **Heure**, **Lieu**, **Ordre du jour** : l'**Objet** et le **Texte** sont rédigés d'après ces informations
    (retouchables ; **Refaire d'après les informations** pour repartir du modèle) ;
 3. **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout), puis **Envoyer**. Case **Copie cachée à

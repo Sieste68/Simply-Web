@@ -176,6 +176,7 @@ describe('Publipostage (e2e)', () => {
     ).expect(200);
     expect(prep).toMatchObject({
       MessagerieReglee: false,
+      TexteInformation: '',
       Messages: 1,
       Historique: [],
       Etat: { Etape: 'aucun' },
@@ -268,6 +269,29 @@ describe('Publipostage (e2e)', () => {
       data: { RefUUID: 'A'.repeat(32) },
     });
     await appel('get', `/publipostage/${mandat.PK_UUID}`).expect(404);
+  });
+
+  it('propose la lettre type « Information générale », signée', async () => {
+    await appel('put', '/parametres/lettres-types', {
+      MailFacture: '',
+      MailDevis: '',
+      MailRecu: '',
+      ConditionsSpecifiques: '',
+      MailInformation: 'Bonjour,\n\nAssemblée générale le 12 mars.',
+    }).expect(200);
+    await appel('put', '/parametres/messagerie', {
+      Hote: '127.0.0.1',
+      Port: port,
+      Utilisateur: 'asso',
+      MotDePasse: 'mdp-smtp',
+      Expediteur: 'club@exemple.fr',
+      NomExpediteur: 'Club Test',
+      Signature: 'Le bureau',
+    }).expect(200);
+    const { body } = await appel('get', '/publipostage').expect(200);
+    expect(body.TexteInformation).toBe(
+      'Bonjour,\n\nAssemblée générale le 12 mars.\n\nLe bureau',
+    );
   });
 
   it("une seule copie cachée à l'association pour toute la série", async () => {

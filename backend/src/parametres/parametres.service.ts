@@ -181,12 +181,18 @@ export class ParametresService {
       MailDevis: '', // absent de 4D
       MailRecu: '', // absent de 4D
       ConditionsSpecifiques: '',
+      MailInformation: '', // absent de 4D
       ...(await this.fiches.lireObjet<LettresTypes>(LETTRES_TYPES)),
     };
   }
 
   async modifierLettresTypes(dto: LettresTypes): Promise<LettresTypes> {
-    await this.fiches.ecrireObjet(LETTRES_TYPES, { ...dto });
+    // Information générale absente de la demande : gardée
+    const { MailInformation } = await this.lireLettresTypes();
+    await this.fiches.ecrireObjet(LETTRES_TYPES, {
+      ...dto,
+      MailInformation: dto.MailInformation ?? MailInformation,
+    });
     return this.lireLettresTypes();
   }
 

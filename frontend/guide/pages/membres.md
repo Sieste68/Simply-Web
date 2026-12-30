@@ -49,7 +49,7 @@ reste modifiable, et le titre de la fenêtre le rappelle (« Nouveau membre » o
   le nom **ou** l'entreprise suffit.
 - **Date de naissance**, **Date d'inscription**, **Date de sortie** (membres). Un membre qui a une date de sortie
   devient un « ancien membre ».
-- **Associé à** et **Facturation à** (membres) : voir [Rattacher des fiches](#rattacher-des-fiches).
+- **Associé à** (membres) et **Facturation à** (**Payeur** pour un prospect) : voir [Rattacher des fiches](#rattacher-des-fiches).
 - **N° de licence**, **Droit à l'image**, **Assurance**, **Certificat médical** (membres).
 - **Notes** : texte libre.
 
@@ -68,8 +68,9 @@ Pour un prospect, la fiche demande en plus :
   et repris dans la facture électronique.
 
 Un prospect n'a ni civilité, ni dates (naissance, inscription, sortie), ni licence, ni droit à l'image,
-ni assurance, ni certificat médical, ni onglet **Activités**. Il n'est ni « Associé à » ni « Facturation à »
-une autre fiche : une fiche qui devient prospect perd ces rattachements. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
+ni assurance, ni certificat médical, ni onglet **Activités**. Il n'est « Associé à » aucune autre fiche
+(une fiche qui devient prospect perd ce rattachement), mais il peut avoir un **Payeur** : c'est le « Facturation à »
+des membres. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
 
 ### La photo
 
@@ -148,9 +149,11 @@ Ensuite, la liste **Tous les groupes**, à côté de la recherche, n'affiche que
 
 Le bouton **E-mail** écrit à toutes les personnes de la **liste affichée** :
 
-1. Vérifiez les destinataires : ceux qui n'ont pas d'adresse sont signalés « Pas d'adresse ».
-   Sans adresse propre, l'adresse de la personne de **Facturation à** est utilisée.
-2. Saisissez l'**Objet** et le **Texte** ; **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout).
+1. Vérifiez les destinataires : seuls ceux qui ont une adresse e-mail sont proposés ; les autres sont nommés
+   dans un bandeau au-dessus de la liste, pour les joindre autrement.
+   Sans adresse propre, l'adresse de la personne de **Facturation à** (ou du **Payeur**) est utilisée.
+2. Saisissez l'**Objet** et le **Texte**. Le texte proposé est la lettre type **Information générale**
+   (Paramètres, Lettres types), sinon « Bonjour, » et la signature ; **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout).
 3. Cliquez sur **Envoyer**.
 
 - Chaque adresse reçoit **son propre message** : personne ne voit les adresses des autres. Une famille

@@ -42,6 +42,8 @@ export interface PreparationPublipostage {
   Association: string;
   /** Signature réglée dans Paramètres, Messagerie, ou « Cordialement, » et le nom de l'association. */
   Signature: string;
+  /** Lettre type « Information générale » suivie de la signature ; vide si elle n'est pas écrite. */
+  TexteInformation: string;
   /** Copie cachée à l'association proposée (réglage par défaut) et son adresse (vide : impossible). */
   CopieAssociation: boolean;
   EmailAssociation: string;
@@ -95,6 +97,7 @@ export class PublipostageService {
       MessagerieReglee,
       Association: association.Nom ?? '',
       Signature: await this.messagerie.signature(association.Nom),
+      TexteInformation: await this.texteInformation(),
       ...(await this.messagerie.copieProposee()),
       Destinataires,
       Messages,
@@ -173,6 +176,14 @@ export class PublipostageService {
         }))
         .sort((a, b) => a.Nom.localeCompare(b.Nom, 'fr')),
     };
+  }
+
+  /** Lettre type « Information générale », signée ; vide si elle n'est pas écrite. */
+  private async texteInformation(): Promise<string> {
+    const { MailInformation } = await this.parametres.lireLettresTypes();
+    return MailInformation?.trim()
+      ? this.messagerie.signerLettre(MailInformation)
+      : '';
   }
 
   /** Membres de la liste, avec l'adresse où les joindre (la leur, sinon celle du membre « Facturation à »). */

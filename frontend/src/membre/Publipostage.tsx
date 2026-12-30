@@ -58,6 +58,8 @@ interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
   Signature: string;
+  /** Lettre type « Information générale », signée ; vide si elle n'est pas écrite. */
+  TexteInformation: string;
   CopieAssociation: boolean;
   EmailAssociation: string;
   Destinataires: Destinataire[];
@@ -127,7 +129,7 @@ export function FenetrePublipostage({
         );
         form.setFieldsValue({
           Objet: '',
-          Texte: `Bonjour,\n\n\n\n${lue.Signature}`,
+          Texte: lue.TexteInformation || `Bonjour,\n\n\n\n${lue.Signature}`,
           CopieAssociation: copieDeDepart(lue),
         });
       })
@@ -156,6 +158,8 @@ export function FenetrePublipostage({
 
   const destinataires = prep?.Destinataires ?? [];
   const sansAdresse = destinataires.filter((d) => !d.Email);
+  // Sans adresse e-mail : signalés au-dessus de la liste, pas proposés
+  const avecAdresse = destinataires.filter((d) => d.Email);
   const adresses = new Set(
     destinataires
       .filter((d) => d.Email && choisis.includes(d.MembreUUID))
@@ -321,32 +325,29 @@ export function FenetrePublipostage({
         rowKey="MembreUUID"
         size="small"
         loading={!prep && !erreur}
-        dataSource={destinataires}
-        pagination={destinataires.length > 20 ? { pageSize: 20 } : false}
+        dataSource={avecAdresse}
+        pagination={avecAdresse.length > 20 ? { pageSize: 20 } : false}
         scroll={{ x: 'max-content' }}
         rowSelection={{
           selectedRowKeys: choisis,
           onChange: (cles) => setChoisis(cles as string[]),
-          getCheckboxProps: (d) => ({ disabled: !d.Email || enCours }),
+          getCheckboxProps: () => ({ disabled: enCours }),
         }}
         columns={[
           { title: 'Nom', dataIndex: 'Nom' },
           {
             title: 'Adresse',
-            render: (_, d) =>
-              d.Email ? (
-                <>
-                  {d.Email}
-                  {d.EmailDe && (
-                    <Typography.Text type="secondary">
-                      {' '}
-                      (adresse de {d.EmailDe})
-                    </Typography.Text>
-                  )}
-                </>
-              ) : (
-                <Tag color="orange">Pas d'adresse</Tag>
-              ),
+            render: (_, d) => (
+              <>
+                {d.Email}
+                {d.EmailDe && (
+                  <Typography.Text type="secondary">
+                    {' '}
+                    (adresse de {d.EmailDe})
+                  </Typography.Text>
+                )}
+              </>
+            ),
           },
         ]}
       />

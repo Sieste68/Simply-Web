@@ -868,15 +868,15 @@ function champsContact({ Nature, Coordonnee, Principal }: ContactDto) {
 }
 
 /**
- * Un prospect n'est ni « Associé à » ni « Facturation à » un autre membre :
- * ses liens sont remis sur lui-même à chaque enregistrement.
+ * Un prospect n'est « Associé à » aucun autre membre : ce lien est remis sur lui-même
+ * à chaque enregistrement. Il garde son « Payeur » (Facturation à).
  */
 function sansLiensProspect(
   dto: CreerMembreDto | ModifierMembreDto,
   prospectActuel = false,
 ): Pick<ModifierMembreDto, 'Regroupement' | 'Famille'> {
   return (dto.EstUnProspect ?? prospectActuel)
-    ? { Regroupement: null, Famille: null }
+    ? { Regroupement: dto.Regroupement, Famille: null }
     : { Regroupement: dto.Regroupement, Famille: dto.Famille };
 }
 

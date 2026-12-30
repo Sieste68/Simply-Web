@@ -241,6 +241,12 @@ export class ModifierLettresTypesDto {
   @IsString()
   @MaxLength(10_000)
   ConditionsSpecifiques: string;
+
+  /** Texte proposé pour un e-mail aux membres (publipostage). Absent : inchangé. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(10_000)
+  MailInformation?: string;
 }
 
 export class ModifierInactiviteDto {

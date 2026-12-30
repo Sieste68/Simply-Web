@@ -331,7 +331,11 @@ export function ListeMembres() {
             render: (_, m) => (
               <>
                 {m.AssocieA && <div>Associé à : {m.AssocieA}</div>}
-                {m.FactureA && <div>Facturation : {m.FactureA}</div>}
+                {m.FactureA && (
+                  <div>
+                    {m.EstUnProspect ? 'Payeur' : 'Facturation'} : {m.FactureA}
+                  </div>
+                )}
               </>
             ),
           },

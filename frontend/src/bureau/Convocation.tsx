@@ -189,6 +189,8 @@ export function FenetreConvocation({
 
   const convoques = prep?.Convoques ?? [];
   const sansAdresse = convoques.filter((c) => !c.Email);
+  // Sans adresse e-mail : signalés au-dessus de la liste, pas proposés
+  const avecAdresse = convoques.filter((c) => c.Email);
   const adresses = new Set(
     convoques
       .filter((c) => c.Email && choisis.includes(c.MembreUUID))
@@ -453,33 +455,30 @@ export function FenetreConvocation({
         size="small"
         style={{ marginTop: 16 }}
         loading={!prep && !erreur}
-        dataSource={convoques}
-        pagination={convoques.length > 20 ? { pageSize: 20 } : false}
+        dataSource={avecAdresse}
+        pagination={avecAdresse.length > 20 ? { pageSize: 20 } : false}
         scroll={{ x: 'max-content' }}
         rowSelection={{
           selectedRowKeys: choisis,
           onChange: (cles) => setChoisis(cles as string[]),
-          getCheckboxProps: (c) => ({ disabled: !c.Email || enCours }),
+          getCheckboxProps: () => ({ disabled: enCours }),
         }}
         columns={[
           { title: 'Nom', dataIndex: 'Nom' },
           { title: 'Fonction', dataIndex: 'Fonction' },
           {
             title: 'Adresse',
-            render: (_, c) =>
-              c.Email ? (
-                <>
-                  {c.Email}
-                  {c.EmailDe && (
-                    <Typography.Text type="secondary">
-                      {' '}
-                      (adresse de {c.EmailDe})
-                    </Typography.Text>
-                  )}
-                </>
-              ) : (
-                <Tag color="orange">Pas d'adresse</Tag>
-              ),
+            render: (_, c) => (
+              <>
+                {c.Email}
+                {c.EmailDe && (
+                  <Typography.Text type="secondary">
+                    {' '}
+                    (adresse de {c.EmailDe})
+                  </Typography.Text>
+                )}
+              </>
+            ),
           },
         ]}
       />
