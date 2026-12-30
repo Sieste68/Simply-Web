@@ -4,8 +4,13 @@ import { Prisma } from '../generated/prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { EcritureSauvegarde } from './format';
 
-/** Tables propres aux connexions : jamais sauvegardées, vidées à la restauration. */
-export const TABLES_SESSIONS = ['XSessions', 'XTentatives', 'XCodes'];
+/** Tables propres aux connexions (et verrous des fiches) : jamais sauvegardées, vidées à la restauration. */
+export const TABLES_SESSIONS = [
+  'XSessions',
+  'XTentatives',
+  'XCodes',
+  'XVerrous',
+];
 /** Table des migrations de Prisma : comparée, jamais recopiée. */
 export const TABLE_MIGRATIONS = '_prisma_migrations';
 /** Lignes par entrée `base/<Table>/NNNNNN.json`. */

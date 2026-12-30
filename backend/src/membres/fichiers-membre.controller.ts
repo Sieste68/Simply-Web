@@ -23,6 +23,7 @@ import type { DocumentJoint } from './documents-interaction.service';
 import { DocumentsInteractionService } from './documents-interaction.service';
 import { PhotoService } from './photo.service';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 const DOCUMENTS = 'interactions/:idInteraction/documents';
 
@@ -43,6 +44,7 @@ export class FichiersMembreController {
     return new StreamableFile(contenu, { type });
   }
 
+  @Verrouillee('Membres')
   @Put('photo')
   @HttpCode(204)
   @UseInterceptors(FileInterceptor('fichier', RECEPTION_PHOTO))
@@ -53,6 +55,7 @@ export class FichiersMembreController {
     return this.photo.enregistrer(id, fichier);
   }
 
+  @Verrouillee('Membres')
   @Delete('photo')
   @HttpCode(204)
   supprimerPhoto(@Param('id') id: string): Promise<void> {
@@ -67,6 +70,7 @@ export class FichiersMembreController {
     return this.documents.lister(id, idInteraction);
   }
 
+  @Verrouillee('Membres')
   @Post(DOCUMENTS)
   @UseInterceptors(FileInterceptor('fichier', RECEPTION_DOCUMENT))
   ajouter(
@@ -103,6 +107,7 @@ export class FichiersMembreController {
     });
   }
 
+  @Verrouillee('Membres')
   @Delete(`${DOCUMENTS}/:idDocument`)
   @HttpCode(204)
   supprimer(

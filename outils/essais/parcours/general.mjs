@@ -238,7 +238,7 @@ try {
     await page.locator('.ant-drawer-title').getByText('Nouveau prospect', { exact: true }).waitFor();
     await zone('Entreprise').fill('ACME');
     await zone('Type de prospect').fill('Sponsor');
-    await fenetre().getByLabel('Facturation à').fill('eloi');
+    await fenetre().getByLabel('Payeur').fill('eloi');
     await page.locator('.ant-select-item-option', { hasText: 'ÉLOI Marc' }).click();
     await bouton('Créer la fiche').click();
     await page.getByRole('tab', { name: 'Coordonnées' }).waitFor();
@@ -284,7 +284,7 @@ try {
   await etape('filtre et recherche sans accent', async () => {
     await page.locator('.ant-segmented').getByText('Tous').click();
     await page.getByText('2 fiches').filter({ visible: true }).first().waitFor();
-    await page.getByRole('row', { name: /ACME.*03 88 12 34 56.*marc@exemple.fr.*contact de ÉLOI Marc.*Strasbourg.*Facturation : ÉLOI Marc/ }).waitFor();
+    await page.getByRole('row', { name: /ACME.*03 88 12 34 56.*marc@exemple.fr.*contact de ÉLOI Marc.*Strasbourg.*Payeur : ÉLOI Marc/ }).waitFor();
     await vue('3-liste');
     await page.getByLabel('Rechercher un membre').fill('elo');
     await page.getByText('1 fiche', { exact: true }).waitFor();
@@ -650,7 +650,7 @@ try {
     await page.locator('.ant-drawer').getByText('Prospect', { exact: true }).click();
     await zone('Entreprise').fill('Club Voile');
     await bouton('Créer la fiche').click();
-    await page.getByRole('tab', { name: 'Activités' }).waitFor();
+    await page.getByRole('tab', { name: 'Coordonnées' }).waitFor(); // pas d'onglet Activités pour un prospect
     await fermer();
     await rubrique('Activités');
     await page.getByLabel('Rechercher une activité').fill('');

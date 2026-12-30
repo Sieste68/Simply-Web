@@ -56,6 +56,19 @@ reste modifiable, et le titre de la fenêtre le rappelle (« Nouveau membre » o
 Cliquez sur **Créer la fiche** (ou **Enregistrer**). Les adresses, les contacts, la photo et le RIB
 se saisissent une fois la fiche créée.
 
+### Une fiche ouverte par quelqu'un d'autre
+
+Une fiche ne se modifie que par **une personne à la fois** : la première qui l'ouvre la réserve jusqu'à ce qu'elle
+la ferme. Les autres la voient avec le bandeau « Fiche en cours de modification par … depuis … » : ils peuvent la
+**consulter**, pas la modifier. Une fois la fiche libérée, **Recharger** affiche la dernière version enregistrée et
+permet de la modifier.
+
+Si le navigateur de la personne a été fermé brutalement, la fiche se libère seule au bout de 2 minutes environ.
+<!-- administrateur -->
+Un administrateur peut aussi cliquer sur **Forcer** pour la libérer tout de suite : ce que l'autre personne était en
+train de saisir ne pourra plus être enregistré.
+<!-- /administrateur -->
+
 ### Un prospect
 
 Pour un prospect, la fiche demande en plus :

@@ -494,6 +494,17 @@ model Interactions {
 }
 
 // Table propre à Simply Web (absente du catalogue 4D) : à conserver si le schéma est régénéré
+/// Fiche en cours de modification (30/12/2026) : propre à Simply Web, jamais sauvegardée (à conserver si le schéma est régénéré)
+model XVerrous {
+  Cle String @id @db.VarChar(100) // « Table:PK_UUID » de la fiche
+  Onglet String @db.VarChar(64) // jeton de l'onglet du navigateur qui la modifie
+  UtilisateurUUID String @db.Char(32)
+  Initiales String @db.VarChar(5)
+  Nom String @default("") @db.VarChar(80)
+  Depuis DateTime @db.Timestamptz(3)
+  Signal DateTime @db.Timestamptz(3) // dernier signal de l'onglet ; au-delà de 2 minutes, le verrou tombe
+}
+
 model XSessions {
   Id String @id @db.VarChar(255) // SHA-256 du jeton du cookie (le jeton lui-même n'est jamais stocké)
   UtilisateurUUID String @db.VarChar(255) // XUtilisateurs.PK_UUID, sans relation : sessions supprimées avec l'utilisateur

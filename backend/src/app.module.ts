@@ -22,6 +22,7 @@ import { DonsModule } from './dons/dons.module';
 import { EnvoisModule } from './envois/envois.module';
 import { FacturesModule } from './factures/factures.module';
 import { MembresModule } from './membres/membres.module';
+import { VerrousModule } from './verrous/verrous.module';
 import { MessagerieModule } from './messagerie/messagerie.module';
 import { PlateformeModule } from './plateforme/plateforme.module';
 import { GroupesModule } from './groupes/groupes.module';
@@ -63,6 +64,7 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
     UtilisateursModule,
     ConnexionModule,
     ParametresModule,
+    VerrousModule,
     MembresModule,
     ActivitesModule,
     FacturesModule,

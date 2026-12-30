@@ -93,6 +93,7 @@ describe('Membres (e2e)', () => {
     prisma = app.get(PrismaService);
     await prisma.xSessions.deleteMany();
     await prisma.xTentatives.deleteMany();
+    await prisma.xVerrous.deleteMany();
     await prisma.xUtilisateurs.deleteMany();
     await prisma.xData.deleteMany();
     await http()
@@ -719,6 +720,114 @@ describe('Membres (e2e)', () => {
       Membres: [{ NomComplet: 'FETE', Age: 30 }],
     });
     expect(body).toHaveProperty('Fete');
+  });
+
+  describe('verrou de la fiche', () => {
+    const ONGLET_A = 'onglet-a-12345678';
+    const ONGLET_B = 'onglet-b-12345678';
+    const verrou =
+      (onglet: string, chemin = '', biscuit = cookie) =>
+      (id: string) =>
+        http()
+          .post(`/verrous${chemin}`)
+          .set('Cookie', biscuit)
+          .set('X-Onglet', onglet)
+          .send({ Table: 'Membres', Id: id });
+
+    afterEach(() => prisma.xVerrous.deleteMany());
+
+    it('laisse consulter, mais pas modifier, une fiche ouverte par un autre onglet', async () => {
+      const { PK_UUID: id } = await creer({ Nom: 'Verrou' });
+      expect((await verrou(ONGLET_A)(id).expect(200)).body).toEqual({
+        Libre: true,
+        Par: null,
+      });
+      // Second onglet : fiche occupée, par qui et depuis quand
+      const occupe = (await verrou(ONGLET_B)(id).expect(200)).body;
+      expect(occupe).toMatchObject({
+        Libre: false,
+        Par: { Initiales: 'JD', Nom: 'Jean DUPONT' },
+      });
+      expect(Date.parse(occupe.Par.Depuis)).not.toBeNaN();
+      await get(`/membres/${id}`).expect(200);
+
+      // Modification : refusée sans le verrou (autre onglet ou aucun), acceptée par son détenteur
+      const modifier = (onglet?: string) => {
+        const requete = http().patch(`/membres/${id}`).set('Cookie', cookie);
+        return (onglet ? requete.set('X-Onglet', onglet) : requete).send({
+          Prenom: 'Paul',
+        });
+      };
+      const refus = await modifier(ONGLET_B).expect(409);
+      expect(refus.body.message).toContain('Jean DUPONT');
+      await modifier().expect(409);
+      await http()
+        .post(`/membres/${id}/contacts`)
+        .set('Cookie', cookie)
+        .set('X-Onglet', ONGLET_B)
+        .send({ Nature: 'Mail perso', Coordonnee: 'v@exemple.fr' })
+        .expect(409);
+      await modifier(ONGLET_A).expect(200);
+
+      // Fermée : libre pour l'autre onglet
+      await verrou(ONGLET_A, '/liberation')(id).expect(204);
+      await modifier(ONGLET_B).expect(200);
+      expect((await verrou(ONGLET_B)(id).expect(200)).body.Libre).toBe(true);
+    });
+
+    it('tombe seul après 2 minutes sans signal', async () => {
+      const { PK_UUID: id } = await creer({ Nom: 'Verrou' });
+      await verrou(ONGLET_A)(id).expect(200);
+      await prisma.xVerrous.updateMany({
+        data: { Signal: new Date(Date.now() - 3 * 60_000) },
+      });
+      await patch(id, { Prenom: 'Paul' }).expect(200);
+      expect((await verrou(ONGLET_B)(id).expect(200)).body.Libre).toBe(true);
+    });
+
+    it('se force par un administrateur seulement', async () => {
+      const { PK_UUID: id } = await creer({ Nom: 'Verrou' });
+      await verrou(ONGLET_A)(id).expect(200);
+      await post('/utilisateurs', {
+        Initiales: 'MB',
+        Nom: 'Blanc',
+        Prenom: 'Marie',
+        Email: 'mb@exemple.fr',
+        MotDePasse: 'Secret-2026!y',
+        Confirmation: 'Secret-2026!y',
+      }).expect(201);
+      const connexion = await http()
+        .post('/connexion')
+        .send({ Initiales: 'MB', MotDePasse: 'Secret-2026!y' })
+        .expect(200);
+      const marie = connexion.headers['set-cookie'][0].split(';')[0];
+      await verrou(ONGLET_B, '/forcage', marie)(id).expect(403);
+      await verrou(ONGLET_B, '/forcage')(id).expect(204);
+      // L'onglet qui la tenait n'a plus le verrou : le reprendre dit qui l'a, s'il a été repris
+      expect(
+        (await verrou(ONGLET_B, '', marie)(id).expect(200)).body.Libre,
+      ).toBe(true);
+      expect((await verrou(ONGLET_A)(id).expect(200)).body).toMatchObject({
+        Libre: false,
+        Par: { Initiales: 'MB' },
+      });
+      await prisma.xUtilisateurs.deleteMany({ where: { Initiales: 'MB' } });
+    });
+
+    it('refuse une table inconnue ou un onglet absent', async () => {
+      const { PK_UUID: id } = await creer({ Nom: 'Verrou' });
+      await http()
+        .post('/verrous')
+        .set('Cookie', cookie)
+        .send({ Table: 'Membres', Id: id })
+        .expect(400);
+      await http()
+        .post('/verrous')
+        .set('Cookie', cookie)
+        .set('X-Onglet', ONGLET_A)
+        .send({ Table: 'Factures', Id: id })
+        .expect(400);
+    });
   });
 
   describe('RIB', () => {

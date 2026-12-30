@@ -16,6 +16,15 @@ export class ErreurApi extends Error {
 
 let surSessionPerdue: () => void = () => undefined;
 
+/**
+ * Jeton de cet onglet, tiré au hasard à chaque chargement de la page et envoyé avec chaque demande (en-tête
+ * X-Onglet) : il identifie qui tient le verrou d'une fiche ouverte. `getRandomValues` marche aussi en http.
+ */
+export const ONGLET = Array.from(
+  crypto.getRandomValues(new Uint8Array(16)),
+  (o) => o.toString(16).padStart(2, '0'),
+).join('');
+
 /** Version de cette interface, fixée à la construction de l'image ; « dev » hors de Docker. */
 export const VERSION_INTERFACE: string = import.meta.env.VITE_VERSION || 'dev';
 
@@ -44,7 +53,9 @@ export async function appeler<T = void>(
   try {
     reponse = await fetch(`/api${chemin}`, {
       method: methode,
-      headers: json ? { 'Content-Type': 'application/json' } : undefined,
+      headers: json
+        ? { 'Content-Type': 'application/json', 'X-Onglet': ONGLET }
+        : { 'X-Onglet': ONGLET },
       body: json ? JSON.stringify(corps) : (corps as FormData | undefined),
       signal,
     });

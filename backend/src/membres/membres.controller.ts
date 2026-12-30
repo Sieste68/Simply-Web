@@ -32,6 +32,7 @@ import type {
 import { MembresService } from './membres.service';
 import { SuppressionMembreService } from './suppression-membre.service';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 @Can.Anyone()
 @Controller('membres')
@@ -91,6 +92,7 @@ export class MembresController {
     return this.service.creer(dto);
   }
 
+  @Verrouillee('Membres')
   @Patch(':id')
   modifier(
     @Param('id') id: string,
@@ -100,12 +102,14 @@ export class MembresController {
   }
 
   /** Sans retour en arrière : la confirmation est demandée par l'interface. */
+  @Verrouillee('Membres')
   @Delete(':id')
   @HttpCode(204)
   supprimer(@Param('id') id: string): Promise<void> {
     return this.suppression.supprimer(id);
   }
 
+  @Verrouillee('Membres')
   @Post(':id/adresses')
   ajouterAdresse(
     @Param('id') id: string,
@@ -114,6 +118,7 @@ export class MembresController {
     return this.service.ajouterAdresse(id, dto);
   }
 
+  @Verrouillee('Membres')
   @Put(':id/adresses/:idAdresse')
   modifierAdresse(
     @Param('id') id: string,
@@ -123,6 +128,7 @@ export class MembresController {
     return this.service.modifierAdresse(id, idAdresse, dto);
   }
 
+  @Verrouillee('Membres')
   @Delete(':id/adresses/:idAdresse')
   @HttpCode(204)
   supprimerAdresse(
@@ -132,6 +138,7 @@ export class MembresController {
     return this.service.supprimerAdresse(id, idAdresse);
   }
 
+  @Verrouillee('Membres')
   @Post(':id/contacts')
   ajouterContact(
     @Param('id') id: string,
@@ -140,6 +147,7 @@ export class MembresController {
     return this.service.ajouterContact(id, dto);
   }
 
+  @Verrouillee('Membres')
   @Put(':id/contacts/:idContact')
   modifierContact(
     @Param('id') id: string,
@@ -149,6 +157,7 @@ export class MembresController {
     return this.service.modifierContact(id, idContact, dto);
   }
 
+  @Verrouillee('Membres')
   @Delete(':id/contacts/:idContact')
   @HttpCode(204)
   supprimerContact(
