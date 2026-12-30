@@ -66,6 +66,31 @@ try {
   assert.equal((await api('POST', '/verrous', { Table: 'Membres', Id: id }, AUTRE)).corps.Libre, true);
   ok('fiche fermée : verrou libéré');
 
+  // Activité et facture tenues par un autre onglet : fenêtres en lecture seule
+  const activite = (await api('POST', '/activites', { Code: 'VERROU', Description: 'Essai', Tarif: 10, TauxTVA: 0, Prestation: true, DateDebut: null, DateFin: null, Duree: 1, CotisationRecu: false })).corps;
+  assert.ok(activite.PK_UUID, JSON.stringify(activite));
+  await api('POST', '/verrous', { Table: 'Activites', Id: activite.PK_UUID }, AUTRE);
+  await page.getByRole('menuitem', { name: 'Activités' }).click();
+  await page.getByRole('row', { name: /VERROU/ }).getByRole('button', { name: 'Modifier' }).click();
+  const modale = page.getByRole('dialog', { name: "Modifier l'activité" });
+  await modale.getByText(/^Fiche en cours de modification par Anne ADMIN/).waitFor();
+  assert.ok(await modale.getByLabel('Description').isDisabled());
+  assert.ok(await modale.getByRole('button', { name: /Enregistrer/ }).isDisabled());
+  await page.screenshot({ path: 'vues/verrou-activite.png' });
+  await page.keyboard.press('Escape');
+  ok('activité ouverte ailleurs : lecture seule');
+
+  const facture = (await api('POST', '/factures', { MembreUUID: id, Type: 380, Lignes: [{ CodeActivite: '', Description: 'Livre', Quantite: 1, MontantHT: 10, TauxTVA: 0 }], Remise: 0, RemiseCalculee: 0, Remarque: '' })).corps;
+  assert.ok(facture.PK_UUID, JSON.stringify(facture));
+  await api('POST', '/verrous', { Table: 'Factures', Id: facture.PK_UUID }, AUTRE);
+  await page.getByRole('menuitem', { name: 'Factures' }).click();
+  await page.getByRole('button', { name: 'Modifier' }).first().click();
+  const tiroir = page.locator('.ant-drawer');
+  await tiroir.getByText(/^Fiche en cours de modification par Anne ADMIN/).waitFor();
+  assert.ok(await tiroir.getByLabel('Remarque').isDisabled());
+  await page.screenshot({ path: 'vues/verrou-facture.png' });
+  ok('facture ouverte ailleurs : lecture seule');
+
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');
 } catch (e) {

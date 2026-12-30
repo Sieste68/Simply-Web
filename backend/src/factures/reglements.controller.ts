@@ -22,6 +22,7 @@ import { RecuService } from './recu.service';
 import { ReglementsService } from './reglements.service';
 import { Can } from '@nestjs/authorization';
 import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 /** Règlements, acomptes et reçu ; chaque changement renvoie la facture à jour. */
 @Can.Anyone()
@@ -40,6 +41,7 @@ export class ReglementsController {
   }
 
   /** Règlement d'une facture émise ; acompte si elle est encore en brouillon. */
+  @Verrouillee('Factures')
   @Post(':id/reglements')
   async ajouter(
     @Param('id') id: string,
@@ -49,6 +51,7 @@ export class ReglementsController {
     return this.factures.lire(id);
   }
 
+  @Verrouillee('Factures')
   @Put(':id/reglements/:idReglement')
   async corriger(
     @Param('id') id: string,
@@ -61,6 +64,7 @@ export class ReglementsController {
   }
 
   /** POST et non DELETE : un motif est exigé. */
+  @Verrouillee('Factures')
   @Post(':id/reglements/:idReglement/retrait')
   @HttpCode(200)
   async retirer(
@@ -75,6 +79,7 @@ export class ReglementsController {
 
   /** Crée le reçu d'une facture payée ; sans effet s'il existe déjà. */
   @PermisEnLectureSeule()
+  @Verrouillee('Factures')
   @Post(':id/recu')
   @HttpCode(200)
   async creerRecu(@Param('id') id: string): Promise<FicheFacture> {

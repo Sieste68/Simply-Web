@@ -1,6 +1,7 @@
 import {
   Alert,
   Checkbox,
+  ConfigProvider,
   Col,
   Form,
   Input,
@@ -8,10 +9,12 @@ import {
   Radio,
   Row,
 } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { appeler } from '../api';
 import { ChampDate } from '../dates';
+import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { useFicheVerrouillee } from '../verrou';
 import { SelecteurTVA } from '../SelecteurTVA';
 import { useReglagesTVA, type TVA } from '../taux';
 import type { Activite } from '../types';
@@ -34,7 +37,7 @@ const PAR_DEFAUT: Saisie = {
 };
 
 export function FenetreActivite({
-  activite,
+  activite: transmise,
   surFermeture,
   surEnregistrement,
 }: {
@@ -43,6 +46,19 @@ export function FenetreActivite({
   surFermeture: () => void;
   surEnregistrement: (nouvelle: boolean) => void;
 }) {
+  // Activité ouverte ailleurs : consultable, pas modifiable ; relue, la fenêtre repart de la fiche relue
+  const [activite, setActivite] = useState(transmise);
+  const [version, setVersion] = useState(0);
+  const verrou = useFicheVerrouillee(
+    'Activites',
+    transmise.PK_UUID,
+    async () => {
+      setActivite(
+        await appeler<Activite>('GET', `/activites/${transmise.PK_UUID}`),
+      );
+      setVersion((v) => v + 1);
+    },
+  );
   const {
     PK_UUID,
     NbParticipations: _,
@@ -53,7 +69,13 @@ export function FenetreActivite({
 
   return (
     <FenetreSaisie<Saisie>
+      key={version}
       titre={PK_UUID ? "Modifier l'activité" : 'Nouvelle activité'}
+      action={{
+        texte: 'Enregistrer',
+        icone: ICONES.enregistrer,
+        bloque: !verrou.libre,
+      }}
       valeurs={{
         ...PAR_DEFAUT,
         ...valeurs,
@@ -68,102 +90,113 @@ export function FenetreActivite({
       }}
       surFermeture={surFermeture}
     >
-      <Form.Item name="Prestation" label="Type">
-        <Radio.Group
-          options={[
-            { value: false, label: 'Activité datée' },
-            { value: true, label: 'Prestation sans date' },
-          ]}
-        />
-      </Form.Item>
-      <Form.Item
-        name="Code"
-        label="Code"
-        extra="Unique, 10 caractères au plus."
-        rules={[
-          {
-            required: true,
-            whitespace: true,
-            message: 'Le code est obligatoire',
-          },
-        ]}
-      >
-        <Input maxLength={10} autoFocus style={{ width: 180 }} />
-      </Form.Item>
-      <Form.Item name="Description" label="Description">
-        <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} maxLength={255} />
-      </Form.Item>
-      <Form.Item noStyle dependencies={['Prestation']}>
-        {({ getFieldValue }) =>
-          !getFieldValue('Prestation') && (
-            <Row gutter={16}>
-              <Col xs={24} sm={12}>
-                <ChampDate
-                  name="DateDebut"
-                  label="Du"
-                  futurPermis
-                  extra="Sans aucune date, la fiche devient une prestation."
-                />
-              </Col>
-              <Col xs={24} sm={12}>
-                <ChampDate
-                  name="DateFin"
-                  label="Au"
-                  futurPermis
-                  dependencies={['DateDebut']}
-                  rules={[
-                    ({ getFieldValue: lire }) => ({
-                      validator: (_regle, fin: string | null) => {
-                        const debut = lire('DateDebut') as string | null;
-                        return fin && debut && fin < debut
-                          ? Promise.reject(
-                              new Error(
-                                'La date de fin doit suivre la date de début',
-                              ),
-                            )
-                          : Promise.resolve();
-                      },
-                    }),
-                  ]}
-                />
-              </Col>
-            </Row>
-          )
-        }
-      </Form.Item>
-      <Row gutter={16}>
-        <Col xs={24} sm={8}>
-          <Nombre
-            name="Tarif"
-            label="Tarif HT"
-            suffixe="€"
-            max={9_999_999}
-            negatif
+      {verrou.bandeau}
+      <ConfigProvider componentDisabled={!verrou.libre}>
+        <Form.Item name="Prestation" label="Type">
+          <Radio.Group
+            options={[
+              { value: false, label: 'Activité datée' },
+              { value: true, label: 'Prestation sans date' },
+            ]}
           />
-        </Col>
-        <Col xs={24} sm={8}>
-          <ChampTVA nouvelle={!PK_UUID && TauxTVA === undefined} />
-        </Col>
-        <Col xs={24} sm={8}>
-          <Nombre name="Duree" label="Quantité" max={1_000_000} decimales={0} />
-        </Col>
-      </Row>
-      <Form.Item name="CotisationRecu" valuePropName="checked">
-        <Checkbox>Ouvre droit à reçu fiscal</Checkbox>
-      </Form.Item>
-      <Form.Item noStyle dependencies={['CotisationRecu']}>
-        {({ getFieldValue }) =>
-          getFieldValue('CotisationRecu') && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 16 }}
-              title="Seulement si la cotisation ne donne aucune contrepartie réelle"
-              description="Cours, accès aux activités, licence sportive ou séjour sont des contreparties : pas de reçu fiscal. Un titre honorifique (membre bienfaiteur) n'en est pas une. Un reçu délivré à tort expose l'association à une amende : en cas de doute, demandez à un comptable. La facture payée de cette cotisation pourra alors donner un reçu fiscal."
+        </Form.Item>
+        <Form.Item
+          name="Code"
+          label="Code"
+          extra="Unique, 10 caractères au plus."
+          rules={[
+            {
+              required: true,
+              whitespace: true,
+              message: 'Le code est obligatoire',
+            },
+          ]}
+        >
+          <Input maxLength={10} autoFocus style={{ width: 180 }} />
+        </Form.Item>
+        <Form.Item name="Description" label="Description">
+          <Input.TextArea
+            autoSize={{ minRows: 1, maxRows: 4 }}
+            maxLength={255}
+          />
+        </Form.Item>
+        <Form.Item noStyle dependencies={['Prestation']}>
+          {({ getFieldValue }) =>
+            !getFieldValue('Prestation') && (
+              <Row gutter={16}>
+                <Col xs={24} sm={12}>
+                  <ChampDate
+                    name="DateDebut"
+                    label="Du"
+                    futurPermis
+                    extra="Sans aucune date, la fiche devient une prestation."
+                  />
+                </Col>
+                <Col xs={24} sm={12}>
+                  <ChampDate
+                    name="DateFin"
+                    label="Au"
+                    futurPermis
+                    dependencies={['DateDebut']}
+                    rules={[
+                      ({ getFieldValue: lire }) => ({
+                        validator: (_regle, fin: string | null) => {
+                          const debut = lire('DateDebut') as string | null;
+                          return fin && debut && fin < debut
+                            ? Promise.reject(
+                                new Error(
+                                  'La date de fin doit suivre la date de début',
+                                ),
+                              )
+                            : Promise.resolve();
+                        },
+                      }),
+                    ]}
+                  />
+                </Col>
+              </Row>
+            )
+          }
+        </Form.Item>
+        <Row gutter={16}>
+          <Col xs={24} sm={8}>
+            <Nombre
+              name="Tarif"
+              label="Tarif HT"
+              suffixe="€"
+              max={9_999_999}
+              negatif
             />
-          )
-        }
-      </Form.Item>
+          </Col>
+          <Col xs={24} sm={8}>
+            <ChampTVA nouvelle={!PK_UUID && TauxTVA === undefined} />
+          </Col>
+          <Col xs={24} sm={8}>
+            <Nombre
+              name="Duree"
+              label="Quantité"
+              max={1_000_000}
+              decimales={0}
+            />
+          </Col>
+        </Row>
+        <Form.Item name="CotisationRecu" valuePropName="checked">
+          <Checkbox>Ouvre droit à reçu fiscal</Checkbox>
+        </Form.Item>
+        <Form.Item noStyle dependencies={['CotisationRecu']}>
+          {({ getFieldValue }) =>
+            getFieldValue('CotisationRecu') && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 16 }}
+                title="Seulement si la cotisation ne donne aucune contrepartie réelle"
+                description="Cours, accès aux activités, licence sportive ou séjour sont des contreparties : pas de reçu fiscal. Un titre honorifique (membre bienfaiteur) n'en est pas une. Un reçu délivré à tort expose l'association à une amende : en cas de doute, demandez à un comptable. La facture payée de cette cotisation pourra alors donner un reçu fiscal."
+              />
+            )
+          }
+        </Form.Item>
+      </ConfigProvider>
     </FenetreSaisie>
   );
 }

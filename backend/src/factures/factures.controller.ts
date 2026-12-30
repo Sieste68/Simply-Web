@@ -35,6 +35,7 @@ import type { TotauxFactures } from './graphique.service';
 import { GraphiqueFacturesService } from './graphique.service';
 import { Can } from '@nestjs/authorization';
 import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 @Can.Anyone()
 @Controller('factures')
@@ -94,6 +95,7 @@ export class FacturesController {
   }
 
   /** Sans retour en arrière : une facture émise s'annule par un avoir. */
+  @Verrouillee('Factures')
   @Post(':id/emission')
   @HttpCode(200)
   async emettre(
@@ -110,6 +112,7 @@ export class FacturesController {
   }
 
   /** Annule la facture, sans retour en arrière ; renvoie l'avoir émis. */
+  @Verrouillee('Factures')
   @Post(':id/avoir')
   async annuler(
     @Param('id') id: string,
@@ -119,6 +122,7 @@ export class FacturesController {
   }
 
   /** Nouveau brouillon à partir d'une facture annulée. */
+  @Verrouillee('Factures')
   @Post(':id/refaire')
   refaire(@Param('id') id: string): Promise<FicheFacture> {
     return this.service.refaire(id);
@@ -131,6 +135,7 @@ export class FacturesController {
   }
 
   /** Remplace la liste des factures d'acompte déduites dans le brouillon. */
+  @Verrouillee('Factures')
   @Put(':id/acomptes-deduits')
   deduire(
     @Param('id') id: string,
@@ -144,6 +149,7 @@ export class FacturesController {
     return this.service.creer(dto);
   }
 
+  @Verrouillee('Factures')
   @Put(':id')
   modifier(
     @Param('id') id: string,
@@ -152,6 +158,7 @@ export class FacturesController {
     return this.service.modifier(id, dto);
   }
 
+  @Verrouillee('Factures')
   @Delete(':id')
   @HttpCode(204)
   supprimer(@Param('id') id: string): Promise<void> {

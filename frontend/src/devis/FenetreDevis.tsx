@@ -1,4 +1,13 @@
-import { Alert, App, Button, Drawer, Flex, Form, Spin } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  ConfigProvider,
+  Drawer,
+  Flex,
+  Form,
+  Spin,
+} from 'antd';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
@@ -18,6 +27,7 @@ import {
 } from '../factures/SaisieCommune';
 import { STATUT_EMISE } from '../factures/statuts';
 import { ICONES } from '../icones';
+import { useFicheVerrouillee } from '../verrou';
 import { useOptions } from '../options';
 import type { FicheDevis, Lien } from '../types';
 import {
@@ -91,6 +101,11 @@ export function FenetreDevis({
     surEnregistrement();
   });
 
+  // Devis ouvert ailleurs : consultable, pas modifiable
+  const verrou = useFicheVerrouillee('Devis', id, async () => {
+    if (id) await relire(id);
+  });
+
   const fermer = () => {
     if (!modifie.current) {
       surFermeture();
@@ -140,6 +155,7 @@ export function FenetreDevis({
       title={titre}
       onClose={fermer}
       extra={
+        verrou.libre &&
         devis?.Statut === STATUT_EMIS && (
           <Flex gap={8} wrap>
             {devis.NomClient && (
@@ -160,56 +176,61 @@ export function FenetreDevis({
     >
       {erreur && <Alert type="error" showIcon title={erreur} />}
       {!(id ? devis : options) && !erreur && <Spin />}
-      {emis && (
-        <>
-          <Flex gap={8} wrap align="center" style={{ marginBottom: 16 }}>
-            <StatutDevis devis={devis} />
-            <Button
-              icon={ICONES.pdf}
-              href={cheminPdf(devis.PK_UUID)}
-              target="_blank"
-            >
-              Ouvrir le PDF
-            </Button>
-            {devis.NomClient && (
-              <BoutonEnvoi genre="devis" id={devis.PK_UUID} titre={titre} />
-            )}
-            {devis.NomClient && (
+      {devis && verrou.bandeau}
+      <ConfigProvider componentDisabled={!verrou.libre}>
+        {emis && (
+          <>
+            <Flex gap={8} wrap align="center" style={{ marginBottom: 16 }}>
+              <StatutDevis devis={devis} />
               <Button
-                icon={ICONES.dupliquer}
-                loading={copie}
-                onClick={() => void dupliquer()}
+                icon={ICONES.pdf}
+                href={cheminPdf(devis.PK_UUID)}
+                target="_blank"
+                // Consultation : permis même si le devis est ouvert ailleurs
+                disabled={false}
               >
-                Dupliquer
+                Ouvrir le PDF
               </Button>
+              {devis.NomClient && (
+                <BoutonEnvoi genre="devis" id={devis.PK_UUID} titre={titre} />
+              )}
+              {devis.NomClient && (
+                <Button
+                  icon={ICONES.dupliquer}
+                  loading={copie}
+                  onClick={() => void dupliquer()}
+                >
+                  Dupliquer
+                </Button>
+              )}
+            </Flex>
+            {devis.Statut === STATUT_ACCEPTE && (
+              <FactureDuDevis
+                devis={devis}
+                surOuverture={ouvrirFacture}
+                surCreation={() => accepter(devis)}
+              />
             )}
-          </Flex>
-          {devis.Statut === STATUT_ACCEPTE && (
-            <FactureDuDevis
-              devis={devis}
-              surOuverture={ouvrirFacture}
-              surCreation={() => accepter(devis)}
-            />
-          )}
-        </>
-      )}
-      {(id ? devis : options) && (
-        <Formulaire
-          key={version}
-          devis={devis}
-          client={client}
-          validite={dayjs()
-            .add(options?.DevisValiditeMois ?? 3, 'month')
-            .format('YYYY-MM-DD')}
-          surModification={() => (modifie.current = true)}
-          surActualisation={actualiser}
-          surEnregistrement={() => {
-            message.success('Brouillon enregistré');
-            surEnregistrement();
-            surFermeture();
-          }}
-        />
-      )}
+          </>
+        )}
+        {(id ? devis : options) && (
+          <Formulaire
+            key={version}
+            devis={devis}
+            client={client}
+            validite={dayjs()
+              .add(options?.DevisValiditeMois ?? 3, 'month')
+              .format('YYYY-MM-DD')}
+            surModification={() => (modifie.current = true)}
+            surActualisation={actualiser}
+            surEnregistrement={() => {
+              message.success('Brouillon enregistré');
+              surEnregistrement();
+              surFermeture();
+            }}
+          />
+        )}
+      </ConfigProvider>
       {fenetre}
     </Drawer>
   );
@@ -309,7 +330,7 @@ function Formulaire({
       form={form}
       layout="vertical"
       requiredMark={false}
-      disabled={emis}
+      disabled={emis || undefined}
       initialValues={{
         ...valeurs(devis, client),
         ValidTo: devis?.ValidTo ?? validite,

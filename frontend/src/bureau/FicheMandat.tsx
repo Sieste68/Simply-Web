@@ -1,4 +1,5 @@
 import {
+  ConfigProvider,
   Alert,
   App,
   AutoComplete,
@@ -22,6 +23,7 @@ import { appeler, messageErreur } from '../api';
 import { ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { useFicheVerrouillee } from '../verrou';
 import type { CandidatBureau, FicheMandat, Personne } from './types';
 import { periodeMandat } from './types';
 import { FenetreConvocation } from './Convocation';
@@ -97,6 +99,13 @@ export function FicheMandatFenetre({
       .then(setFonctions)
       .catch(() => undefined); // Saisie libre toujours possible
   }, [ajout, fonction]);
+
+  // Mandat ouvert ailleurs : consultable, pas modifiable
+  const verrou = useFicheVerrouillee('Bureau', id, async () => {
+    const lue = await appeler<FicheMandat>('GET', `/bureau/${id}`);
+    setFiche(lue);
+    form.setFieldsValue(lue);
+  });
 
   /** Fiche renvoyée par le serveur après une modification. */
   const recevoir = (nouvelle: FicheMandat) => {
@@ -174,292 +183,299 @@ export function FicheMandatFenetre({
           style={{ marginBottom: 16 }}
         />
       )}
-      <Form<SaisieMandat>
-        form={form}
-        layout="vertical"
-        requiredMark={false}
-        initialValues={VIDE}
-        onFinish={enregistrer}
-        // Le message du récépissé dépend de la déclaration : revu dès qu'elle change
-        onValuesChange={(
-          changees: Partial<SaisieMandat>,
-          toutes: SaisieMandat,
-        ) => {
-          if ('DateDeclaration' in changees)
-            void form.validateFields(['DateRecepisse']).catch(() => undefined);
-          // Le mandat commence le jour de l'AG qui l'élit : début repris tant qu'il suit l'AG
-          if (
-            'DateAG' in changees &&
-            changees.DateAG &&
-            (!toutes.DateDebut || toutes.DateDebut === agPrecedente.current)
-          )
-            form.setFieldValue('DateDebut', changees.DateAG);
-          if ('DateAG' in changees)
-            agPrecedente.current = changees.DateAG ?? null;
-        }}
-        disabled={!!id && !fiche}
-      >
-        <Row gutter={16}>
-          <Col xs={24} sm={8}>
-            <ChampDate
-              name="DateDebut"
-              label="Début du mandat"
-              futurPermis
-              extra={
-                fiche
-                  ? undefined
-                  : 'Le mandat précédent sans date de fin se terminera ce jour-là (passation de pouvoir).'
-              }
-              rules={[{ required: true, message: 'Indiquez la date de début' }]}
-            />
-          </Col>
-          <Col xs={24} sm={8}>
-            <ChampDate
-              name="DateFin"
-              label="Fin du mandat"
-              futurPermis
-              extra="Vide si elle n'est pas connue."
-              dependencies={['DateDebut']}
-              rules={[
-                ({ getFieldValue }) => ({
-                  validator: (_regle, fin: string | null) => {
-                    const debut = getFieldValue('DateDebut') as string | null;
-                    return fin && debut && fin < debut
-                      ? Promise.reject(
-                          new Error('La fin ne peut pas précéder le début'),
-                        )
-                      : Promise.resolve();
-                  },
-                }),
-              ]}
-            />
-          </Col>
-          <Col xs={24} sm={8}>
-            <ChampDate
-              name="DateAG"
-              label="AG qui a élu ce bureau"
-              futurPermis
-              extra="En principe, le jour du début du mandat."
-            />
-          </Col>
-        </Row>
-        <Form.Item name="Description" label="Description">
-          <Input.TextArea
-            autoSize={{ minRows: 1, maxRows: 4 }}
-            maxLength={2000}
-          />
-        </Form.Item>
-        <Typography.Text strong>
-          Déclaration du changement de dirigeants{' '}
-          {fiche && <EtatDeclaration mandat={fiche} />}
-        </Typography.Text>
-        <Typography.Paragraph type="secondary" style={{ marginBlock: 4 }}>
-          Dans les 3 mois qui suivent l'AG, en ligne ou en préfecture (au
-          tribunal en Alsace-Moselle). Rien à déclarer si les personnes et les
-          fonctions sont les mêmes qu'au mandat précédent, sauf en
-          Alsace-Moselle.
-        </Typography.Paragraph>
-        <Row gutter={16}>
-          <Col xs={24} sm={8}>
-            <ChampDate name="DateDeclaration" label="Déclaré le" />
-          </Col>
-          <Col xs={24} sm={8}>
-            <ChampDate
-              name="DateRecepisse"
-              label="Récépissé du"
-              dependencies={['DateDeclaration']}
-              rules={[
-                ({ getFieldValue }) => ({
-                  validator: (_regle, recu: string | null) => {
-                    const declare = getFieldValue('DateDeclaration') as
-                      string | null;
-                    if (recu && !declare)
-                      return Promise.reject(
-                        new Error('Indiquez d’abord la date de déclaration'),
-                      );
-                    return recu && declare && recu < declare
-                      ? Promise.reject(
-                          new Error(
-                            'Le récépissé ne peut pas précéder la déclaration',
-                          ),
-                        )
-                      : Promise.resolve();
-                  },
-                }),
-              ]}
-            />
-          </Col>
-        </Row>
-        <Flex justify="end">
-          <Button
-            type="primary"
-            htmlType="submit"
-            icon={ICONES.enregistrer}
-            loading={envoi}
-          >
-            {fiche ? 'Enregistrer' : 'Créer le mandat'}
-          </Button>
-        </Flex>
-      </Form>
-      <Divider />
-      <Flex align="center" justify="space-between" gap={8} wrap>
-        <Typography.Title level={2} style={{ fontSize: 18, margin: 0 }}>
-          Personnes
-        </Typography.Title>
-        <Flex gap={8} wrap>
-          <Button
-            icon={ICONES.imprimer}
-            disabled={!fiche?.Personnes.length}
-            onClick={() => setDirigeants(true)}
-          >
-            Liste des dirigeants
-          </Button>
-          <Button
-            icon={ICONES.imprimer}
-            disabled={!fiche?.Personnes.length}
-            onClick={() => setEmargement(true)}
-          >
-            Feuille d'émargement
-          </Button>
-          <Button
-            icon={ICONES.envoyer}
-            disabled={!fiche}
-            title={fiche ? undefined : "Créez d'abord le mandat"}
-            onClick={() => setConvocation(true)}
-          >
-            Convoquer par e-mail
-          </Button>
-          <Button
-            icon={ICONES.ajouter}
-            disabled={!fiche}
-            title={fiche ? undefined : "Créez d'abord le mandat"}
-            onClick={() => setAjout(true)}
-          >
-            Ajouter une personne
-          </Button>
-        </Flex>
-      </Flex>
-      <Table<Personne>
-        rowKey="PK_UUID"
-        size="small"
-        style={{ marginTop: 12 }}
-        dataSource={fiche?.Personnes}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        locale={{
-          emptyText: fiche
-            ? 'Personne dans ce mandat'
-            : 'Créez le mandat pour y ajouter des personnes',
-        }}
-        columns={[
-          { title: 'Fonction', dataIndex: 'Libelle', width: 200 },
-          {
-            title: 'Nom',
-            render: (_, p) => (
-              <Flex gap={8} wrap align="center">
-                {[p.Civilite, p.Nom, p.Prenom].filter(Boolean).join(' ')}
-                {p.MembreSupprime && (
-                  <Tag title="Nom gardé du jour de la suppression du membre">
-                    Membre supprimé
-                  </Tag>
-                )}
-              </Flex>
-            ),
-          },
-          {
-            title: 'Actions',
-            align: 'right',
-            width: 320,
-            render: (_, p) => (
-              <>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.modifier}
-                  onClick={() => setFonction(p)}
-                >
-                  Fonction
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={ICONES.modifier}
-                  onClick={() => setDeclaration(p)}
-                >
-                  Déclaration
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={ICONES.supprimer}
-                  onClick={() => retirer(p)}
-                >
-                  Retirer
-                </Button>
-              </>
-            ),
-          },
-        ]}
-      />
-      {fiche && (
-        <>
-          <Divider />
-          <DocumentsMandat mandat={fiche.PK_UUID} />
-        </>
-      )}
-      {dirigeants && fiche && (
-        <FenetreDirigeants
-          mandat={fiche.PK_UUID}
-          surFermeture={() => setDirigeants(false)}
-        />
-      )}
-      {declaration && fiche && (
-        <FenetreDeclaration
-          mandat={fiche.PK_UUID}
-          personne={declaration}
-          surFermeture={() => setDeclaration(undefined)}
-          surEnregistrement={recevoir}
-        />
-      )}
-      {convocation && fiche && (
-        <FenetreConvocation
-          mandat={fiche.PK_UUID}
-          surFermeture={() => setConvocation(false)}
-        />
-      )}
-      {emargement && fiche && (
-        <FenetreEmargement
-          personnes={fiche.Personnes}
-          surFermeture={() => setEmargement(false)}
-        />
-      )}
-      {ajout && fiche && (
-        <AjoutPersonne
-          fiche={fiche}
-          fonctions={fonctions}
-          surFermeture={() => setAjout(false)}
-          surAjout={recevoir}
-        />
-      )}
-      {fonction && fiche && (
-        <FenetreSaisie<{ Fonction: string }>
-          titre={`Fonction de ${fonction.Prenom} ${fonction.Nom}`}
-          valeurs={{ Fonction: fonction.Fonction }}
-          enregistrer={async (saisie) =>
-            recevoir(
-              await appeler<FicheMandat>(
-                'PUT',
-                `/bureau/${fiche.PK_UUID}/personnes/${fonction.PK_UUID}`,
-                saisie,
-              ),
+      {fiche && verrou.bandeau}
+      <ConfigProvider componentDisabled={!verrou.libre}>
+        <Form<SaisieMandat>
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          initialValues={VIDE}
+          onFinish={enregistrer}
+          // Le message du récépissé dépend de la déclaration : revu dès qu'elle change
+          onValuesChange={(
+            changees: Partial<SaisieMandat>,
+            toutes: SaisieMandat,
+          ) => {
+            if ('DateDeclaration' in changees)
+              void form
+                .validateFields(['DateRecepisse'])
+                .catch(() => undefined);
+            // Le mandat commence le jour de l'AG qui l'élit : début repris tant qu'il suit l'AG
+            if (
+              'DateAG' in changees &&
+              changees.DateAG &&
+              (!toutes.DateDebut || toutes.DateDebut === agPrecedente.current)
             )
-          }
-          surFermeture={() => setFonction(undefined)}
+              form.setFieldValue('DateDebut', changees.DateAG);
+            if ('DateAG' in changees)
+              agPrecedente.current = changees.DateAG ?? null;
+          }}
+          disabled={(!!id && !fiche) || undefined}
         >
-          <ChampFonction fonctions={fonctions} />
-        </FenetreSaisie>
-      )}
+          <Row gutter={16}>
+            <Col xs={24} sm={8}>
+              <ChampDate
+                name="DateDebut"
+                label="Début du mandat"
+                futurPermis
+                extra={
+                  fiche
+                    ? undefined
+                    : 'Le mandat précédent sans date de fin se terminera ce jour-là (passation de pouvoir).'
+                }
+                rules={[
+                  { required: true, message: 'Indiquez la date de début' },
+                ]}
+              />
+            </Col>
+            <Col xs={24} sm={8}>
+              <ChampDate
+                name="DateFin"
+                label="Fin du mandat"
+                futurPermis
+                extra="Vide si elle n'est pas connue."
+                dependencies={['DateDebut']}
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator: (_regle, fin: string | null) => {
+                      const debut = getFieldValue('DateDebut') as string | null;
+                      return fin && debut && fin < debut
+                        ? Promise.reject(
+                            new Error('La fin ne peut pas précéder le début'),
+                          )
+                        : Promise.resolve();
+                    },
+                  }),
+                ]}
+              />
+            </Col>
+            <Col xs={24} sm={8}>
+              <ChampDate
+                name="DateAG"
+                label="AG qui a élu ce bureau"
+                futurPermis
+                extra="En principe, le jour du début du mandat."
+              />
+            </Col>
+          </Row>
+          <Form.Item name="Description" label="Description">
+            <Input.TextArea
+              autoSize={{ minRows: 1, maxRows: 4 }}
+              maxLength={2000}
+            />
+          </Form.Item>
+          <Typography.Text strong>
+            Déclaration du changement de dirigeants{' '}
+            {fiche && <EtatDeclaration mandat={fiche} />}
+          </Typography.Text>
+          <Typography.Paragraph type="secondary" style={{ marginBlock: 4 }}>
+            Dans les 3 mois qui suivent l'AG, en ligne ou en préfecture (au
+            tribunal en Alsace-Moselle). Rien à déclarer si les personnes et les
+            fonctions sont les mêmes qu'au mandat précédent, sauf en
+            Alsace-Moselle.
+          </Typography.Paragraph>
+          <Row gutter={16}>
+            <Col xs={24} sm={8}>
+              <ChampDate name="DateDeclaration" label="Déclaré le" />
+            </Col>
+            <Col xs={24} sm={8}>
+              <ChampDate
+                name="DateRecepisse"
+                label="Récépissé du"
+                dependencies={['DateDeclaration']}
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator: (_regle, recu: string | null) => {
+                      const declare = getFieldValue('DateDeclaration') as
+                        string | null;
+                      if (recu && !declare)
+                        return Promise.reject(
+                          new Error('Indiquez d’abord la date de déclaration'),
+                        );
+                      return recu && declare && recu < declare
+                        ? Promise.reject(
+                            new Error(
+                              'Le récépissé ne peut pas précéder la déclaration',
+                            ),
+                          )
+                        : Promise.resolve();
+                    },
+                  }),
+                ]}
+              />
+            </Col>
+          </Row>
+          <Flex justify="end">
+            <Button
+              type="primary"
+              htmlType="submit"
+              icon={ICONES.enregistrer}
+              loading={envoi}
+            >
+              {fiche ? 'Enregistrer' : 'Créer le mandat'}
+            </Button>
+          </Flex>
+        </Form>
+        <Divider />
+        <Flex align="center" justify="space-between" gap={8} wrap>
+          <Typography.Title level={2} style={{ fontSize: 18, margin: 0 }}>
+            Personnes
+          </Typography.Title>
+          <Flex gap={8} wrap>
+            <Button
+              icon={ICONES.imprimer}
+              disabled={!fiche?.Personnes.length}
+              onClick={() => setDirigeants(true)}
+            >
+              Liste des dirigeants
+            </Button>
+            <Button
+              icon={ICONES.imprimer}
+              disabled={!fiche?.Personnes.length}
+              onClick={() => setEmargement(true)}
+            >
+              Feuille d'émargement
+            </Button>
+            <Button
+              icon={ICONES.envoyer}
+              disabled={!fiche}
+              title={fiche ? undefined : "Créez d'abord le mandat"}
+              onClick={() => setConvocation(true)}
+            >
+              Convoquer par e-mail
+            </Button>
+            <Button
+              icon={ICONES.ajouter}
+              disabled={!fiche || undefined}
+              title={fiche ? undefined : "Créez d'abord le mandat"}
+              onClick={() => setAjout(true)}
+            >
+              Ajouter une personne
+            </Button>
+          </Flex>
+        </Flex>
+        <Table<Personne>
+          rowKey="PK_UUID"
+          size="small"
+          style={{ marginTop: 12 }}
+          dataSource={fiche?.Personnes}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: fiche
+              ? 'Personne dans ce mandat'
+              : 'Créez le mandat pour y ajouter des personnes',
+          }}
+          columns={[
+            { title: 'Fonction', dataIndex: 'Libelle', width: 200 },
+            {
+              title: 'Nom',
+              render: (_, p) => (
+                <Flex gap={8} wrap align="center">
+                  {[p.Civilite, p.Nom, p.Prenom].filter(Boolean).join(' ')}
+                  {p.MembreSupprime && (
+                    <Tag title="Nom gardé du jour de la suppression du membre">
+                      Membre supprimé
+                    </Tag>
+                  )}
+                </Flex>
+              ),
+            },
+            {
+              title: 'Actions',
+              align: 'right',
+              width: 320,
+              render: (_, p) => (
+                <>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={ICONES.modifier}
+                    onClick={() => setFonction(p)}
+                  >
+                    Fonction
+                  </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={ICONES.modifier}
+                    onClick={() => setDeclaration(p)}
+                  >
+                    Déclaration
+                  </Button>
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    icon={ICONES.supprimer}
+                    onClick={() => retirer(p)}
+                  >
+                    Retirer
+                  </Button>
+                </>
+              ),
+            },
+          ]}
+        />
+        {fiche && (
+          <>
+            <Divider />
+            <DocumentsMandat mandat={fiche.PK_UUID} />
+          </>
+        )}
+        {dirigeants && fiche && (
+          <FenetreDirigeants
+            mandat={fiche.PK_UUID}
+            surFermeture={() => setDirigeants(false)}
+          />
+        )}
+        {declaration && fiche && (
+          <FenetreDeclaration
+            mandat={fiche.PK_UUID}
+            personne={declaration}
+            surFermeture={() => setDeclaration(undefined)}
+            surEnregistrement={recevoir}
+          />
+        )}
+        {convocation && fiche && (
+          <FenetreConvocation
+            mandat={fiche.PK_UUID}
+            surFermeture={() => setConvocation(false)}
+          />
+        )}
+        {emargement && fiche && (
+          <FenetreEmargement
+            personnes={fiche.Personnes}
+            surFermeture={() => setEmargement(false)}
+          />
+        )}
+        {ajout && fiche && (
+          <AjoutPersonne
+            fiche={fiche}
+            fonctions={fonctions}
+            surFermeture={() => setAjout(false)}
+            surAjout={recevoir}
+          />
+        )}
+        {fonction && fiche && (
+          <FenetreSaisie<{ Fonction: string }>
+            titre={`Fonction de ${fonction.Prenom} ${fonction.Nom}`}
+            valeurs={{ Fonction: fonction.Fonction }}
+            enregistrer={async (saisie) =>
+              recevoir(
+                await appeler<FicheMandat>(
+                  'PUT',
+                  `/bureau/${fiche.PK_UUID}/personnes/${fonction.PK_UUID}`,
+                  saisie,
+                ),
+              )
+            }
+            surFermeture={() => setFonction(undefined)}
+          >
+            <ChampFonction fonctions={fonctions} />
+          </FenetreSaisie>
+        )}
+      </ConfigProvider>
     </Modal>
   );
 }

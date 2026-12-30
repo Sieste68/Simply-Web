@@ -216,7 +216,7 @@ function ChoixActivite({ modifiable }: { modifiable: boolean }) {
       rules={[{ required: true, message: 'Choisissez une activité' }]}
     >
       <Select
-        disabled={!modifiable}
+        disabled={!modifiable || undefined}
         showSearch={{ optionFilterProp: 'label' }}
         placeholder="Code ou description"
         options={activites.map((a) => ({

@@ -1,4 +1,5 @@
 import {
+  ConfigProvider,
   Alert,
   App,
   Col,
@@ -16,7 +17,9 @@ import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate } from '../dates';
 import { ChampsAdresse } from '../membre/ChampsAdresse';
 import { FenetreSaisie } from '../membre/FenetreSaisie';
+import { ICONES } from '../icones';
 import { useOptions } from '../options';
+import { useFicheVerrouillee } from '../verrou';
 import { ChampImputation } from '../paiement';
 import type { Don, FicheMembre, MembreListe } from '../types';
 import { FORMES, NATURES, NATURES_ENTREPRISE, PAIEMENTS } from './libelles';
@@ -84,6 +87,14 @@ export function FenetreDon({
       .catch((e: unknown) => setErreur(messageErreur(e)));
   }, [id, connu]);
 
+  // Don ouvert ailleurs : consultable, pas modifiable ; relu, la fenêtre repart de la fiche relue
+  const [version, setVersion] = useState(0);
+  const idDon = don?.PK_UUID ?? id;
+  const verrou = useFicheVerrouillee('Dons', idDon, async () => {
+    setDon(await appeler<Don>('GET', `/dons/${idDon}`));
+    setVersion((v) => v + 1);
+  });
+
   useEffect(() => {
     if (connu || id) return;
     appeler<{ CodeImputation: string }>('GET', '/dons/imputation-proposee')
@@ -107,8 +118,14 @@ export function FenetreDon({
 
   return (
     <FenetreSaisie<Saisie>
+      key={version}
       titre={don ? `Don n° ${don.ID_Don}` : 'Nouveau don'}
       largeur={720}
+      action={{
+        texte: 'Enregistrer',
+        icone: ICONES.enregistrer,
+        bloque: !verrou.libre,
+      }}
       valeurs={
         don
           ? {
@@ -139,47 +156,50 @@ export function FenetreDon({
         surEnregistrement();
       }}
     >
-      {don?.Annule && (
-        <Alert
-          type="warning"
-          showIcon
-          title="Ce don est annulé : il ne se modifie plus."
-          style={{ marginBottom: 16 }}
+      {verrou.bandeau}
+      <ConfigProvider componentDisabled={!verrou.libre}>
+        {don?.Annule && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Ce don est annulé : il ne se modifie plus."
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        {don?.FactureUUID && (
+          <Alert
+            type="info"
+            showIcon
+            title="Don venu de la cotisation d'une facture"
+            description="Montant, date et paiement viennent des règlements de la facture : ce don ne se modifie pas. Pour le refaire : annuler son reçu s'il en a un, retirer le don, puis le préparer de nouveau depuis la facture."
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        {don?.Recu && (
+          <Alert
+            type="info"
+            showIcon
+            title={`Reçu fiscal n° ${don.Recu.Numero} délivré`}
+            description="Le don ne se modifie plus. Pour le corriger : annuler le reçu depuis la liste (motif demandé), corriger le don, puis délivrer un nouveau reçu."
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        <Donateur />
+        <ChampsAdresse adresse={don ?? {}} roles={false} />
+        {fige && !don?.Annule && (
+          <Alert
+            type="info"
+            showIcon
+            title="Mouvement de caisse vérifié"
+            description="Montant, date, nature, paiement et imputation ne se modifient plus. Pour corriger, annuler le don depuis la liste, puis le saisir de nouveau."
+            style={{ marginBottom: 16 }}
+          />
+        )}
+        <LeDon
+          fige={fige}
+          enCaisse={don ? !!don.Mouvement : !options?.DonSansCaisse}
         />
-      )}
-      {don?.FactureUUID && (
-        <Alert
-          type="info"
-          showIcon
-          title="Don venu de la cotisation d'une facture"
-          description="Montant, date et paiement viennent des règlements de la facture : ce don ne se modifie pas. Pour le refaire : annuler son reçu s'il en a un, retirer le don, puis le préparer de nouveau depuis la facture."
-          style={{ marginBottom: 16 }}
-        />
-      )}
-      {don?.Recu && (
-        <Alert
-          type="info"
-          showIcon
-          title={`Reçu fiscal n° ${don.Recu.Numero} délivré`}
-          description="Le don ne se modifie plus. Pour le corriger : annuler le reçu depuis la liste (motif demandé), corriger le don, puis délivrer un nouveau reçu."
-          style={{ marginBottom: 16 }}
-        />
-      )}
-      <Donateur />
-      <ChampsAdresse adresse={don ?? {}} roles={false} />
-      {fige && !don?.Annule && (
-        <Alert
-          type="info"
-          showIcon
-          title="Mouvement de caisse vérifié"
-          description="Montant, date, nature, paiement et imputation ne se modifient plus. Pour corriger, annuler le don depuis la liste, puis le saisir de nouveau."
-          style={{ marginBottom: 16 }}
-        />
-      )}
-      <LeDon
-        fige={fige}
-        enCaisse={don ? !!don.Mouvement : !options?.DonSansCaisse}
-      />
+      </ConfigProvider>
     </FenetreSaisie>
   );
 }
@@ -373,7 +393,7 @@ function LeDon({ fige, enCaisse }: { fige: boolean; enCaisse: boolean }) {
             rules={[{ required: true, message: 'Le montant est obligatoire' }]}
           >
             <InputNumber<number>
-              disabled={fige}
+              disabled={fige || undefined}
               min={0.01}
               precision={2}
               decimalSeparator=","
@@ -388,7 +408,7 @@ function LeDon({ fige, enCaisse }: { fige: boolean; enCaisse: boolean }) {
         <Col xs={24} sm={12}>
           <Form.Item name="Nature" label="Nature du don">
             <Select
-              disabled={fige}
+              disabled={fige || undefined}
               options={entreprise ? NATURES_ENTREPRISE : NATURES}
             />
           </Form.Item>
@@ -433,7 +453,7 @@ function LeDon({ fige, enCaisse }: { fige: boolean; enCaisse: boolean }) {
               ]}
             >
               <Select
-                disabled={fige}
+                disabled={fige || undefined}
                 options={PAIEMENTS.map((value) => ({ value, label: value }))}
               />
             </Form.Item>
@@ -441,7 +461,7 @@ function LeDon({ fige, enCaisse }: { fige: boolean; enCaisse: boolean }) {
           <Col xs={24} sm={12}>
             {paiement === 'Chèque' && (
               <Form.Item name="NumeroCheque" label="Numéro du chèque">
-                <Input disabled={fige} maxLength={50} />
+                <Input disabled={fige || undefined} maxLength={50} />
               </Form.Item>
             )}
           </Col>

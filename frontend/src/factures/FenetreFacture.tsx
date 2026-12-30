@@ -1,4 +1,14 @@
-import { Alert, App, Button, Drawer, Flex, Form, Radio, Spin } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  ConfigProvider,
+  Drawer,
+  Flex,
+  Form,
+  Radio,
+  Spin,
+} from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
@@ -10,6 +20,7 @@ import { AnnulerFacture, LiensAvoir } from './Avoir';
 import { BoutonEnvoi } from './Envoi';
 import { RecuCotisation } from './RecuCotisation';
 import { useOptions } from '../options';
+import { useFicheVerrouillee } from '../verrou';
 import { FenetreReglement, nommer, Reglements } from './Reglements';
 import { LignesFacture } from './LignesFacture';
 import {
@@ -80,6 +91,13 @@ export function FenetreFacture({
     return () => annulation.abort();
   }, [id]);
 
+  // Facture ouverte ailleurs : consultable, pas modifiable
+  const verrou = useFicheVerrouillee('Factures', id, async () => {
+    setFacture(await appeler<FicheFacture>('GET', `/factures/${id}`));
+    modifiee.current = false;
+    setVersion((v) => v + 1);
+  });
+
   const fermer = () => {
     if (!modifiee.current) {
       surFermeture();
@@ -138,6 +156,7 @@ export function FenetreFacture({
       onClose={fermer}
       extra={
         facture &&
+        verrou.libre &&
         facture.Statut < STATUT_PAYEE && (
           <Button
             type={emise ? 'primary' : 'default'}
@@ -151,80 +170,88 @@ export function FenetreFacture({
     >
       {erreur && <Alert type="error" showIcon title={erreur} />}
       {id && !facture && !erreur && <Spin />}
-      {emise && (
-        <>
-          <LiensAvoir
+      {facture && verrou.bandeau}
+      <ConfigProvider componentDisabled={!verrou.libre}>
+        {emise && (
+          <>
+            <LiensAvoir
+              facture={facture}
+              surOuverture={setId}
+              surRefaite={(brouillon) => {
+                setId(brouillon.PK_UUID);
+                actualiser(brouillon);
+              }}
+            />
+            <Flex gap={8} wrap style={{ marginBottom: 24 }}>
+              <Button
+                icon={ICONES.pdf}
+                href={cheminPdf(facture.PK_UUID)}
+                target="_blank"
+                // Consultation : permis même si la facture est ouverte ailleurs
+                disabled={false}
+              >
+                Ouvrir le PDF
+              </Button>
+              {facture.NomClient && (
+                <BoutonEnvoi
+                  genre="factures"
+                  id={facture.PK_UUID}
+                  titre={titre}
+                />
+              )}
+              {facture.Type === TYPE_FACTURE &&
+                facture.Statut === STATUT_PAYEE &&
+                options?.DonActif && (
+                  <RecuCotisation facture={facture.PK_UUID} />
+                )}
+              {facture.Type !== TYPE_AVOIR &&
+                facture.Statut < STATUT_ANNULEE && (
+                  <AnnulerFacture
+                    facture={facture}
+                    surAnnulation={(avoir) => {
+                      setId(avoir.PK_UUID);
+                      actualiser(avoir);
+                    }}
+                  />
+                )}
+            </Flex>
+            {deductions}
+            {/* Rien à montrer s'il n'y a rien à rembourser */}
+            {(facture.Type !== TYPE_AVOIR ||
+              facture.Reste > 0 ||
+              facture.Reglements.length > 0) &&
+              reglements}
+          </>
+        )}
+        {(!id || facture) && (
+          <Formulaire
+            key={version}
             facture={facture}
-            surOuverture={setId}
-            surRefaite={(brouillon) => {
-              setId(brouillon.PK_UUID);
-              actualiser(brouillon);
+            client={client}
+            surModification={() => (modifiee.current = true)}
+            surActualisation={actualiser}
+            surEnregistrement={() => {
+              message.success('Brouillon enregistré');
+              surEnregistrement();
+              surFermeture();
             }}
           />
-          <Flex gap={8} wrap style={{ marginBottom: 24 }}>
-            <Button
-              icon={ICONES.pdf}
-              href={cheminPdf(facture.PK_UUID)}
-              target="_blank"
-            >
-              Ouvrir le PDF
-            </Button>
-            {facture.NomClient && (
-              <BoutonEnvoi
-                genre="factures"
-                id={facture.PK_UUID}
-                titre={titre}
-              />
-            )}
-            {facture.Type === TYPE_FACTURE &&
-              facture.Statut === STATUT_PAYEE &&
-              options?.DonActif && <RecuCotisation facture={facture.PK_UUID} />}
-            {facture.Type !== TYPE_AVOIR && facture.Statut < STATUT_ANNULEE && (
-              <AnnulerFacture
-                facture={facture}
-                surAnnulation={(avoir) => {
-                  setId(avoir.PK_UUID);
-                  actualiser(avoir);
-                }}
-              />
-            )}
-          </Flex>
-          {deductions}
-          {/* Rien à montrer s'il n'y a rien à rembourser */}
-          {(facture.Type !== TYPE_AVOIR ||
-            facture.Reste > 0 ||
-            facture.Reglements.length > 0) &&
-            reglements}
-        </>
-      )}
-      {(!id || facture) && (
-        <Formulaire
-          key={version}
-          facture={facture}
-          client={client}
-          surModification={() => (modifiee.current = true)}
-          surActualisation={actualiser}
-          surEnregistrement={() => {
-            message.success('Brouillon enregistré');
-            surEnregistrement();
-            surFermeture();
-          }}
-        />
-      )}
-      {!emise && facture && <div style={{ marginTop: 32 }}>{deductions}</div>}
-      {!emise && reglements}
-      {ajout && facture && (
-        <FenetreReglement
-          facture={facture}
-          surFermeture={() => setAjout(false)}
-          surChangement={(aJour) => {
-            changerReglements(aJour);
-            message.success(
-              `${nommer(facture).replace(/^./, (c) => c.toUpperCase())} enregistré`,
-            );
-          }}
-        />
-      )}
+        )}
+        {!emise && facture && <div style={{ marginTop: 32 }}>{deductions}</div>}
+        {!emise && reglements}
+        {ajout && facture && (
+          <FenetreReglement
+            facture={facture}
+            surFermeture={() => setAjout(false)}
+            surChangement={(aJour) => {
+              changerReglements(aJour);
+              message.success(
+                `${nommer(facture).replace(/^./, (c) => c.toUpperCase())} enregistré`,
+              );
+            }}
+          />
+        )}
+      </ConfigProvider>
     </Drawer>
   );
 }
@@ -282,7 +309,7 @@ function Formulaire({
       form={form}
       layout="vertical"
       requiredMark={false}
-      disabled={emise}
+      disabled={emise || undefined}
       initialValues={{
         ...valeurs(facture, client),
         Type: facture?.Type ?? 380,

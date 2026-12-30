@@ -814,6 +814,96 @@ describe('Membres (e2e)', () => {
       await prisma.xUtilisateurs.deleteMany({ where: { Initiales: 'MB' } });
     });
 
+    it('protège aussi factures, devis, activités et bureau', async () => {
+      const { PK_UUID: client } = await creer({ Nom: 'Client' });
+      const ligne = {
+        MotifTVA: '',
+        CodeActivite: '',
+        Description: 'Livre',
+        Quantite: 1,
+        MontantHT: 10,
+        TauxTVA: 0,
+      };
+      const piece = {
+        Type: 380,
+        Lignes: [ligne],
+        Remise: 0,
+        RemiseCalculee: 0,
+      };
+      const facture = (
+        await post('/factures', {
+          MembreUUID: client,
+          ...piece,
+          Remarque: '',
+        }).expect(201)
+      ).body.PK_UUID as string;
+      const devis = (
+        await post('/devis', {
+          MembreUUID: client,
+          Lignes: [ligne],
+          Remise: 0,
+          RemiseCalculee: 0,
+          Remarque: '',
+          ValidTo: '2099-12-31',
+        }).expect(201)
+      ).body.PK_UUID as string;
+      const activite = (
+        await post('/activites', {
+          Code: 'VERROU',
+          Description: 'Essai',
+          Tarif: 10,
+          TauxTVA: 0,
+          Prestation: true,
+          DateDebut: null,
+          DateFin: null,
+          Duree: 1,
+        }).expect(201)
+      ).body.PK_UUID as string;
+      const mandat = (
+        await post('/bureau', { DateDebut: '2026-01-01' }).expect(201)
+      ).body.PK_UUID as string;
+
+      const essayer = async (
+        table: string,
+        id: string,
+        methode: 'put' | 'delete',
+        chemin: string,
+        corps?: object,
+      ) => {
+        await http()
+          .post('/verrous')
+          .set('Cookie', cookie)
+          .set('X-Onglet', ONGLET_A)
+          .send({ Table: table, Id: id })
+          .expect(200);
+        await http()
+          [methode](chemin)
+          .set('Cookie', cookie)
+          .set('X-Onglet', ONGLET_B)
+          .send(corps)
+          .expect(409);
+        await http()
+          .post('/verrous/liberation')
+          .set('Cookie', cookie)
+          .set('X-Onglet', ONGLET_A)
+          .send({ Table: table, Id: id })
+          .expect(204);
+      };
+      await essayer('Factures', facture, 'put', `/factures/${facture}`, {
+        ...piece,
+        Remarque: 'x',
+      });
+      await essayer('Devis', devis, 'delete', `/devis/${devis}`);
+      await essayer('Activites', activite, 'delete', `/activites/${activite}`);
+      await essayer('Bureau', mandat, 'put', `/bureau/${mandat}`, {
+        DateDebut: '2026-01-01',
+      });
+      // Le verrou levé, la modification passe
+      const fin = await supprimer(`/activites/${activite}`);
+      expect([fin.status, fin.body.message]).toEqual([204, undefined]);
+      await prisma.cA.deleteMany();
+    });
+
     it('refuse une table inconnue ou un onglet absent', async () => {
       const { PK_UUID: id } = await creer({ Nom: 'Verrou' });
       await http()
@@ -825,7 +915,7 @@ describe('Membres (e2e)', () => {
         .post('/verrous')
         .set('Cookie', cookie)
         .set('X-Onglet', ONGLET_A)
-        .send({ Table: 'Factures', Id: id })
+        .send({ Table: 'Inconnue', Id: id })
         .expect(400);
     });
   });

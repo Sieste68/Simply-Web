@@ -23,6 +23,7 @@ import {
 import type { ControleDevis } from './emission-devis.service';
 import { EmissionDevisService } from './emission-devis.service';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 /** Totaux d'une saisie en cours : `POST /factures/totaux`, même calcul. */
 @Can.Anyone()
@@ -62,6 +63,7 @@ export class DevisController {
   }
 
   /** Sans retour en arrière. */
+  @Verrouillee('Devis')
   @Post(':id/emission')
   @HttpCode(200)
   async emettre(
@@ -73,6 +75,7 @@ export class DevisController {
   }
 
   /** Renvoie aussi le brouillon de facture créé. */
+  @Verrouillee('Devis')
   @Post(':id/acceptation')
   @HttpCode(200)
   accepter(@Param('id') id: string): Promise<DevisAccepte> {
@@ -80,6 +83,7 @@ export class DevisController {
   }
 
   /** Sans retour en arrière. */
+  @Verrouillee('Devis')
   @Post(':id/refus')
   @HttpCode(200)
   refuser(@Param('id') id: string): Promise<FicheDevis> {
@@ -96,6 +100,7 @@ export class DevisController {
     return this.service.creer(dto);
   }
 
+  @Verrouillee('Devis')
   @Put(':id')
   modifier(
     @Param('id') id: string,
@@ -104,6 +109,7 @@ export class DevisController {
     return this.service.modifier(id, dto);
   }
 
+  @Verrouillee('Devis')
   @Delete(':id')
   @HttpCode(204)
   supprimer(@Param('id') id: string): Promise<void> {

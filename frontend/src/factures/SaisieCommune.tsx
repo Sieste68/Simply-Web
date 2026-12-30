@@ -341,7 +341,7 @@ export function ChoixClient({ impose }: { impose?: Lien }) {
       rules={[{ required: true, message: 'Choisissez un client' }]}
     >
       <Select
-        disabled={!!impose}
+        disabled={!!impose || undefined}
         loading={!impose && !membres}
         placeholder="Nom, prénom ou entreprise"
         showSearch={{

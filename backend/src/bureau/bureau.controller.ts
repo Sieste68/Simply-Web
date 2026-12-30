@@ -36,6 +36,7 @@ import { BureauService } from './bureau.service';
 import type { DocumentMandat } from './documents-mandat.service';
 import { DocumentsMandatService } from './documents-mandat.service';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 /** Bureau ou comité de direction : mandats et personnes qui y ont une fonction. */
 @Can.Anyone()
@@ -73,6 +74,7 @@ export class BureauController {
     return this.service.creer(dto);
   }
 
+  @Verrouillee('Bureau')
   @Put(':id')
   modifier(
     @Param('id') id: string,
@@ -81,6 +83,7 @@ export class BureauController {
     return this.service.modifier(id, dto);
   }
 
+  @Verrouillee('Bureau')
   @Delete(':id')
   @HttpCode(204)
   supprimer(@Param('id') id: string): Promise<void> {
@@ -92,6 +95,7 @@ export class BureauController {
     return this.service.candidats(id);
   }
 
+  @Verrouillee('Bureau')
   @Post(':id/personnes')
   ajouterPersonne(
     @Param('id') id: string,
@@ -100,6 +104,7 @@ export class BureauController {
     return this.service.ajouterPersonne(id, dto);
   }
 
+  @Verrouillee('Bureau')
   @Put(':id/personnes/:idPersonne')
   modifierPersonne(
     @Param('id') id: string,
@@ -110,6 +115,7 @@ export class BureauController {
   }
 
   /** Informations à déclarer pour cette personne (profession, nationalité, domicile, naissance). */
+  @Verrouillee('Bureau')
   @Put(':id/personnes/:idPersonne/declaration')
   modifierDeclaration(
     @Param('id') id: string,
@@ -125,6 +131,7 @@ export class BureauController {
     return this.service.listeDirigeants(id);
   }
 
+  @Verrouillee('Bureau')
   @Delete(':id/personnes/:idPersonne')
   retirerPersonne(
     @Param('id') id: string,
@@ -139,6 +146,7 @@ export class BureauController {
   }
 
   /** Champ multipart « fichier », 20 Mo au plus, tout type. */
+  @Verrouillee('Bureau')
   @Post(':id/documents')
   @UseInterceptors(FileInterceptor('fichier', RECEPTION_DOCUMENT))
   joindre(
@@ -163,6 +171,7 @@ export class BureauController {
     });
   }
 
+  @Verrouillee('Bureau')
   @Delete(':id/documents/:idDocument')
   @HttpCode(204)
   supprimerDocument(

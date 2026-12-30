@@ -24,6 +24,7 @@ import type {
 } from './participations.service';
 import { ParticipationsService } from './participations.service';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 /** Participants d'une activité : inscription en masse et présences. */
 @Can.Anyone()
@@ -81,6 +82,7 @@ export class ParticipationsMembreController {
     return this.service.duMembre(id);
   }
 
+  @Verrouillee('Membres')
   @Post()
   @HttpCode(204)
   ajouter(
@@ -90,6 +92,7 @@ export class ParticipationsMembreController {
     return this.service.ajouter(id, dto);
   }
 
+  @Verrouillee('Membres')
   @Put(':idParticipation')
   @HttpCode(204)
   modifier(
@@ -100,6 +103,7 @@ export class ParticipationsMembreController {
     return this.service.modifier(id, idParticipation, dto);
   }
 
+  @Verrouillee('Membres')
   @Delete(':idParticipation')
   @HttpCode(204)
   supprimer(

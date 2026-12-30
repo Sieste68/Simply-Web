@@ -233,7 +233,9 @@ export function Coordonnees({
                 : 'Un seul téléphone et un seul e-mail principaux ; le premier saisi l’est d’office.'
             }
           >
-            <Checkbox disabled={contact.Principal}>Contact principal</Checkbox>
+            <Checkbox disabled={contact.Principal || undefined}>
+              Contact principal
+            </Checkbox>
           </Form.Item>
         </FenetreSaisie>
       )}

@@ -12,9 +12,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ICONES } from '../icones';
 import { appeler, messageErreur } from '../api';
-import { useAdministrateur } from '../connecte';
 import { useOptions } from '../options';
-import { useVerrou, type Detenteur } from '../verrou';
+import { useFicheVerrouillee } from '../verrou';
 import type { FicheMembre } from '../types';
 import { Coordonnees } from './Coordonnees';
 import { Identite } from './Identite';
@@ -52,11 +51,14 @@ export function FenetreMembre({
   const noterModification = useCallback((valeur: boolean) => {
     modifie.current = valeur;
   }, []);
-  // Fiche ouverte ailleurs : consultable, pas modifiable
-  const verrou = useVerrou('Membres', id);
-  const administrateur = useAdministrateur();
   // Changée à chaque rechargement : les onglets repartent de la fiche relue
   const [version, setVersion] = useState(0);
+  // Fiche ouverte ailleurs : consultable, pas modifiable
+  const verrou = useFicheVerrouillee('Membres', id, async () => {
+    setMembre(await appeler<FicheMembre>('GET', `/membres/${id}`));
+    modifie.current = false;
+    setVersion((v) => v + 1);
+  });
 
   useEffect(() => {
     if (!id) return;
@@ -74,37 +76,6 @@ export function FenetreMembre({
     surChangement();
     setMembre(await appeler<FicheMembre>('GET', `/membres/${id}`));
   };
-
-  /** Relit la fiche et tente de reprendre le verrou (bouton « Recharger » du bandeau). */
-  const rechargerFiche = async () => {
-    try {
-      const libre = await verrou.reprendre();
-      setMembre(await appeler<FicheMembre>('GET', `/membres/${id}`));
-      modifie.current = false;
-      setVersion((v) => v + 1);
-      if (libre) message.success('Fiche rechargée : vous pouvez la modifier');
-    } catch (e) {
-      setErreur(messageErreur(e));
-    }
-  };
-
-  const forcer = () =>
-    modal.confirm({
-      title: 'Libérer cette fiche ?',
-      content: `${verrou.par?.Nom || verrou.par?.Initiales} ne pourra plus enregistrer ce qu'il ou elle était en train de saisir.`,
-      okText: 'Libérer et modifier',
-      onOk: async () => {
-        try {
-          await verrou.forcer();
-          await rechargerFiche();
-        } catch (e) {
-          modal.error({
-            title: 'Fiche non libérée',
-            content: messageErreur(e),
-          });
-        }
-      },
-    });
 
   const fermer = () => {
     if (!modifie.current) {
@@ -196,14 +167,7 @@ export function FenetreMembre({
       {erreur && <Alert type="error" showIcon title={erreur} />}
       {!id && identite}
       {id && !membre && !erreur && <Spin />}
-      {membre && !verrou.libre && (
-        <BandeauVerrou
-          par={verrou.par}
-          administrateur={administrateur}
-          surRecharger={() => void rechargerFiche()}
-          surForcer={forcer}
-        />
-      )}
+      {membre && verrou.bandeau}
       {membre && (
         <ConfigProvider componentDisabled={!verrou.libre}>
           <Flex align="center" gap={16} style={{ marginBottom: 8 }}>
@@ -293,50 +257,5 @@ export function FenetreMembre({
         </ConfigProvider>
       )}
     </Drawer>
-  );
-}
-
-/** Fiche tenue par un autre onglet : qui, depuis quand, et que faire. */
-function BandeauVerrou({
-  par,
-  administrateur,
-  surRecharger,
-  surForcer,
-}: {
-  par: Detenteur | null;
-  administrateur: boolean;
-  surRecharger: () => void;
-  surForcer: () => void;
-}) {
-  const depuis = par
-    ? new Date(par.Depuis).toLocaleTimeString('fr-FR', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
-  return (
-    <Alert
-      type="warning"
-      showIcon
-      style={{ marginBottom: 16 }}
-      title={
-        par
-          ? `Fiche en cours de modification par ${par.Nom || par.Initiales} depuis ${depuis}`
-          : 'Fiche en cours de modification ailleurs'
-      }
-      description="Vous pouvez la consulter, pas la modifier. Rechargez-la quand elle sera libre : vous verrez la dernière version enregistrée."
-      action={
-        <Flex vertical gap={8}>
-          <Button size="small" type="primary" onClick={surRecharger}>
-            Recharger
-          </Button>
-          {administrateur && (
-            <Button size="small" danger onClick={surForcer}>
-              Forcer
-            </Button>
-          )}
-        </Flex>
-      }
-    />
   );
 }

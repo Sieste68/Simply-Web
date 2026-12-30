@@ -15,6 +15,7 @@ import type { Activite } from './activites.service';
 import { ActivitesService } from './activites.service';
 import { ActiviteDto, ListerActivitesDto } from './dto/activites.dto';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 @Can.Anyone()
 @Controller('activites')
@@ -36,6 +37,7 @@ export class ActivitesController {
     return this.service.creer(dto);
   }
 
+  @Verrouillee('Activites')
   @Put(':id')
   modifier(
     @Param('id') id: string,
@@ -45,6 +47,7 @@ export class ActivitesController {
   }
 
   /** `participations` : nombre de participations dont la suppression est confirmée. */
+  @Verrouillee('Activites')
   @Delete(':id')
   @HttpCode(204)
   supprimer(

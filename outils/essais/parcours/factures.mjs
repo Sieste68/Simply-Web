@@ -466,8 +466,9 @@ try {
     await fen.getByRole('button', { name: 'Annuler' }).click();
     const an = new Date().getFullYear();
     const id = (await api('GET', '/factures?filtre=impayees'))[0].PK_UUID;
+    // Fenêtre fermée d'abord : elle tient le verrou de la facture
+    await page.locator('.ant-drawer-close').click(); await ferme(); await page.waitForTimeout(300);
     const a = await api('POST', `/factures/${id}/avoir`, { Motif: 'Essai', ARembourser: 0, SansEmail: true });
-    await page.locator('.ant-drawer-close').click(); await ferme();
     await page.locator('.ant-segmented-item', { hasText: 'Avoirs' }).click();
     await page.getByRole('row').filter({ hasText: a.IDFacture }).getByRole('button', { name: 'Afficher' }).click();
     await tiroir.getByText(eu("Elle n'avait pas été payée")).waitFor();

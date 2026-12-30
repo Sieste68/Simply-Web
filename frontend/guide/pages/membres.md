@@ -59,7 +59,7 @@ se saisissent une fois la fiche créée.
 ### Une fiche ouverte par quelqu'un d'autre
 
 Une fiche ne se modifie que par **une personne à la fois** : la première qui l'ouvre la réserve jusqu'à ce qu'elle
-la ferme. Les autres la voient avec le bandeau « Fiche en cours de modification par … depuis … » : ils peuvent la
+la ferme. Il en va de même pour les factures, les devis, les dons, les activités et les mandats du bureau. Les autres la voient avec le bandeau « Fiche en cours de modification par … depuis … » : ils peuvent la
 **consulter**, pas la modifier. Une fois la fiche libérée, **Recharger** affiche la dernière version enregistrée et
 permet de la modifier.
 

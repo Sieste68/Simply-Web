@@ -7,8 +7,15 @@
 /** Sans signal de l'onglet pendant ce temps, le verrou tombe. */
 export const DUREE_VERROU_MS = 2 * 60_000;
 
-/** Fiches qui se verrouillent ; les autres suivront une à une. */
-export const TABLES_VERROUILLABLES = ['Membres'] as const;
+/** Fiches qui se verrouillent. */
+export const TABLES_VERROUILLABLES = [
+  'Membres',
+  'Factures',
+  'Devis',
+  'Dons',
+  'Activites',
+  'Bureau',
+] as const;
 export type TableVerrouillable = (typeof TABLES_VERROUILLABLES)[number];
 
 /** En-tête HTTP qui porte le jeton de l'onglet (tiré au hasard à chaque chargement de la page). */

@@ -30,6 +30,7 @@ import {
   RetirerDonDto,
 } from './dto/dons.dto';
 import { Can } from '@nestjs/authorization';
+import { Verrouillee } from '../verrous/verrou.guard';
 
 @Can.Anyone()
 @Controller('dons')
@@ -111,6 +112,7 @@ export class DonsController {
     return this.dons.creer(dto);
   }
 
+  @Verrouillee('Dons')
   @Put(':id')
   modifier(
     @Param('id') id: string,
@@ -121,6 +123,7 @@ export class DonsController {
   }
 
   /** POST et non DELETE : un motif est exigé. */
+  @Verrouillee('Dons')
   @Post(':id/retrait')
   @HttpCode(204)
   retirer(
@@ -132,6 +135,7 @@ export class DonsController {
   }
 
   /** Mouvement de caisse déjà vérifié : compensé par un mouvement inverse. */
+  @Verrouillee('Dons')
   @Post(':id/annulation')
   @HttpCode(200)
   annuler(
@@ -161,6 +165,7 @@ export class DonsController {
     });
   }
 
+  @Verrouillee('Dons')
   @Post(':id/recu')
   @HttpCode(200)
   emettre(
@@ -181,6 +186,7 @@ export class DonsController {
     });
   }
 
+  @Verrouillee('Dons')
   @Post(':id/recu/annulation')
   @HttpCode(200)
   annulerRecu(
