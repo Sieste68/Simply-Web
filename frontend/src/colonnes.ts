@@ -2,7 +2,8 @@ import { enEuros, telechargerCsv, type ValeurCsv } from './csv';
 import { echapper, imprimer } from './impression';
 
 /** Listes dont l'utilisateur choisit les colonnes (même nom côté serveur, `/preferences/colonnes/:liste`). */
-export type ListeColonnes = 'membres' | 'factures' | 'activites' | 'caisse';
+export type ListeColonnes =
+  'membres' | 'factures' | 'activites' | 'caisse' | 'ecranMembres';
 
 /** Colonne possible d'une liste imprimée ou exportée (ListeStandard de 4D : colonnes au choix). */
 export interface Colonne<T> {

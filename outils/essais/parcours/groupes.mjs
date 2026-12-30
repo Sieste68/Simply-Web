@@ -94,6 +94,29 @@ try {
   await fen.getByRole('button', { name: 'Fermer' }).last().click();
   ok('groupes : création, liste affichée ajoutée, ajout par recherche, retrait, copie, nom unique, suppression');
 
+  // Colonnes de l'écran : choix gardé après rechargement, nom toujours en premier
+  await page.getByLabel('Rechercher un membre').fill('');
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  const titres = async () => (await page.locator('.ant-table-thead th').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+  assert.deepEqual(await titres(), ['Nom', 'État', 'Téléphone / e-mail', 'Ville', 'Rattachement']);
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  const col = page.getByRole('dialog', { name: 'Colonnes affichées' });
+  const caseDe = (t) => col.getByRole('checkbox', { name: new RegExp(`^(\\d+\\. )?${t}$`) });
+  await caseDe('Téléphone / e-mail').uncheck();
+  await caseDe('Rattachement').uncheck();
+  for (const t of ['Téléphone', 'E-mail', 'Groupes']) await caseDe(t).check();
+  await page.screenshot({ path: 'vues/colonnes-ecran.png' });
+  await col.getByRole('button', { name: 'Appliquer' }).click();
+  await col.waitFor({ state: 'hidden' });
+  const attendu = ['Nom', 'État', 'Ville', 'Téléphone', 'E-mail', 'Groupes'];
+  assert.deepEqual(await titres(), attendu);
+  await page.getByRole('row').filter({ hasText: 'MARTIN Anne' }).getByText('Chorale', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  assert.deepEqual(await titres(), attendu);
+  await page.screenshot({ path: 'vues/colonnes-ecran-liste.png' });
+  ok('colonnes de la liste : choix appliqué, groupes affichés, choix gardé');
+
   // Filtre par groupe
   await page.getByLabel('Rechercher un membre').fill('');
   await page.getByLabel('Groupe').click();

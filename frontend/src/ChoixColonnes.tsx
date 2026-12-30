@@ -14,8 +14,29 @@ import type { ListeColonnes } from './colonnes';
 import { ICONES } from './icones';
 
 /**
- * Colonnes de la liste imprimée ou exportée (ListeStandard de 4D) : cochées et ordonnées, retenues pour
- * l'utilisateur connecté sur le serveur.
+ * Colonnes d'une liste lues pour l'utilisateur connecté : `null` tant qu'elles ne sont pas lues,
+ * celles par défaut s'il n'a rien choisi ou si la lecture échoue.
+ */
+export function useColonnesChoisies(
+  liste: ListeColonnes,
+  defaut: string[],
+): [string[] | null, (cles: string[]) => void] {
+  const [cles, setCles] = useState<string[] | null>(null);
+  useEffect(() => {
+    appeler<{ Colonnes: string[] | null }>(
+      'GET',
+      `/preferences/colonnes/${liste}`,
+    )
+      .then(({ Colonnes }) => setCles(Colonnes ?? defaut))
+      .catch(() => setCles(defaut));
+    // Lu une fois à l'ouverture de l'écran
+  }, []);
+  return [cles, setCles];
+}
+
+/**
+ * Colonnes de la liste imprimée ou exportée (ListeStandard de 4D), ou affichée à l'écran avec
+ * `surAppliquer` : cochées et ordonnées, retenues pour l'utilisateur connecté sur le serveur.
  */
 export function ChoixColonnes({
   liste,
@@ -24,6 +45,7 @@ export function ChoixColonnes({
   surFermeture,
   surImprimer,
   surExporter,
+  surAppliquer,
 }: {
   liste: ListeColonnes;
   /** Toutes les colonnes proposées, dans l'ordre de la fenêtre. */
@@ -31,8 +53,10 @@ export function ChoixColonnes({
   /** Colonnes proposées tant que l'utilisateur n'a rien choisi. */
   defaut: string[];
   surFermeture: () => void;
-  surImprimer: (cles: string[]) => Promise<void>;
-  surExporter: (cles: string[]) => Promise<void>;
+  surImprimer?: (cles: string[]) => Promise<void>;
+  surExporter?: (cles: string[]) => Promise<void>;
+  /** Colonnes de l'écran : un seul bouton, Appliquer. */
+  surAppliquer?: (cles: string[]) => void;
 }) {
   const { message } = App.useApp();
   const toutes = catalogue.map((c) => c.cle);
@@ -46,7 +70,7 @@ export function ChoixColonnes({
   const [ordre, setOrdre] = useState<string[]>();
   const [coches, setCoches] = useState<string[]>([]);
   const [erreur, setErreur] = useState<string>();
-  const [action, setAction] = useState<'imprimer' | 'exporter'>();
+  const [action, setAction] = useState<'imprimer' | 'exporter' | 'appliquer'>();
 
   const appliquer = (retenues: string[]) => {
     setOrdre(ordonner(retenues));
@@ -80,7 +104,7 @@ export function ChoixColonnes({
     setOrdre(suite);
   };
 
-  const lancer = async (quoi: 'imprimer' | 'exporter') => {
+  const lancer = async (quoi: 'imprimer' | 'exporter' | 'appliquer') => {
     setAction(quoi);
     try {
       // Choix retenu même si l'impression échoue ensuite
@@ -91,7 +115,8 @@ export function ChoixColonnes({
           'Choix des colonnes non enregistré pour la prochaine fois',
         ),
       );
-      await (quoi === 'imprimer' ? surImprimer : surExporter)(retenues);
+      if (quoi === 'appliquer') surAppliquer?.(retenues);
+      else await (quoi === 'imprimer' ? surImprimer : surExporter)?.(retenues);
     } finally {
       setAction(undefined);
     }
@@ -100,30 +125,45 @@ export function ChoixColonnes({
   return (
     <Modal
       open
-      title="Colonnes à imprimer ou exporter"
+      title={
+        surAppliquer ? 'Colonnes affichées' : 'Colonnes à imprimer ou exporter'
+      }
       width={560}
       onCancel={surFermeture}
       footer={
         <Flex gap={8} wrap justify="end">
           <Button onClick={() => appliquer(defaut)}>Colonnes par défaut</Button>
           <Button onClick={surFermeture}>Fermer</Button>
-          <Button
-            icon={ICONES.exporter}
-            disabled={!retenues.length || !!action}
-            loading={action === 'exporter'}
-            onClick={() => void lancer('exporter')}
-          >
-            Exporter
-          </Button>
-          <Button
-            type="primary"
-            icon={ICONES.imprimer}
-            disabled={!retenues.length || !!action}
-            loading={action === 'imprimer'}
-            onClick={() => void lancer('imprimer')}
-          >
-            Imprimer
-          </Button>
+          {surAppliquer ? (
+            <Button
+              type="primary"
+              disabled={!ordre || !!action}
+              loading={action === 'appliquer'}
+              onClick={() => void lancer('appliquer')}
+            >
+              Appliquer
+            </Button>
+          ) : (
+            <>
+              <Button
+                icon={ICONES.exporter}
+                disabled={!retenues.length || !!action}
+                loading={action === 'exporter'}
+                onClick={() => void lancer('exporter')}
+              >
+                Exporter
+              </Button>
+              <Button
+                type="primary"
+                icon={ICONES.imprimer}
+                disabled={!retenues.length || !!action}
+                loading={action === 'imprimer'}
+                onClick={() => void lancer('imprimer')}
+              >
+                Imprimer
+              </Button>
+            </>
+          )}
         </Flex>
       }
     >
@@ -137,13 +177,15 @@ export function ChoixColonnes({
       )}
       <Typography.Paragraph type="secondary">
         Cochez les colonnes et réglez leur ordre avec les flèches. Votre choix
-        est retenu pour la prochaine fois. Au-delà de 6 colonnes, la liste
-        s'imprime en paysage.
+        est retenu pour la prochaine fois.
+        {surAppliquer
+          ? ' Le nom reste toujours affiché, en premier.'
+          : " Au-delà de 6 colonnes, la liste s'imprime en paysage."}
       </Typography.Paragraph>
       <Typography.Paragraph>
         {retenues.length} colonne{retenues.length > 1 ? 's' : ''} retenue
         {retenues.length > 1 ? 's' : ''}
-        {retenues.length > 6 ? ' (paysage)' : ''}
+        {!surAppliquer && retenues.length > 6 ? ' (paysage)' : ''}
       </Typography.Paragraph>
       <List
         size="small"

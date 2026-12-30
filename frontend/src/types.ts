@@ -20,10 +20,15 @@ export interface MembreListe {
   Contacts: string[];
   /** Nom du membre « Facturation à » quand les contacts sont les siens. */
   ContactsDe: string | null;
+  /** Téléphone et e-mail principaux, pris comme `Contacts`. */
+  Telephone: string | null;
+  Email: string | null;
   Ville: string | null;
   /** Noms des membres de rattachement ; null s'il n'est rattaché qu'à lui-même. */
   FactureA: string | null;
   AssocieA: string | null;
+  /** Noms des groupes du membre. */
+  Groupes: string[];
 }
 
 /** Membre de la liste en détail (GET /membres/details), pour l'impression et l'export. */
@@ -58,6 +63,8 @@ export interface MembreDetail {
   ContactsDe: string | null;
   FactureA: string | null;
   AssocieA: string | null;
+  /** Noms des groupes du membre. */
+  Groupes: string[];
 }
 
 export interface Lien {

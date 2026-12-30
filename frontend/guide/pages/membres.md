@@ -27,6 +27,13 @@ et la liste **Tous les groupes** n'affiche que les membres d'un groupe.
 > portent sur la **liste affichée**, filtre, recherche et groupe compris. Choisissez d'abord les bonnes fiches,
 > puis lancez l'action.
 
+### Colonnes affichées
+
+Le bouton **Colonnes** choisit les colonnes de la liste : **État**, **Téléphone / e-mail**, **Téléphone**,
+**E-mail**, **Ville**, **Rattachement** et **Groupes**. Cochez-les, réglez leur ordre avec les flèches, puis
+**Appliquer**. Le nom reste toujours affiché, en premier. Votre choix est gardé pour la prochaine fois, pour
+vous seul ; **Colonnes par défaut** revient aux colonnes de départ.
+
 ### Anniversaires et fête du jour
 
 Au-dessus des filtres, un bandeau annonce la fête du jour (jours fériés) et les **prochains anniversaires**
@@ -190,7 +197,7 @@ Le bouton **Imprimer** propose :
 | Choix | Résultat |
 |---|---|
 | **Liste des membres** | Liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à l'image. |
-| **Liste avec colonnes au choix…** | Vous cochez les colonnes (27 au choix) et les ordonnez avec les flèches, puis **Imprimer** ou **Exporter**. Votre choix est gardé pour la prochaine fois. |
+| **Liste avec colonnes au choix…** | Vous cochez les colonnes (28 au choix, dont **Groupes**) et les ordonnez avec les flèches, puis **Imprimer** ou **Exporter**. Votre choix est gardé pour la prochaine fois. |
 | **Annuaire avec photos** | Une carte par personne, deux par ligne. |
 | **Étiquettes d'adresses…** | Planches d'étiquettes autocollantes (voir ci-dessous). |
 

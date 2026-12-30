@@ -171,6 +171,28 @@ describe('Groupes (e2e)', () => {
       await noms(`/membres/details?groupe=${g.PK_UUID}&recherche=bet`),
     ).toEqual(['BETA']);
     await get('/membres?groupe=pas-un-id').expect(400);
+    // Colonne Groupes de la liste, de l'impression et de l'export
+    const { body: g2 } = await post('/groupes', { Nom: 'Bureau' }).expect(201);
+    await post(`/groupes/${g2.PK_UUID}/membres`, { Membres: [a] }).expect(200);
+    const groupesDe = async (url: string) =>
+      Object.fromEntries(
+        (
+          (await get(url).expect(200)).body as {
+            NomComplet: string;
+            Groupes: string[];
+          }[]
+        ).map((m) => [m.NomComplet, m.Groupes]),
+      );
+    for (const url of ['/membres', '/membres/details'])
+      expect(await groupesDe(url)).toEqual({
+        ALPHA: ['Bureau', 'Chorale'],
+        BETA: ['Chorale'],
+        GAMMA: [],
+      });
+    await http()
+      .delete(`/groupes/${g2.PK_UUID}`)
+      .set('Cookie', cookie)
+      .expect(204);
 
     expect(
       (

@@ -60,6 +60,26 @@ const CHAMPS_NOM = {
   Entreprise: true,
 } satisfies Prisma.MembresSelect;
 
+/** Groupes du membre, pour la colonne Groupes de la liste, de l'impression et de l'export. */
+const CHAMPS_GROUPES = {
+  allMembres: {
+    where: { oneAssociation: { isNot: null } },
+    select: { oneAssociation: { select: { Nom: true } } },
+  },
+} satisfies Prisma.MembresSelect;
+
+/** Noms des groupes, sans doublon, dans l'ordre alphabétique. */
+const nomsGroupes = (
+  associations: { oneAssociation: { Nom: string } | null }[],
+) =>
+  [
+    ...new Set(
+      associations.flatMap((a) =>
+        a.oneAssociation ? [a.oneAssociation.Nom] : [],
+      ),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'fr'));
+
 /** Ce que la liste affiche d'un membre, ou de celui à qui il est facturé. */
 const CHAMPS_JOINDRE = {
   allContacts: {
@@ -125,8 +145,13 @@ export type MembreListe = DatesEnTexte<
   Contacts: string[];
   /** Nom du membre « Facturation à » si les contacts sont les siens, faute de contact propre. */
   ContactsDe: string | null;
+  /** Téléphone et e-mail principaux, pris comme `Contacts` (colonnes séparées de la liste). */
+  Telephone: string | null;
+  Email: string | null;
   /** Ville de l'adresse de courrier. */
   Ville: string | null;
+  /** Noms des groupes du membre, dans l'ordre alphabétique. */
+  Groupes: string[];
   /** Nom du membre de rattachement, ou null s'il n'est rattaché qu'à lui-même. */
   FactureA: string | null;
   AssocieA: string | null;
@@ -147,6 +172,8 @@ export type MembreDetail = DatesEnTexte<
   ContactsDe: string | null;
   FactureA: string | null;
   AssocieA: string | null;
+  /** Noms des groupes du membre, dans l'ordre alphabétique. */
+  Groupes: string[];
 };
 
 interface Lien {
@@ -214,18 +241,31 @@ export class MembresService {
       select: {
         ...CHAMPS_LISTE,
         ...CHAMPS_JOINDRE,
+        ...CHAMPS_GROUPES,
         billTo: { select: { ...CHAMPS_NOM, ...CHAMPS_JOINDRE } },
         FamilleToMembres: { select: CHAMPS_NOM },
       },
     });
 
     return lignes.map(
-      ({ allContacts, allAdresses, billTo, FamilleToMembres, ...ligne }) => {
+      ({
+        allContacts,
+        allAdresses,
+        allMembres,
+        billTo,
+        FamilleToMembres,
+        ...ligne
+      }) => {
         const FactureA = nomAutre(billTo, ligne.PK_UUID);
         const contacts = coordonnees(allContacts);
         const empruntes = contacts.length
           ? []
           : coordonnees(billTo?.allContacts ?? []);
+        const source = contacts.length
+          ? allContacts
+          : (billTo?.allContacts ?? []);
+        const principal = (type: string) =>
+          source.find((c) => c.Nature.startsWith(type))?.Coordonnee ?? null;
 
         return {
           ...ligne,
@@ -233,10 +273,13 @@ export class MembresService {
           NomComplet: nomComplet(ligne),
           Contacts: contacts.length ? contacts : empruntes,
           ContactsDe: empruntes.length ? FactureA : null,
+          Telephone: principal('Tél'),
+          Email: principal('Mail'),
           // Les adresses sont celles du membre « Facturation à »
           Ville: (billTo?.allAdresses ?? allAdresses)[0]?.Ville || null,
           FactureA,
           AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
+          Groupes: nomsGroupes(allMembres),
         };
       },
     );
@@ -267,6 +310,7 @@ export class MembresService {
       select: {
         ...CHAMPS_FICHE,
         Photo: true,
+        ...CHAMPS_GROUPES,
         allContacts: contacts,
         allAdresses: adresse,
         billTo: {
@@ -286,6 +330,7 @@ export class MembresService {
         allAdresses,
         billTo,
         FamilleToMembres,
+        allMembres,
         Photo,
         Notes: _notes,
         Regroupement: _regroupement,
@@ -309,6 +354,7 @@ export class MembresService {
           ContactsDe: empruntes.length ? FactureA : null,
           FactureA,
           AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
+          Groupes: nomsGroupes(allMembres),
         };
       },
     );

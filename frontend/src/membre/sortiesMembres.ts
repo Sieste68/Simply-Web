@@ -205,6 +205,7 @@ export const COLONNES_MEMBRES: ColonneMembre[] = [
   },
   { cle: 'FactureA', titre: 'Facturation à', csv: (m) => m.FactureA },
   { cle: 'AssocieA', titre: 'Associé à', csv: (m) => m.AssocieA },
+  { cle: 'Groupes', titre: 'Groupes', csv: (m) => m.Groupes.join(', ') },
   {
     cle: 'TypeProspect',
     titre: 'Type de prospect',
