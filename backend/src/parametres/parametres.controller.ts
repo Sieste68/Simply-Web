@@ -2,6 +2,7 @@ import { Body, Controller, Get, Put } from '@nestjs/common';
 import { DelaiInactiviteService } from '../connexion/delai-inactivite.service';
 import {
   ModifierAssociationDto,
+  ModifierCorrectionsDto,
   ModifierFacturationDto,
   ModifierLettresTypesDto,
   ModifierInactiviteDto,
@@ -10,6 +11,7 @@ import {
 import { MOYENS_PAIEMENT } from './parametres.regles';
 import type {
   Association,
+  Corrections,
   Facturation,
   LettresTypes,
   Options,
@@ -72,6 +74,20 @@ export class ParametresController {
     @Body() dto: ModifierLettresTypesDto,
   ): Promise<LettresTypes> {
     return this.parametres.modifierLettresTypes(dto);
+  }
+
+  /** Corrections de la caisse réservées à ceux qui en ont le droit (Contrôle des sceaux). */
+  @Get('corrections')
+  lireCorrections(): Promise<Corrections> {
+    return this.parametres.lireCorrections();
+  }
+
+  @Can(AdministrationPolicy, 'administrer')
+  @Put('corrections')
+  modifierCorrections(
+    @Body() dto: ModifierCorrectionsDto,
+  ): Promise<Corrections> {
+    return this.parametres.modifierCorrections(dto);
   }
 
   @Get('options')

@@ -20,6 +20,7 @@ import {
   RECEPTION_DOCUMENT,
 } from '../fichiers/fichiers.regles';
 import type { FichierRecu } from '../fichiers/fichiers.service';
+import type { UtilisateurPublic } from '../utilisateurs/utilisateurs.service';
 import type {
   CorrectionCaisse,
   Mouvement,
@@ -116,12 +117,13 @@ export class CaisseController {
   }
 
   @Put(':id')
-  modifier(
+  async modifier(
     @Param('id') id: string,
     @Body() dto: MouvementDto,
-    @CurrentUser('Initiales') par: string,
+    @CurrentUser() connecte: UtilisateurPublic,
   ): Promise<Mouvement> {
-    return this.service.modifier(id, dto, par);
+    await this.service.exigerDroitCorrection(connecte);
+    return this.service.modifier(id, dto, connecte.Initiales);
   }
 
   /** Pièce et imputation seules : permis aussi pour un mouvement venu d'une facture. */
@@ -181,22 +183,24 @@ export class CaisseController {
   /** Mouvement vérifié : compensé par un mouvement inverse. */
   @Post(':id/annulation')
   @HttpCode(204)
-  annuler(
+  async annuler(
     @Param('id') id: string,
     @Body() dto: AnnulerMouvementDto,
-    @CurrentUser('Initiales') par: string,
+    @CurrentUser() connecte: UtilisateurPublic,
   ): Promise<void> {
-    return this.verification.annuler(id, dto.Motif, par);
+    await this.service.exigerDroitCorrection(connecte);
+    return this.verification.annuler(id, dto.Motif, connecte.Initiales);
   }
 
   /** POST et non DELETE : un motif est exigé. */
   @Post(':id/retrait')
   @HttpCode(204)
-  retirer(
+  async retirer(
     @Param('id') id: string,
     @Body() dto: RetirerMouvementDto,
-    @CurrentUser('Initiales') par: string,
+    @CurrentUser() connecte: UtilisateurPublic,
   ): Promise<void> {
-    return this.service.retirer(id, dto.Motif, par);
+    await this.service.exigerDroitCorrection(connecte);
+    return this.service.retirer(id, dto.Motif, connecte.Initiales);
   }
 }

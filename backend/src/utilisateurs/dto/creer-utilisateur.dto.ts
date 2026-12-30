@@ -59,6 +59,11 @@ export class CreerUtilisateurDto {
   @IsBoolean()
   Administrateur?: boolean;
 
+  /** Droit de corriger la caisse, quand l'option est activée (Contrôle des sceaux) ; réservé aux administrateurs. */
+  @IsOptional()
+  @IsBoolean()
+  Corrections?: boolean;
+
   @IsOptional()
   @Transform(nettoyerTexte)
   @IsString()

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   ModifierAssociationDto,
+  ModifierCorrectionsDto,
   ModifierFacturationDto,
   ModifierLettresTypesDto,
   ModifierOptionsDto,
@@ -19,6 +20,8 @@ export const ASSOCIATION: CleFiche = { XNom: 'Association', XType };
 export const FACTURATION: CleFiche = { XNom: 'Facturation', XType };
 export const OPTIONS: CleFiche = { XNom: 'Options', XType };
 export const LETTRES_TYPES: CleFiche = { XNom: 'Lettres types', XType };
+/** Option « corrections de la caisse réservées » (Contrôle des sceaux). */
+export const CORRECTIONS: CleFiche = { XNom: 'Corrections', XType };
 /** Fiche des reçus fiscaux : ancien emplacement du numéro RNA. */
 export const RECUS_FISCAUX: CleFiche = { XNom: 'Reçus fiscaux', XType };
 
@@ -29,6 +32,7 @@ type FicheAssociation = Required<SaisieAssociation>;
 export type Facturation = Champs<ModifierFacturationDto>;
 export type Options = Champs<ModifierOptionsDto>;
 export type LettresTypes = Champs<ModifierLettresTypesDto>;
+export type Corrections = Champs<ModifierCorrectionsDto>;
 
 /** SIREN : 9 premiers chiffres du SIRET, non enregistré. */
 export type Association = FicheAssociation & { SIREN: string };
@@ -194,6 +198,21 @@ export class ParametresService {
       MailInformation: dto.MailInformation ?? MailInformation,
     });
     return this.lireLettresTypes();
+  }
+
+  /** Absente : corrections permises à tous (comme avant l'option). */
+  async lireCorrections(): Promise<Corrections> {
+    return {
+      Restreindre: false,
+      ...(await this.fiches.lireObjet<Corrections>(CORRECTIONS)),
+    };
+  }
+
+  async modifierCorrections(dto: Corrections): Promise<Corrections> {
+    await this.fiches.ecrireObjet(CORRECTIONS, {
+      Restreindre: dto.Restreindre,
+    });
+    return this.lireCorrections();
   }
 
   async lireOptions(): Promise<Options> {

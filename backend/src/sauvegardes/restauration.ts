@@ -46,6 +46,8 @@ export const MIGRATIONS_AJOUT_SEUL: ReadonlySet<string> = new Set([
   '20261226110000_devis_chorus_pro',
   // Membres.NumTVA (défaut vide)
   '20261227100000_membres_num_tva',
+  // XUtilisateurs.Corrections (défaut faux)
+  '20261230100000_utilisateurs_corrections',
 ]);
 
 /** Clés de la première ligne d'un paquet de lignes sauvegardé (toutes les lignes ont les mêmes). */

@@ -6,6 +6,8 @@ export interface Utilisateur {
   Email: string;
   /** Gère les utilisateurs et les réglages sensibles. */
   Administrateur: boolean;
+  /** Peut corriger la caisse quand l'option de Contrôle des sceaux la réserve. */
+  Corrections: boolean;
 }
 
 export interface MembreListe {

@@ -227,6 +227,73 @@ describe('Caisse (e2e)', () => {
     ).expect(400);
   });
 
+  it('réserve les corrections à ceux qui en ont le droit, si l’option est activée', async () => {
+    const { PK_UUID: id } = await creer();
+    const { PK_UUID: autre } = await creer();
+    // Utilisateur simple (ni administrateur, ni droit « Corrections »)
+    const marie = (
+      await appel('post', '/utilisateurs', {
+        Initiales: 'MB',
+        Nom: 'Blanc',
+        Prenom: 'Marie',
+        Email: 'mb@exemple.fr',
+        MotDePasse: 'Secret-2026!y',
+        Confirmation: 'Secret-2026!y',
+      }).expect(201)
+    ).body;
+    expect(marie).toMatchObject({ Administrateur: false, Corrections: false });
+    const connexion = await http()
+      .post('/connexion')
+      .send({ Initiales: 'MB', MotDePasse: 'Secret-2026!y' })
+      .expect(200);
+    const cookieMarie = connexion.headers['set-cookie'][0].split(';')[0];
+    const commeMarie = (
+      methode: 'get' | 'put' | 'post' | 'patch',
+      chemin: string,
+      corps?: object,
+    ) => http()[methode](chemin).set('Cookie', cookieMarie).send(corps);
+
+    // Option désactivée (par défaut) : tout le monde corrige
+    expect((await appel('get', '/parametres/corrections')).body).toEqual({
+      Restreindre: false,
+    });
+    await commeMarie('put', `/caisse/${id}`, saisie({ MontantTTC: 60 })).expect(
+      200,
+    );
+
+    // Option : réservée aux administrateurs
+    await commeMarie('put', '/parametres/corrections', {
+      Restreindre: true,
+    }).expect(403);
+    await appel('put', '/parametres/corrections', { Restreindre: true }).expect(
+      200,
+    );
+    await commeMarie('put', `/caisse/${id}`, saisie()).expect(403);
+    await commeMarie('post', `/caisse/${id}/retrait`, { Motif: 'x' }).expect(
+      403,
+    );
+    await commeMarie('post', `/caisse/${id}/annulation`, {
+      Motif: 'x',
+    }).expect(403);
+    // Saisir reste permis ; l'administrateur corrige toujours
+    await commeMarie('post', '/caisse', saisie()).expect(201);
+    await appel('put', `/caisse/${autre}`, saisie({ MontantTTC: 60 })).expect(
+      200,
+    );
+
+    // Le droit se donne par un administrateur seulement
+    await commeMarie('patch', `/utilisateurs/${marie.PK_UUID}`, {
+      Corrections: true,
+    }).expect(403);
+    await appel('patch', `/utilisateurs/${marie.PK_UUID}`, {
+      Corrections: true,
+    }).expect(200);
+    await commeMarie('put', `/caisse/${id}`, saisie()).expect(200);
+    await commeMarie('post', `/caisse/${id}/retrait`, {
+      Motif: 'Doublon',
+    }).expect(204);
+  });
+
   it('ne touche plus un mouvement vérifié', async () => {
     const { PK_UUID } = await creer();
     await prisma.caisse.update({ where: { PK_UUID }, data: { Verifie: true } });

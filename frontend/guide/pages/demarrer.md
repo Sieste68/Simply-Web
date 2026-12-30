@@ -143,6 +143,8 @@ Un compte est **administrateur** ou non :
 - le premier utilisateur l'est toujours ; les suivants ne le sont pas, sauf si la case **Administrateur** est cochée ;
 - il reste toujours au moins un administrateur ;
 - le rôle se donne ou se retire dans la fiche de l'utilisateur (rubrique **Utilisateurs**) et vaut aussitôt ;
+- la case **Corrections de la caisse** de la fiche donne le droit de modifier, retirer ou inverser un mouvement de caisse
+  quand ces corrections sont réservées (voir [Corrections de la caisse](securite.md#corrections-de-la-caisse)) ;
 - chacun peut modifier sa propre fiche et son mot de passe.
 <!-- /administrateur -->
 <!-- utilisateur -->

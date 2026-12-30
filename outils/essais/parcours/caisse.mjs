@@ -213,6 +213,18 @@ try {
     await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Contrôle des sceaux' }).click(); await bouton('Contrôler la caisse').click();
     await page.getByText('4 mouvement(s) : aucune anomalie').waitFor(); await vue('89-controle'); await rubrique('Caisse'); await l('Ballons').first().waitFor();
   });
+  await etape('corrections de la caisse réservées : option, administrateur toujours autorisé', async () => {
+    await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Contrôle des sceaux' }).click();
+    const option = page.getByLabel('Réserver les corrections de la caisse');
+    assert.equal(await option.isChecked(), false);
+    await option.check(); await option.locator('xpath=ancestor::form').getByRole('button', { name: /Enregistrer/ }).click();
+    await page.getByText('Paramètres enregistrés').waitFor(); await vue('89c-corrections-reservees');
+    assert.equal((await api('GET', '/parametres/corrections')).Restreindre, true);
+    // Administrateur : boutons de correction toujours là
+    await rubrique('Caisse'); await l('Ballons').first().waitFor();
+    assert.ok(await page.getByRole('button', { name: /Modifier|Inverser/ }).count() > 0);
+    await api('PUT', '/parametres/corrections', { Restreindre: false });
+  });
   await etape('association exonérée : recette sans TVA', async () => {
     await api('PUT', '/parametres/facturation', { ...(await api('GET', '/parametres/facturation')), ExonerationTVA: '293B' });
     await bouton('Nouveau mouvement').click(); await page.waitForTimeout(300);

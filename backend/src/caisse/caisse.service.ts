@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -133,6 +134,25 @@ export class CaisseService {
     private readonly prisma: PrismaService,
     private readonly parametres: ParametresService,
   ) {}
+
+  /**
+   * Modifier, retirer ou inverser un mouvement (« corrections ») : réservé, quand l'option de Contrôle des sceaux
+   * est activée, aux administrateurs et aux utilisateurs qui ont le droit « Corrections de la caisse ».
+   */
+  async exigerDroitCorrection(utilisateur: {
+    Administrateur: boolean;
+    Corrections: boolean;
+  }): Promise<void> {
+    if (utilisateur.Administrateur || utilisateur.Corrections) {
+      return;
+    }
+
+    if ((await this.parametres.lireCorrections()).Restreindre) {
+      throw new ForbiddenException(
+        'Corrections de la caisse réservées aux utilisateurs qui en ont le droit : demandez-le à un administrateur (rubrique Utilisateurs)',
+      );
+    }
+  }
 
   async lister(dto: ListerCaisseDto): Promise<MouvementListe[]> {
     const { du, au } = lirePeriode(dto);

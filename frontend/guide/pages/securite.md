@@ -89,6 +89,14 @@ contrôle des sceaux ne signale rien, toutes les pièces jusqu'à celle-là sont
 > **Conseil** — Imprimez la liste des factures et le journal de caisse à chaque fin de mois ou de trimestre, et gardez-les
 > avec vos pièces comptables.
 
+### Corrections de la caisse
+
+Par défaut, tout utilisateur peut **Modifier**, **Retirer** ou **Inverser** un mouvement de caisse (avec la trace des
+**Corrections**). Un administrateur peut les réserver : **Paramètres, Contrôle des sceaux**, case
+**Réserver les corrections de la caisse**. Seuls peuvent alors corriger les administrateurs et les utilisateurs dont la fiche
+porte le droit **Corrections de la caisse** (rubrique **Utilisateurs**, étiquette « Corrections caisse ») ; pour les autres,
+ces boutons disparaissent, mais ils peuvent toujours saisir des mouvements.
+
 ## Clôture des exercices
 
 <!-- administrateur -->

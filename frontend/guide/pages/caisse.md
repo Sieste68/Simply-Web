@@ -65,7 +65,8 @@ comptée). Cochez les mouvements dans la liste, puis cliquez sur **Vérifier**.
 Une erreur sur un mouvement vérifié se corrige par **Inverser** : un **mouvement inverse** (mêmes montants en négatif,
 daté du jour, avec un **Motif**) l'annule. Pour un règlement de facture, la somme redevient due sur la facture.
 
-Avant la vérification, **Modifier** et **Retirer** restent possibles, avec un motif. Toutes ces modifications sont
+Avant la vérification, **Modifier** et **Retirer** restent possibles, avec un motif. Ces corrections, et **Inverser**,
+peuvent être réservées à certains utilisateurs (voir [Corrections de la caisse](securite.md#corrections-de-la-caisse)). Toutes ces modifications sont
 gardées dans les **Corrections** (date, avant, après, auteur), qui s'impriment et s'exportent.
 
 ## Justificatifs

@@ -10,6 +10,8 @@ export interface SaisieUtilisateur {
   Confirmation: string;
   /** Création par un administrateur seulement ; le premier utilisateur l'est toujours. */
   Administrateur?: boolean;
+  /** Droit de corriger la caisse ; donné par un administrateur seulement. */
+  Corrections?: boolean;
 }
 
 /** Zones de création d'un utilisateur, le premier comme les suivants. */

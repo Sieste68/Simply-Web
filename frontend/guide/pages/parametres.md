@@ -10,7 +10,7 @@ consulter ; presque tous ne se modifient que par un **administrateur**. Pour les
 | Onglet | Tout utilisateur | Administrateur |
 |---|---|---|
 | Association, Facturation, Logo et RIB, Lettres types, Messagerie, Plateforme agréée, Reçus fiscaux, Options, Sécurité | Consulte | Modifie |
-| Contrôle des sceaux | Contrôle les sceaux, vérifie une empreinte | Crée aussi la clé des sceaux |
+| Contrôle des sceaux | Contrôle les sceaux, vérifie une empreinte | Crée aussi la clé des sceaux, réserve les corrections de la caisse |
 | Clôture | Voit les exercices | Clôture et rouvre |
 | Sauvegardes | Consulte | Phrase secrète, sauvegarde, téléchargement, restauration |
 | Licence | Voit l'état de la licence | Commande et saisit la licence |

@@ -29,6 +29,7 @@ const CHAMPS_PUBLICS = {
   Mec: true,
   NomJeuneFille: true,
   Administrateur: true,
+  Corrections: true,
 } satisfies Prisma.XUtilisateursSelect;
 
 export type UtilisateurPublic = Prisma.XUtilisateursGetPayload<{
@@ -175,6 +176,7 @@ export class UtilisateursService {
           Mec: dto.Mec,
           NomJeuneFille: dto.NomJeuneFille,
           Administrateur: dto.Administrateur,
+          Corrections: dto.Corrections,
         },
         select: CHAMPS_PUBLICS,
       });
@@ -289,6 +291,7 @@ export class UtilisateursService {
       Mec: dto.Mec ?? false,
       NomJeuneFille: dto.NomJeuneFille ?? '',
       Administrateur: dto.Administrateur ?? false,
+      Corrections: dto.Corrections ?? false,
     };
   }
 

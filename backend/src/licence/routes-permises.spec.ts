@@ -40,6 +40,7 @@ const PERMISES = [
   'PUT preferences/colonnes/:liste',
   'PUT assistant',
   'PUT parametres/association',
+  'PUT parametres/corrections',
   'PUT parametres/facturation',
   'PUT parametres/images/:nom',
   'PUT parametres/inactivite',

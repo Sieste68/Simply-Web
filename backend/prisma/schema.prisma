@@ -52,6 +52,7 @@ model XUtilisateurs {
   ID4DUtilisateur Int @default(0)
   AccesStructure Boolean @default(false)
   Administrateur Boolean @default(false) // web : gère les utilisateurs et les réglages sensibles (à conserver si le schéma est régénéré)
+  Corrections Boolean @default(false) // web : peut corriger la caisse quand l'option est activée (à conserver si le schéma est régénéré)
   XUtilisateurs_XLocalisations XLocalisations[] @relation("XLocalisations_UUIDUtilisateur")
 
   @@index([MotsClefs])

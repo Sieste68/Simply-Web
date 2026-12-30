@@ -1,9 +1,10 @@
-import { Alert, Button, Flex, Table, Typography } from 'antd';
+import { Alert, Button, Checkbox, Flex, Form, Table, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { appeler, messageErreur } from '../api';
 import { ICONES } from '../icones';
 import { CleSceaux } from './CleSceaux';
+import { Formulaire } from './Formulaire';
 import { VerifierEmpreinte } from './VerifierEmpreinte';
 
 interface Anomalie {
@@ -80,6 +81,7 @@ export function Controles() {
     <Flex vertical gap={40} style={{ maxWidth: 800 }}>
       <CleSceaux />
       <VerifierEmpreinte />
+      <OptionCorrections />
       <Controle
         titre="Factures"
         bouton="Contrôler les factures"
@@ -218,5 +220,28 @@ function Controle({
         </>
       )}
     </Flex>
+  );
+}
+
+/**
+ * Option (30/12/2026) : modifier, retirer ou inverser un mouvement de caisse est réservé aux administrateurs
+ * et aux utilisateurs qui ont le droit « Corrections de la caisse » (rubrique Utilisateurs).
+ */
+function OptionCorrections() {
+  return (
+    <div>
+      <Typography.Title level={5}>Corrections de la caisse</Typography.Title>
+      <Formulaire<{ Restreindre: boolean }> chemin="/parametres/corrections">
+        {() => (
+          <Form.Item
+            name="Restreindre"
+            valuePropName="checked"
+            extra="Activée : seuls les administrateurs et les utilisateurs qui ont le droit « Corrections de la caisse » (rubrique Utilisateurs) peuvent modifier, retirer ou inverser un mouvement. Les autres peuvent toujours en saisir. Désactivée : tout le monde peut corriger."
+          >
+            <Checkbox>Réserver les corrections de la caisse</Checkbox>
+          </Form.Item>
+        )}
+      </Formulaire>
+    </div>
   );
 }

@@ -249,6 +249,12 @@ export class ModifierLettresTypesDto {
   MailInformation?: string;
 }
 
+/** Option de Contrôle des sceaux (30/12/2026) : corrections de la caisse réservées à ceux qui en ont le droit. */
+export class ModifierCorrectionsDto {
+  @IsBoolean()
+  Restreindre: boolean;
+}
+
 export class ModifierInactiviteDto {
   /** 0 : pas de déconnexion. */
   @IsInt()

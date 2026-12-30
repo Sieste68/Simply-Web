@@ -60,6 +60,12 @@ export class UtilisateursController {
       );
     }
 
+    if (dto.Corrections !== undefined && !connecte.Administrateur) {
+      throw new ForbiddenException(
+        'Seul un administrateur peut donner le droit de corriger la caisse',
+      );
+    }
+
     return this.service.modifier(id, dto);
   }
 

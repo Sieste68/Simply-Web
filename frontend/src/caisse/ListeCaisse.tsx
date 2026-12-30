@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import type { Key } from 'react';
 import { appeler, messageErreur } from '../api';
-import { useAdministrateur } from '../connecte';
+import { useAdministrateur, usePeutCorrigerCaisse } from '../connecte';
 import { adresseAide } from '../guide';
 import { ChoixColonnes } from '../ChoixColonnes';
 import {
@@ -126,6 +126,7 @@ type Fenetre =
 export function ListeCaisse() {
   const { message } = App.useApp();
   const administrateur = useAdministrateur();
+  const corriger = usePeutCorrigerCaisse();
   const regime = useReglagesTVA()?.ExonerationTVA;
   const [filtre, setFiltre] = useState('tous');
   const [periode, setPeriode] = useState({ du: '', au: '' });
@@ -418,7 +419,13 @@ export function ListeCaisse() {
             title: 'Actions',
             align: 'right',
             width: 305,
-            render: (_, m) => <Actions mouvement={m} surChoix={setFenetre} />,
+            render: (_, m) => (
+              <Actions
+                mouvement={m}
+                corriger={corriger}
+                surChoix={setFenetre}
+              />
+            ),
           },
         ]}
         summary={() =>
@@ -563,9 +570,12 @@ export function ListeCaisse() {
 
 function Actions({
   mouvement: m,
+  corriger,
   surChoix,
 }: {
   mouvement: Mouvement;
+  /** Faux : Modifier, Inverser et Retirer masqués (corrections réservées, Contrôle des sceaux). */
+  corriger: boolean;
   surChoix: (fenetre: Fenetre) => void;
 }) {
   const bouton = (
@@ -590,7 +600,8 @@ function Actions({
       {!m.Verifie &&
         (m.Lie
           ? bouton('Classer', 'classer', { genre: 'classement', mouvement: m })
-          : bouton('Modifier', 'modifier', { genre: 'saisie', mouvement: m }))}
+          : corriger &&
+            bouton('Modifier', 'modifier', { genre: 'saisie', mouvement: m }))}
       {m.Facture &&
         bouton('Facture', 'afficher', {
           genre: 'facture',
@@ -613,10 +624,12 @@ function Actions({
             PieceNumero: '',
           },
         })}
-      {m.Verifie &&
+      {corriger &&
+        m.Verifie &&
         !m.Annulation &&
         bouton('Inverser', 'inverser', { genre: 'inverse', mouvement: m })}
-      {!m.Verifie &&
+      {corriger &&
+        !m.Verifie &&
         !m.Lie &&
         bouton(
           'Retirer',

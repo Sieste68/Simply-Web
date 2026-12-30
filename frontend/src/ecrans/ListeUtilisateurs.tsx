@@ -114,8 +114,14 @@ export function ListeUtilisateurs({
           {
             title: 'Rôle',
             width: 150,
-            render: (_, u) =>
-              u.Administrateur ? <Tag color="blue">Administrateur</Tag> : null,
+            render: (_, u) => (
+              <>
+                {u.Administrateur && <Tag color="blue">Administrateur</Tag>}
+                {u.Corrections && !u.Administrateur && (
+                  <Tag>Corrections caisse</Tag>
+                )}
+              </>
+            ),
           },
           {
             title: 'Actions',
@@ -181,7 +187,10 @@ export function ListeUtilisateurs({
       />
       {modifie && (
         <FenetreSaisie<
-          Pick<Utilisateur, 'Nom' | 'Prenom' | 'Email' | 'Administrateur'>
+          Pick<
+            Utilisateur,
+            'Nom' | 'Prenom' | 'Email' | 'Administrateur' | 'Corrections'
+          >
         >
           titre="Modifier l'utilisateur"
           valeurs={{
@@ -189,6 +198,7 @@ export function ListeUtilisateurs({
             Prenom: modifie.Prenom,
             Email: modifie.Email,
             Administrateur: modifie.Administrateur,
+            Corrections: modifie.Corrections,
           }}
           enregistrer={async (saisie) => {
             const nouveau = await appeler<Utilisateur>(
@@ -208,7 +218,12 @@ export function ListeUtilisateurs({
             <Input disabled value={modifie.Initiales} aria-label="Initiales" />
           </Form.Item>
           <ChampsIdentite />
-          {administrateur && <ChampAdministrateur />}
+          {administrateur && (
+            <>
+              <ChampAdministrateur />
+              <ChampCorrections />
+            </>
+          )}
         </FenetreSaisie>
       )}
       {motDePasse && (
@@ -303,11 +318,26 @@ function NouvelUtilisateur({
       >
         <ChampsUtilisateur />
         <ChampAdministrateur />
+        <ChampCorrections />
         {/* Permet de valider avec la touche Entrée */}
         <button type="submit" hidden />
         {erreur && <Alert type="error" showIcon title={erreur} />}
       </Form>
     </Modal>
+  );
+}
+
+/** Droit de corriger la caisse, visible des seuls administrateurs ; utile si l'option le réserve. */
+function ChampCorrections() {
+  return (
+    <Form.Item
+      name="Corrections"
+      label="Corrections de la caisse"
+      valuePropName="checked"
+      extra="Modifier, retirer ou inverser un mouvement de caisse, quand l'option « Réserver les corrections de la caisse » est activée (Paramètres, Contrôle des sceaux). Les administrateurs ont toujours ce droit."
+    >
+      <Switch />
+    </Form.Item>
   );
 }
 
