@@ -49,7 +49,7 @@ reste modifiable, et le titre de la fenêtre le rappelle (« Nouveau membre » o
   le nom **ou** l'entreprise suffit.
 - **Date de naissance**, **Date d'inscription**, **Date de sortie** (membres). Un membre qui a une date de sortie
   devient un « ancien membre ».
-- **Associé à** et **Facturation à** : voir [Rattacher des fiches](#rattacher-des-fiches).
+- **Associé à** et **Facturation à** (membres) : voir [Rattacher des fiches](#rattacher-des-fiches).
 - **N° de licence**, **Droit à l'image**, **Assurance**, **Certificat médical** (membres).
 - **Notes** : texte libre.
 
@@ -68,7 +68,8 @@ Pour un prospect, la fiche demande en plus :
   et repris dans la facture électronique.
 
 Un prospect n'a ni civilité, ni dates (naissance, inscription, sortie), ni licence, ni droit à l'image,
-ni assurance, ni certificat médical. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
+ni assurance, ni certificat médical, ni onglet **Activités**. Il n'est ni « Associé à » ni « Facturation à »
+une autre fiche : une fiche qui devient prospect perd ces rattachements. Une fiche qui passe de prospect à membre perd son SIRET et son n° de TVA.
 
 ### La photo
 
@@ -111,7 +112,7 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 
 | Onglet | Contenu |
 |---|---|
-| **Activités** | Les activités et prestations auxquelles le membre est inscrit, avec sa présence. |
+| **Activités** | Les activités et prestations auxquelles le membre est inscrit, avec sa présence (membres seulement). |
 | **Devis** | Les devis de la personne qui paie (si le module Devis est activé). |
 | **Factures** | Les factures de la personne qui paie, avec le total en bas. |
 | **Bureau** | Les mandats où le membre a eu une fonction (si le module Bureau est activé). |

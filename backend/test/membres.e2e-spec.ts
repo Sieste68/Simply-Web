@@ -381,6 +381,33 @@ describe('Membres (e2e)', () => {
       await patch(a.PK_UUID, { Regroupement: c.PK_UUID }).expect(409);
     });
 
+    it('ne rattache pas un prospect à un autre membre', async () => {
+      const tete = await creer({ Nom: 'Tete' });
+      const prospect = await creer({
+        Nom: 'Prospect',
+        EstUnProspect: true,
+        Famille: tete.PK_UUID,
+        Regroupement: tete.PK_UUID,
+      });
+      expect(prospect).toMatchObject({
+        Famille: prospect.PK_UUID,
+        Regroupement: prospect.PK_UUID,
+      });
+      const membre = await creer({
+        Nom: 'Membre',
+        Famille: tete.PK_UUID,
+        Regroupement: tete.PK_UUID,
+      });
+      // Devenu prospect : ses liens sont remis sur lui-même
+      const { body } = await patch(membre.PK_UUID, {
+        EstUnProspect: true,
+      }).expect(200);
+      expect(body).toMatchObject({
+        Famille: membre.PK_UUID,
+        Regroupement: membre.PK_UUID,
+      });
+    });
+
     it('ne forme pas de boucle sur des rattachements croisés simultanés', async () => {
       const a = await creer({ Nom: 'A' });
       const b = await creer({ Nom: 'B' });

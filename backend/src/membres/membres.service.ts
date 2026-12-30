@@ -382,7 +382,7 @@ export class MembresService {
     const champs = this.champs(dto, null);
 
     await this.prisma.$transaction(async (tx) => {
-      const liens = await this.resoudreLiens(tx, id, dto);
+      const liens = await this.resoudreLiens(tx, id, sansLiensProspect(dto));
       await tx.membres.create({
         data: {
           ...champs,
@@ -402,7 +402,11 @@ export class MembresService {
     const champs = this.champs(dto, membre);
 
     await this.prisma.$transaction(async (tx) => {
-      const liens = await this.resoudreLiens(tx, id, dto);
+      const liens = await this.resoudreLiens(
+        tx,
+        id,
+        sansLiensProspect(dto, membre.EstUnProspect),
+      );
       const { count } = await tx.membres.updateMany({
         where: { PK_UUID: id, DateSuppression: null },
         data: { ...champs, ...liens },
@@ -752,7 +756,7 @@ export class MembresService {
   private async resoudreLiens(
     tx: Prisma.TransactionClient,
     id: string,
-    dto: ModifierMembreDto,
+    dto: Pick<ModifierMembreDto, 'Regroupement' | 'Famille'>,
   ): Promise<{ Regroupement?: string; Famille?: string }> {
     const resultat: { Regroupement?: string; Famille?: string } = {};
 
@@ -861,6 +865,19 @@ function champsContact({ Nature, Coordonnee, Principal }: ContactDto) {
   }
 
   return { Nature, Coordonnee, Principal };
+}
+
+/**
+ * Un prospect n'est ni « Associé à » ni « Facturation à » un autre membre :
+ * ses liens sont remis sur lui-même à chaque enregistrement.
+ */
+function sansLiensProspect(
+  dto: CreerMembreDto | ModifierMembreDto,
+  prospectActuel = false,
+): Pick<ModifierMembreDto, 'Regroupement' | 'Famille'> {
+  return (dto.EstUnProspect ?? prospectActuel)
+    ? { Regroupement: null, Famille: null }
+    : { Regroupement: dto.Regroupement, Famille: dto.Famille };
 }
 
 /**

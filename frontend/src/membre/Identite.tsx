@@ -123,9 +123,12 @@ export function Identite({
     try {
       // Rattachement effacé par la croix : la liste vaut undefined, absent de la requête
       // (= inchangé pour le serveur) ; null le remet sur la fiche elle-même.
+      // Un prospect n'est rattaché à personne : liens remis sur la fiche elle-même
       const liens = {
-        Regroupement: saisie.Regroupement ?? null,
-        Famille: saisie.Famille ?? null,
+        Regroupement: saisie.EstUnProspect
+          ? null
+          : (saisie.Regroupement ?? null),
+        Famille: saisie.EstUnProspect ? null : (saisie.Famille ?? null),
       };
       // SIRET et n° de TVA ne valent que pour un prospect : effacés s'il ne l'est plus
       const envoye = saisie.EstUnProspect
@@ -313,26 +316,29 @@ export function Identite({
           </Col>
         </Row>
       )}
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
-          <Form.Item
-            name="Famille"
-            label="Associé à"
-            extra="Fiche de référence à laquelle celle-ci est rattachée."
-          >
-            {choixMembre}
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
-          <Form.Item
-            name="Regroupement"
-            label="Facturation à"
-            extra="Cette personne est facturée, et ses adresses sont utilisées."
-          >
-            {choixMembre}
-          </Form.Item>
-        </Col>
-      </Row>
+      {/* Rattachements : membres seulement (un prospect n'est rattaché à personne) */}
+      {!estUnProspect && (
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="Famille"
+              label="Associé à"
+              extra="Fiche de référence à laquelle celle-ci est rattachée."
+            >
+              {choixMembre}
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="Regroupement"
+              label="Facturation à"
+              extra="Cette personne est facturée, et ses adresses sont utilisées."
+            >
+              {choixMembre}
+            </Form.Item>
+          </Col>
+        </Row>
+      )}
       {/* Licence et pièces du dossier : membres seulement */}
       {!estUnProspect && (
         <>

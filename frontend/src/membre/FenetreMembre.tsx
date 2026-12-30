@@ -179,12 +179,17 @@ export function FenetreMembre({
                   <Coordonnees membre={membre} surChangement={recharger} />
                 ),
               },
-              {
-                key: 'activites',
-                label: 'Activités',
-                icon: ICONES.activites,
-                children: <OngletActivites idMembre={membre.PK_UUID} />,
-              },
+              // Activités : membres seulement (pas de prospect)
+              ...(membre.EstUnProspect
+                ? []
+                : [
+                    {
+                      key: 'activites',
+                      label: 'Activités',
+                      icon: ICONES.activites,
+                      children: <OngletActivites idMembre={membre.PK_UUID} />,
+                    },
+                  ]),
               ...(devisActif
                 ? [
                     {
