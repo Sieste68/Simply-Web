@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   dureeEstimee,
+  nombreMessages,
   regrouperParAdresse,
   type Destinataire,
 } from '../messagerie/envoi-serie.regles';
@@ -12,7 +13,7 @@ import {
 import { MessagerieService } from '../messagerie/messagerie.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { ListerMembresDto } from './dto/membres.dto';
+import type { DestinatairesPublipostageDto } from './publipostage.dto';
 import { ecrireDate, nomComplet } from './membres.regles';
 import { MembresService } from './membres.service';
 
@@ -44,11 +45,10 @@ export interface PreparationPublipostage {
   Signature: string;
   /** Lettre type « Information générale » suivie de la signature ; vide si elle n'est pas écrite. */
   TexteInformation: string;
-  /** Copie cachée à l'association proposée (réglage par défaut) et son adresse (vide : impossible). */
-  CopieAssociation: boolean;
+  /** Adresse de l'association, destinataire de chaque message (vide : envoi impossible). */
   EmailAssociation: string;
   Destinataires: Destinataire[];
-  /** Messages à envoyer (un par adresse) et durée estimée, en secondes. */
+  /** Messages à envoyer (50 adresses au plus par message) et durée estimée, en secondes. */
   Messages: number;
   DureeSecondes: number;
   Historique: MessagePasse[];
@@ -84,7 +84,9 @@ export class PublipostageService {
     return this.serie.etat();
   }
 
-  async preparer(dto: ListerMembresDto): Promise<PreparationPublipostage> {
+  async preparer(
+    dto: DestinatairesPublipostageDto,
+  ): Promise<PreparationPublipostage> {
     const [Destinataires, association, MessagerieReglee, Historique] =
       await Promise.all([
         this.destinataires(dto),
@@ -92,13 +94,13 @@ export class PublipostageService {
         this.messagerie.estReglee(),
         this.historique(),
       ]);
-    const Messages = regrouperParAdresse(Destinataires).length;
+    const Messages = nombreMessages(Destinataires, this.serie.rythme.adresses);
     return {
       MessagerieReglee,
       Association: association.Nom ?? '',
       Signature: await this.messagerie.signature(association.Nom),
       TexteInformation: await this.texteInformation(),
-      ...(await this.messagerie.copieProposee()),
+      EmailAssociation: await this.messagerie.emailAssociation(),
       Destinataires,
       Messages,
       DureeSecondes: Math.ceil(
@@ -110,12 +112,11 @@ export class PublipostageService {
   }
 
   async lancer(
-    dto: ListerMembresDto,
+    dto: DestinatairesPublipostageDto,
     demande: {
       Objet: string;
       Texte: string;
       Membres?: string[];
-      CopieAssociation?: boolean;
     },
     pieces: PieceRecue[],
   ): Promise<EtatSerie> {
@@ -134,7 +135,6 @@ export class PublipostageService {
       Texte: demande.Texte,
       Envois: regrouperParAdresse(destinataires),
       Pieces: pieces,
-      CopieAssociation: demande.CopieAssociation,
     });
   }
 
@@ -186,10 +186,22 @@ export class PublipostageService {
       : '';
   }
 
-  /** Membres de la liste, avec l'adresse où les joindre (la leur, sinon celle du membre « Facturation à »). */
-  private async destinataires(dto: ListerMembresDto): Promise<Destinataire[]> {
+  /** Membres de la liste (ou des groupes cochés), avec l'adresse où les joindre (la leur, sinon celle du membre « Facturation à »). */
+  private async destinataires(
+    dto: DestinatairesPublipostageDto,
+  ): Promise<Destinataire[]> {
+    const groupes = dto.groupes?.split(',');
     const membres = await this.prisma.membres.findMany({
-      ...this.membres.selection(dto),
+      // Groupes cochés : membres de l'un d'eux (non supprimés), sinon la liste affichée
+      ...(groupes
+        ? {
+            where: {
+              DateSuppression: null,
+              allMembres: { some: { GroupeUUID: { in: groupes } } },
+            },
+            orderBy: [{ Nom: 'asc' as const }, { Prenom: 'asc' as const }],
+          }
+        : this.membres.selection(dto)),
       select: {
         PK_UUID: true,
         Nom: true,

@@ -59,8 +59,9 @@ les mêmes personnes aux mêmes fonctions n'a rien à déclarer. Pour l'Alsace-M
    seuls ceux qui ont une adresse e-mail sont proposés ; les autres sont nommés dans un bandeau, à convoquer autrement ;
 2. **Date**, **Heure**, **Lieu**, **Ordre du jour** : l'**Objet** et le **Texte** sont rédigés d'après ces informations
    (retouchables ; **Refaire d'après les informations** pour repartir du modèle) ;
-3. **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout), puis **Envoyer**. Case **Copie cachée à
-   l'association** : une seule copie pour tout l'envoi (cochée d'office selon **Paramètres, Messagerie**).
+3. **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout), puis **Envoyer**.
 
-Chaque adresse reçoit son propre message. L'envoi se fait sur le serveur, à un rythme régulier, et continue si la fenêtre
+Comme l'e-mail aux membres, la convocation part **à l'adresse de l'association**, avec au plus **50 adresses en copie
+cachée** par message : personne ne voit les adresses des autres (voir [Envoyer un e-mail aux membres](membres.md#envoyer-un-e-mail-aux-membres)).
+L'envoi se fait sur le serveur, à un rythme régulier, et continue si la fenêtre
 est fermée. Les **convocations déjà envoyées pour ce mandat** sont gardées.

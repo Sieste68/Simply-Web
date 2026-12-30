@@ -47,6 +47,7 @@ try {
   await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
   await page.getByRole('button', { name: /connecter/i }).click();
   { const a = page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' }); await a.getByRole('button', { name: 'Commencer' }).click(); await a.getByLabel("Nom de l'association").fill('Club Essai'); await a.getByRole('button', { name: /Enregistrer/ }).click(); await page.getByText('Paramètres enregistrés').waitFor(); await a.getByRole('button', { name: 'Ne plus afficher' }).click(); await a.waitFor({ state: 'hidden' }); }
+  await api('PUT', '/parametres/association', { Nom: 'Club Essai', Adresse1: '', Adresse2: '', CP: '', Ville: '', Email: 'club@exemple.fr', SIRET: '', APE: '' });
   await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: portSmtp, Utilisateur: 'asso', MotDePasse: 'mdp', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club Essai' });
   const anne = await membre({ Nom: 'Martin', Prenom: 'Anne', Civilite: false }, 'anne@exemple.fr');
   await membre({ Nom: 'Martin', Prenom: 'Léo', Regroupement: anne });
@@ -110,14 +111,16 @@ try {
   await pub.getByLabel('Objet').fill('Répétition jeudi');
   await pub.getByLabel('Texte').fill('Bonjour,\nRépétition jeudi à 20 h.\nClub Essai');
   await pub.locator('input[type=file]').setInputFiles({ name: 'partition.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 essai') });
-  await pub.getByRole('button', { name: 'Envoyer 2 messages' }).click();
-  await page.getByRole('dialog', { name: 'Envoyer 2 messages ?' }).getByRole('button', { name: 'Envoyer' }).click();
-  await pub.getByText(/Envoi terminé : 2 messages partis sur 2/).waitFor({ timeout: 30000 });
-  assert.deepEqual(recus.map((r) => r.rcpt).sort(), [['anne@exemple.fr'], ['ines@exemple.fr']]);
+  // Un seul message : l'association en destinataire, les deux adresses en copie cachée
+  await pub.getByText("1 message adressé à l'association (club@exemple.fr)", { exact: false }).waitFor();
+  await pub.getByRole('button', { name: 'Envoyer', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Envoyer 1 message ?' }).getByRole('button', { name: 'Envoyer' }).click();
+  await pub.getByText(/Envoi terminé : 1 message parti sur 1/).waitFor({ timeout: 30000 });
+  assert.deepEqual(recus.map((r) => r.rcpt), [['club@exemple.fr', 'anne@exemple.fr', 'ines@exemple.fr']]);
   assert.ok(recus[0].contenu.includes('partition.pdf'));
   await pub.getByText('Messages déjà envoyés').waitFor();
   await page.screenshot({ path: 'vues/publipostage.png' });
-  ok('e-mail au groupe : 2 messages, pièce jointe, historique');
+  ok('e-mail au groupe : 1 message groupé en copie cachée, pièce jointe, historique');
 
   await pub.getByRole('button', { name: 'Voir' }).click();
   const det = page.getByRole('dialog', { name: 'Répétition jeudi' });
@@ -126,6 +129,16 @@ try {
   await det.getByRole('button', { name: "Reprendre l'objet et le texte" }).click();
   assert.equal(await pub.getByLabel('Objet').inputValue(), 'Répétition jeudi');
   ok('message passé relu et repris');
+
+  // Groupes cochés dans la fenêtre : remplacent la liste affichée
+  await det.getByRole('button', { name: 'Fermer' }).first().click().catch(() => {});
+  await pub.getByLabel('Groupes').click();
+  await page.getByTitle('Chorale', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  await pub.getByText('Destinataires : groupe « Chorale »').waitFor();
+  await pub.getByRole('cell', { name: 'MARTIN Anne' }).waitFor();
+  await page.screenshot({ path: 'vues/publipostage-groupes.png' });
+  ok('e-mail : groupe coché dans la fenêtre');
 
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');

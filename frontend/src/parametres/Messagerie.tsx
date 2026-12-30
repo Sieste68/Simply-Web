@@ -173,7 +173,7 @@ export function Messagerie({ email }: { email: string }) {
           <Form.Item
             name="CopieAssociation"
             valuePropName="checked"
-            extra="Copie cachée envoyée à l'adresse e-mail de l'association (Paramètres, Association) : le destinataire ne la voit pas. Cochée d'office sur chaque écran d'envoi, où elle peut être décochée ; pour un e-mail aux membres ou une convocation, une seule copie pour tout l'envoi. Le code de mot de passe oublié et le message d'essai n'en ont jamais."
+            extra="Copie cachée envoyée à l'adresse e-mail de l'association (Paramètres, Association) : le destinataire ne la voit pas. Cochée d'office sur les écrans d'envoi des factures, devis, reçus fiscaux et commande de licence, où elle peut être décochée. L'e-mail aux membres et les convocations sont, eux, toujours adressés à l'association (les personnes en copie cachée). Le code de mot de passe oublié et le message d'essai n'en ont jamais."
           >
             <Checkbox>
               Envoyer par défaut une copie de chaque e-mail à l'association

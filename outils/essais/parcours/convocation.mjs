@@ -96,8 +96,8 @@ try {
     assert.match(texte, /l'assemblée générale ordinaire de Club Essai qui se tiendra le vendredi 15 janvier 2027 à 18 h 30, salle des fêtes\./);
     assert.match(texte, /Ordre du jour :\n1\. Rapport moral/);
     await f.getByText('(adresse de MARTIN Anne)').waitFor();
-    // Anne et Léo partagent une adresse : 2 messages pour 3 personnes avec adresse
-    await f.getByRole('button', { name: 'Envoyer 2 messages' }).waitFor();
+    // Anne et Léo partagent une adresse : 2 adresses, un seul message groupé
+    await f.getByRole('button', { name: 'Envoyer', exact: true }).waitFor();
   });
 
   await etape('texte retouché : gardé quand les informations changent', async () => {
@@ -113,10 +113,10 @@ try {
     const f = fenetre();
     await f.locator('input[type=file]').setInputFiles({ name: 'ordre du jour.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 essai') });
     await f.getByText('ordre du jour.pdf').waitFor();
-    await f.getByRole('button', { name: 'Envoyer 2 messages' }).click();
-    await page.getByRole('dialog', { name: 'Envoyer 2 messages ?' }).getByRole('button', { name: 'Envoyer' }).click();
-    await f.getByText('Envoi terminé : 2 messages partis sur 2').waitFor({ timeout: 30000 });
-    assert.deepEqual(recus.map((r) => r.rcpt), [['anne@exemple.fr'], ['eve@exemple.fr']]);
+    await f.getByRole('button', { name: 'Envoyer', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Envoyer 1 message ?' }).getByRole('button', { name: 'Envoyer' }).click();
+    await f.getByText('Envoi terminé : 1 message parti sur 1').waitFor({ timeout: 30000 });
+    assert.deepEqual(recus.map((r) => r.rcpt), [['club@exemple.fr', 'anne@exemple.fr', 'eve@exemple.fr']]);
     assert.ok(recus[0].contenu.includes('ordre du jour.pdf'));
     await f.getByText('Convocations déjà envoyées pour ce mandat').waitFor();
     await f.getByRole('cell', { name: "Convocation à l'assemblée générale ordinaire du 15/01/2027" }).waitFor();

@@ -373,6 +373,7 @@ export function ListeMembres() {
         <FenetrePublipostage
           selection={selection}
           description={description}
+          groupes={groupes}
           surFermeture={() => setPublipostage(false)}
         />
       )}

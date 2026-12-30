@@ -51,7 +51,20 @@ export class MessagerieService {
     return adresse;
   }
 
-  private async emailAssociation(): Promise<string> {
+  /** Adresse de l'association, destinataire des envois groupés (convocation, e-mail aux membres) ; absente : 400. */
+  async adresseAssociationExigee(): Promise<string> {
+    const adresse = await this.emailAssociation();
+
+    if (!adresse) {
+      throw new BadRequestException(
+        "Envoi impossible : l'adresse e-mail de l'association, destinataire de chaque message, n'est pas renseignée (Paramètres, Association)",
+      );
+    }
+
+    return adresse;
+  }
+
+  async emailAssociation(): Promise<string> {
     const fiche = await this.fiches.lireObjet<{ Email?: string }>(ASSOCIATION);
     return fiche?.Email?.trim() ?? '';
   }
@@ -80,7 +93,7 @@ export class MessagerieService {
     texte: string,
     essais: number | false = 3,
     attachments?: MailAttachmentInput[],
-    copieCachee?: string,
+    copieCachee?: string | string[],
   ): Promise<void> {
     const { Expediteur, NomExpediteur } = await this.parametres.lirePourEnvoi();
     await this.mailer.send({
@@ -108,7 +121,7 @@ export class MessagerieService {
     sujet: string,
     texte: string,
     piecesJointes?: MailAttachmentInput[],
-    copieCachee?: string,
+    copieCachee?: string | string[],
   ): Promise<void> {
     try {
       await this.envoyer(

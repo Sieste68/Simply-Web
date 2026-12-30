@@ -50,9 +50,4 @@ export class ConvocationDto {
   @IsString()
   @MaxLength(200_000)
   Membres?: string;
-
-  /** `oui` : copie cachée à l'association ; absente : réglage par défaut de Paramètres, Messagerie. */
-  @IsOptional()
-  @IsIn(['oui', 'non'])
-  CopieAssociation?: 'oui' | 'non';
 }

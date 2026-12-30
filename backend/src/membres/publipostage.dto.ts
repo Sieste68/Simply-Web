@@ -1,16 +1,23 @@
-import {
-  IsIn,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { Transformer } from '../factures/dto/factures.dto';
 import { nettoyer } from '../utilisateurs/utilisateurs.regles';
 import { ListerMembresDto } from './dto/membres.dto';
 
-/** `POST /publipostage` (multipart : ces champs, et les fichiers « pieces ») ; filtre, recherche et groupe de la liste. */
-export class PublipostageDto extends ListerMembresDto {
+/**
+ * Destinataires d'un e-mail aux membres : la liste affichée (filtre, recherche, groupe), ou les membres
+ * d'un ou plusieurs groupes cochés dans la fenêtre (demandé le 30/12/2026).
+ */
+export class DestinatairesPublipostageDto extends ListerMembresDto {
+  /** Identifiants de groupes séparés par des virgules ; présents : membres de l'un d'eux, la liste affichée est ignorée. */
+  @IsOptional()
+  @Matches(/^[0-9A-F]{32}(,[0-9A-F]{32}){0,99}$/, {
+    message: 'Groupes : liste d’identifiants attendue',
+  })
+  groupes?: string;
+}
+
+/** `POST /publipostage` (multipart : ces champs, et les fichiers « pieces »). */
+export class PublipostageDto extends DestinatairesPublipostageDto {
   @Transformer(nettoyer)
   @IsString()
   @Matches(/\S/, { message: "L'objet est obligatoire" })
@@ -27,9 +34,4 @@ export class PublipostageDto extends ListerMembresDto {
   @IsString()
   @MaxLength(200_000)
   Membres?: string;
-
-  /** `oui` : copie cachée à l'association ; absente : réglage par défaut de Paramètres, Messagerie. */
-  @IsOptional()
-  @IsIn(['oui', 'non'])
-  CopieAssociation?: 'oui' | 'non';
 }

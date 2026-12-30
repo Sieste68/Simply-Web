@@ -14,6 +14,8 @@ import {
   attenteAvant,
   ECHECS_DE_SUITE_MAX,
   type Envoi,
+  grouperEnLots,
+  type Lot,
   JETON_RYTHME,
   messageEchec,
   type Rythme,
@@ -29,8 +31,9 @@ export interface PieceRecue {
 }
 
 export interface Echec {
+  /** Adresses du message refusé (en copie cachée). */
   Adresse: string;
-  /** Membres qui partagent cette adresse. */
+  /** Membres joints par ces adresses. */
   Noms: string;
   Message: string;
 }
@@ -45,7 +48,7 @@ export interface EtatSerie {
   /** Fiche d'origine (mandat d'une convocation), sinon null. */
   Ref: string | null;
   Objet: string;
-  /** Nombre de messages (un par adresse). */
+  /** Nombre de messages (50 adresses au plus par message). */
   Total: number;
   Fait: number;
   Reussis: number;
@@ -62,11 +65,6 @@ export interface DemandeSerie {
   Texte: string;
   Envois: Envoi[];
   Pieces: PieceRecue[];
-  /**
-   * Copie cachée à l'association (une seule pour toute la série : même texte, mêmes pièces) ;
-   * absente : réglage par défaut de Paramètres, Messagerie.
-   */
-  CopieAssociation?: boolean;
 }
 
 const ETAT_VIDE: EtatSerie = {
@@ -87,7 +85,8 @@ const NOMS: Record<NatureSerie, string> = {
 };
 
 /**
- * Envoi d'un même e-mail à une série d'adresses, en arrière-plan sur le serveur, au rythme de l'envoi groupé des reçus.
+ * Envoi d'un même e-mail à une série d'adresses, en arrière-plan sur le serveur, au rythme de l'envoi groupé des reçus :
+ * chaque message part à l'association, avec au plus 50 adresses en copie cachée.
  * **Un seul envoi à la fois**, toutes natures confondues (convocation, publipostage) : le rythme imposé au serveur de
  * messagerie reste le même. Trace : un `Messages`, un `Destinataires` par membre après chaque message.
  */
@@ -140,7 +139,8 @@ export class EnvoiSerieService {
       );
     }
 
-    const copie = await this.messagerie.adresseCopie(demande.CopieAssociation);
+    const association = await this.messagerie.adresseAssociationExigee();
+    const lots = grouperEnLots(demande.Envois, this.rythme.adresses);
 
     // Vérifié de nouveau juste avant de partir : deux demandes simultanées
     if (this.etatCourant.Etape === 'envoi') {
@@ -154,7 +154,7 @@ export class EnvoiSerieService {
       Nature: demande.Nature,
       Ref: demande.Ref,
       Objet: demande.Objet,
-      Total: demande.Envois.length,
+      Total: lots.length,
       Echecs: [],
     };
 
@@ -187,7 +187,7 @@ export class EnvoiSerieService {
       content: p.buffer,
       contentType: p.mimetype || 'application/octet-stream',
     }));
-    void this.envoyerTous(PK_UUID, demande, jointes, copie).catch(
+    void this.envoyerTous(PK_UUID, demande, lots, jointes, association).catch(
       (erreur: unknown) => {
         // Erreur imprévue (base indisponible) : l'envoi s'arrête, l'état le dit
         this.journal.error('Envoi en série interrompu', erreur);
@@ -217,12 +217,13 @@ export class EnvoiSerieService {
   private async envoyerTous(
     MessageUUID: string,
     demande: DemandeSerie,
+    lots: Lot[],
     jointes: MailAttachmentInput[],
-    copie: string | undefined,
+    association: string,
   ): Promise<void> {
     let echecsDeSuite = 0;
 
-    for (const [rang, envoi] of demande.Envois.entries()) {
+    for (const [rang, lot] of lots.entries()) {
       const attente = attenteAvant(rang, this.rythme);
 
       if (attente > 0) {
@@ -242,26 +243,28 @@ export class EnvoiSerieService {
       let echec: string | null = null;
 
       try {
+        // L'association en destinataire, les adresses du lot en copie cachée
         await this.messagerie.envoyerUneFois(
-          envoi.Adresse,
+          association,
           demande.Objet,
           demande.Texte,
           jointes,
-          // Copie jointe au premier message parti (et retentée tant qu'aucun n'est parti)
-          this.etatCourant.Reussis === 0 ? copie : undefined,
+          lot.Adresses,
         );
       } catch (erreur) {
         echec = messageEchec(erreur);
       }
 
       await this.prisma.destinataires.createMany({
-        data: envoi.Membres.map((m) => ({
-          PK_UUID: nouvelUuid(),
-          MembreUUID: m.MembreUUID,
-          MessageUUID,
-          Adresse: envoi.Adresse,
-          onError: echec !== null,
-        })),
+        data: lot.Envois.flatMap((envoi) =>
+          envoi.Membres.map((m) => ({
+            PK_UUID: nouvelUuid(),
+            MembreUUID: m.MembreUUID,
+            MessageUUID,
+            Adresse: envoi.Adresse,
+            onError: echec !== null,
+          })),
+        ),
       });
       this.etatCourant.Fait++;
 
@@ -278,8 +281,10 @@ export class EnvoiSerieService {
       } else {
         echecsDeSuite++;
         this.etatCourant.Echecs.push({
-          Adresse: envoi.Adresse,
-          Noms: envoi.Membres.map((m) => m.Nom).join(', '),
+          Adresse: lot.Adresses.join(', '),
+          Noms: lot.Envois.flatMap((e) => e.Membres.map((m) => m.Nom)).join(
+            ', ',
+          ),
           Message: echec,
         });
 

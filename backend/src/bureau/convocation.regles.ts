@@ -9,6 +9,7 @@ export {
   type Envoi,
   JETON_RYTHME,
   messageEchec,
+  nombreMessages,
   PIECES_MAX,
   RECEPTION_PIECES,
   regrouperParAdresse,

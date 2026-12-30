@@ -92,7 +92,7 @@ describe('Publipostage (e2e)', () => {
     port = await smtp.demarrer();
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(JETON_RYTHME)
-      .useValue({ pause: 20, lot: 2, pauseLot: 100 })
+      .useValue({ pause: 20, lot: 2, pauseLot: 100, adresses: 2 })
       .compile();
     app = module.createNestApplication();
     configurerApplication(app);
@@ -137,6 +137,19 @@ describe('Publipostage (e2e)', () => {
       MotDePasse: 'mdp-smtp',
       Expediteur: 'club@exemple.fr',
       NomExpediteur: 'Club Test',
+    }).expect(200);
+
+  /** Adresse de l'association : destinataire « À » de chaque message groupé. */
+  const reglerAssociation = (Email = 'club@exemple.fr') =>
+    appel('put', '/parametres/association', {
+      Nom: 'Club Test',
+      Adresse1: '',
+      Adresse2: '',
+      CP: '',
+      Ville: '',
+      Email,
+      SIRET: '',
+      APE: '',
     }).expect(200);
 
   it('exige une connexion', async () => {
@@ -204,6 +217,7 @@ describe('Publipostage (e2e)', () => {
     };
     await envoyer(champs).expect(409);
     await reglerMessagerie();
+    await reglerAssociation();
     await envoyer({ ...champs, groupe: 'pas-un-id' }).expect(400);
 
     const lance = await envoyer({ ...champs, groupe }, [
@@ -221,7 +235,7 @@ describe('Publipostage (e2e)', () => {
       Reussis: 1,
     });
     expect(smtp.messages.map((m) => m.destinataires)).toEqual([
-      ['anne@exemple.fr'],
+      ['club@exemple.fr', 'anne@exemple.fr'],
     ]);
     expect(smtp.messages[0].contenu).toContain('partition.pdf');
 
@@ -233,7 +247,7 @@ describe('Publipostage (e2e)', () => {
     }).expect(202);
     await attendreFin();
     expect(smtp.messages.map((m) => m.destinataires)).toEqual([
-      ['ines@exemple.fr'],
+      ['club@exemple.fr', 'ines@exemple.fr'],
     ]);
     await envoyer({ ...champs, recherche: 'durand' }).expect(400);
 
@@ -294,47 +308,92 @@ describe('Publipostage (e2e)', () => {
     );
   });
 
-  it("une seule copie cachée à l'association pour toute la série", async () => {
+  it('envoie aux membres des groupes cochés, la liste affichée ignorée', async () => {
+    const anne = await membre(
+      { Nom: 'Martin', Prenom: 'Anne' },
+      'a@exemple.fr',
+    );
+    const luc = await membre({ Nom: 'Durand', Prenom: 'Luc' }, 'l@exemple.fr');
+    const ines = await membre({ Nom: 'Petit', Prenom: 'Inès' }, 'i@exemple.fr');
+    await membre({ Nom: 'Seul', Prenom: 'Sam' }, 's@exemple.fr');
+    const groupe = async (Nom: string, Membres: string[]) => {
+      const id = (await appel('post', '/groupes', { Nom }).expect(201)).body
+        .PK_UUID as string;
+      await appel('post', `/groupes/${id}/membres`, { Membres }).expect(200);
+      return id;
+    };
+    const chorale = await groupe('Chorale', [anne, luc]);
+    const theatre = await groupe('Théâtre', [luc, ines]);
+
+    const noms = async (requete: string) =>
+      (
+        await appel('get', `/publipostage?${requete}`).expect(200)
+      ).body.Destinataires.map((d: { Nom: string }) => d.Nom);
+    // Réunion des deux groupes, sans doublon ; recherche de la liste ignorée
+    expect(await noms(`recherche=seul&groupes=${chorale},${theatre}`)).toEqual([
+      'DURAND Luc',
+      'MARTIN Anne',
+      'PETIT Inès',
+    ]);
+    expect(await noms(`groupes=${theatre}`)).toEqual([
+      'DURAND Luc',
+      'PETIT Inès',
+    ]);
+    await appel('get', '/publipostage?groupes=pas-un-id').expect(400);
+
+    await reglerMessagerie();
+    await reglerAssociation();
+    await envoyer({ groupes: chorale, Objet: 'Info', Texte: 'Texte' }).expect(
+      202,
+    );
+    await attendreFin();
+    expect(
+      smtp.messages
+        .map((m) => m.destinataires.slice(1))
+        .flat()
+        .sort(),
+    ).toEqual(['a@exemple.fr', 'l@exemple.fr']);
+  });
+
+  it("groupe les adresses en copie cachée, l'association en destinataire", async () => {
     for (const n of [1, 2, 3]) {
       await membre({ Nom: `Membre${n}` }, `m${n}@exemple.fr`);
     }
     await reglerMessagerie();
-    const prepa = (await appel('get', '/publipostage').expect(200)).body;
-    expect(prepa).toMatchObject({
-      CopieAssociation: false,
-      EmailAssociation: '',
-    });
-    // Copie demandée sans adresse de l'association : refusée avant tout envoi
-    await envoyer({
-      Objet: 'Info',
-      Texte: 'Texte',
-      CopieAssociation: 'oui',
-    }).expect(400);
-    expect(smtp.messages).toHaveLength(0);
-    await appel('put', '/parametres/association', {
-      Nom: 'Club Test',
-      Adresse1: '',
-      Adresse2: '',
-      CP: '',
-      Ville: '',
-      Email: 'club@exemple.fr',
-      SIRET: '',
-      APE: '',
-    }).expect(200);
-    await envoyer({
-      Objet: 'Info',
-      Texte: 'Texte',
-      CopieAssociation: 'oui',
-    }).expect(202);
-    expect(await attendreFin()).toMatchObject({ Etape: 'termine', Reussis: 3 });
-    const destinataires = smtp.messages.map((m) => m.destinataires);
-    expect(destinataires).toHaveLength(3);
+    const champs = { filtre: 'membres', Objet: 'Info', Texte: 'Texte' };
+    // Sans adresse de l'association : refusé avant tout envoi
     expect(
-      destinataires.flat().filter((d) => d === 'club@exemple.fr'),
-    ).toHaveLength(1);
-    expect(destinataires[0]).toContain('club@exemple.fr');
-    // Cachée : jamais dans les en-têtes
+      (await appel('get', '/publipostage').expect(200)).body,
+    ).toMatchObject({ EmailAssociation: '' });
+    await envoyer(champs).expect(400);
+    expect(smtp.messages).toHaveLength(0);
+
+    await reglerAssociation();
+    const prepa = (await appel('get', '/publipostage').expect(200)).body;
+    // Trois adresses, deux par message pour l'essai (50 en vrai)
+    expect(prepa).toMatchObject({
+      EmailAssociation: 'club@exemple.fr',
+      Messages: 2,
+    });
+    expect((await envoyer(champs).expect(202)).body.Total).toBe(2);
+    expect(await attendreFin()).toMatchObject({ Etape: 'termine', Reussis: 2 });
+    const envois = smtp.messages.map((m) => m.destinataires);
+    expect(envois.map((d) => d[0])).toEqual([
+      'club@exemple.fr',
+      'club@exemple.fr',
+    ]);
+    expect(envois.map((d) => d.length)).toEqual([3, 2]);
+    expect(
+      envois
+        .flat()
+        .filter((d) => d !== 'club@exemple.fr')
+        .sort(),
+    ).toEqual(['m1@exemple.fr', 'm2@exemple.fr', 'm3@exemple.fr']);
+    // Cachées : jamais dans les en-têtes
     expect(smtp.messages[0].contenu).not.toMatch(/^(cc|bcc):/im);
+    expect(smtp.messages[0].contenu).not.toContain('m1@exemple.fr');
+    // Trace : une ligne par membre
+    expect(await prisma.destinataires.count()).toBe(3);
   });
 
   it("s'arrête à la demande", async () => {
@@ -342,6 +401,7 @@ describe('Publipostage (e2e)', () => {
       await membre({ Nom: `Membre${n}` }, `m${n}@exemple.fr`);
     }
     await reglerMessagerie();
+    await reglerAssociation();
     await envoyer({ Objet: 'Info', Texte: 'Texte' }).expect(202);
     await appel('post', '/publipostage/arret').expect(200);
     const arrete = await attendreFin();

@@ -23,6 +23,8 @@ export interface Rythme {
   lot: number;
   /** Pause longue, en millisecondes. */
   pauseLot: number;
+  /** Adresses en copie cachée par message ; absent : 50. */
+  adresses?: number;
 }
 
 export const RYTHME: Rythme = { pause: 3000, lot: 30, pauseLot: 30_000 };
@@ -61,6 +63,41 @@ export function regrouperParAdresse<T extends Destinataire>(
   }
 
   return [...envois.values()];
+}
+
+/**
+ * Envoi groupé (demandé le 30/12/2026) : chaque message part à l'adresse de l'association (« À ») avec au plus
+ * 50 adresses en copie cachée, pour réduire le nombre de messages. Personne ne voit les adresses des autres.
+ */
+export const ADRESSES_PAR_MESSAGE = 50;
+
+/** Adresses d'un message (en copie cachée) et membres qu'elles joignent. */
+export interface Lot {
+  Adresses: string[];
+  Envois: Envoi[];
+}
+
+/** Envois répartis en messages de `taille` adresses au plus, dans l'ordre. */
+export function grouperEnLots(
+  envois: readonly Envoi[],
+  taille = ADRESSES_PAR_MESSAGE,
+): Lot[] {
+  const lots: Lot[] = [];
+
+  for (let debut = 0; debut < envois.length; debut += taille) {
+    const part = envois.slice(debut, debut + taille);
+    lots.push({ Adresses: part.map((e) => e.Adresse), Envois: part });
+  }
+
+  return lots;
+}
+
+/** Nombre de messages pour ces personnes : une adresse par famille, 50 adresses par message. */
+export function nombreMessages<T extends Destinataire>(
+  destinataires: readonly T[],
+  taille = ADRESSES_PAR_MESSAGE,
+): number {
+  return Math.ceil(regrouperParAdresse(destinataires).length / taille);
 }
 
 /** Attente avant le message de rang `rang` (0 pour le premier) : pause longue après chaque lot. */

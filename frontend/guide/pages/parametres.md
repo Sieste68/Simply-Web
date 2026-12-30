@@ -68,10 +68,10 @@ mot de passe oublié :
    convocations, toujours modifiables avant l'envoi. Vide : « Cordialement, » suivi du nom de l'association. Les messages
    techniques (code de mot de passe oublié, essai) n'en ont pas ;
 4. **Envoyer par défaut une copie de chaque e-mail à l'association** (facultatif) : la case **Copie cachée à
-   l'association** est alors cochée d'office sur chaque écran d'envoi (factures, devis, reçus fiscaux, e-mail aux membres,
-   convocations, commande de licence), où elle peut être décochée. La copie part en **copie cachée** à l'adresse e-mail de
-   l'association (**Association**) : le destinataire ne la voit pas. Pour un e-mail aux membres ou une convocation, une
-   seule copie pour tout l'envoi. Le code de mot de passe oublié et le message d'essai n'en ont jamais ;
+   l'association** est alors cochée d'office sur chaque écran d'envoi (factures, devis, reçus fiscaux, commande de
+   licence), où elle peut être décochée. La copie part en **copie cachée** à l'adresse e-mail de
+   l'association (**Association**) : le destinataire ne la voit pas. L'e-mail aux membres et la convocation, eux, sont
+   toujours adressés à l'association (les personnes en copie cachée). Le code de mot de passe oublié et le message d'essai n'en ont jamais ;
 5. **Envoyer un message d'essai** : il arrive à votre propre adresse.
 
 > Gmail demande un « mot de passe d'application » ; chez Free, le « SMTP authentifié » doit être activé.

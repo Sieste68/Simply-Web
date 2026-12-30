@@ -15,8 +15,10 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { PermisEnLectureSeule } from '../licence/permis-lecture-seule.decorator';
 import { PIECES_MAX, RECEPTION_PIECES } from '../messagerie/envoi-serie.regles';
 import type { EtatSerie, PieceRecue } from '../messagerie/envoi-serie.service';
-import { ListerMembresDto } from './dto/membres.dto';
-import { PublipostageDto } from './publipostage.dto';
+import {
+  DestinatairesPublipostageDto,
+  PublipostageDto,
+} from './publipostage.dto';
 import type {
   DetailMessage,
   PreparationPublipostage,
@@ -31,7 +33,9 @@ export class PublipostageController {
 
   /** Destinataires (avec ou sans adresse), messages déjà envoyés, envoi en cours. */
   @Get()
-  preparer(@Query() dto: ListerMembresDto): Promise<PreparationPublipostage> {
+  preparer(
+    @Query() dto: DestinatairesPublipostageDto,
+  ): Promise<PreparationPublipostage> {
     return this.service.preparer(dto);
   }
 
@@ -55,16 +59,17 @@ export class PublipostageController {
     @UploadedFiles() pieces: PieceRecue[] = [],
   ): Promise<EtatSerie> {
     return this.service.lancer(
-      { filtre: dto.filtre, recherche: dto.recherche, groupe: dto.groupe },
+      {
+        filtre: dto.filtre,
+        recherche: dto.recherche,
+        groupe: dto.groupe,
+        groupes: dto.groupes,
+      },
       {
         Objet: dto.Objet,
         Texte: dto.Texte,
         Membres:
           dto.Membres === undefined ? undefined : lireMembres(dto.Membres),
-        CopieAssociation:
-          dto.CopieAssociation === undefined
-            ? undefined
-            : dto.CopieAssociation === 'oui',
       },
       pieces,
     );

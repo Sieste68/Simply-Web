@@ -7,17 +7,23 @@ import {
   Form,
   Input,
   Modal,
+  Select,
   Table,
   Tag,
   Typography,
   Upload,
 } from 'antd';
 import type { UploadFile } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
-import { ChampCopieAssociation, copieDeDepart } from '../CopieAssociation';
-import { Avancement, duree, heure } from '../bureau/Convocation';
+import {
+  ADRESSES_PAR_MESSAGE,
+  Avancement,
+  duree,
+  heure,
+} from '../bureau/Convocation';
 import { dateFr } from '../dates';
+import type { Groupe } from './Groupes';
 import { ICONES } from '../icones';
 
 interface Destinataire {
@@ -60,7 +66,6 @@ interface Preparation {
   Signature: string;
   /** Lettre type « Information générale », signée ; vide si elle n'est pas écrite. */
   TexteInformation: string;
-  CopieAssociation: boolean;
   EmailAssociation: string;
   Destinataires: Destinataire[];
   Messages: number;
@@ -72,7 +77,6 @@ interface Preparation {
 interface Saisie {
   Objet: string;
   Texte: string;
-  CopieAssociation: boolean;
 }
 
 const MO = 1024 * 1024;
@@ -86,12 +90,15 @@ const PIECES_MAX = 10;
 export function FenetrePublipostage({
   selection,
   description,
+  groupes,
   surFermeture,
 }: {
   /** filtre, recherche et groupe de la liste affichée. */
   selection: Record<string, string>;
   /** Liste affichée, en clair (« Membres, groupe Chorale »). */
   description: string;
+  /** Groupes proposés : cochés, ils remplacent la liste affichée. */
+  groupes: Groupe[];
   surFermeture: () => void;
 }) {
   const { modal, message } = App.useApp();
@@ -104,7 +111,16 @@ export function FenetrePublipostage({
   const [lancement, setLancement] = useState(false);
   const [maintenant, setMaintenant] = useState(Date.now());
   const [detail, setDetail] = useState<DetailMessage>();
-  const requete = new URLSearchParams(selection).toString();
+  const [coches, setCoches] = useState<string[]>([]);
+  // Groupes cochés : leurs membres ; sinon la liste affichée
+  const source: Record<string, string> = coches.length
+    ? { groupes: coches.join(',') }
+    : selection;
+  const requete = new URLSearchParams(source).toString();
+  const nomsCoches = groupes
+    .filter((g) => coches.includes(g.PK_UUID))
+    .map((g) => `« ${g.Nom} »`)
+    .join(', ');
 
   const charger = (signal?: AbortSignal) =>
     appeler<Preparation>(
@@ -130,7 +146,6 @@ export function FenetrePublipostage({
         form.setFieldsValue({
           Objet: '',
           Texte: lue.TexteInformation || `Bonjour,\n\n\n\n${lue.Signature}`,
-          CopieAssociation: copieDeDepart(lue),
         });
       })
       .catch((e: unknown) => {
@@ -139,6 +154,27 @@ export function FenetrePublipostage({
     return () => annulation.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Autres groupes cochés : destinataires relus, tous retenus ; objet et texte gardés
+  const premiere = useRef(true);
+  useEffect(() => {
+    if (premiere.current) {
+      premiere.current = false;
+      return;
+    }
+    const annulation = new AbortController();
+    charger(annulation.signal)
+      .then((lue) =>
+        setChoisis(
+          lue.Destinataires.filter((d) => d.Email).map((d) => d.MembreUUID),
+        ),
+      )
+      .catch((e: unknown) => {
+        if (!annulation.signal.aborted) setErreur(messageErreur(e));
+      });
+    return () => annulation.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requete]);
 
   const enCours = etat?.Etape === 'envoi';
   useEffect(() => {
@@ -167,10 +203,11 @@ export function FenetrePublipostage({
   ).size;
   const taille = pieces.reduce((t, p) => t + (p.size ?? 0), 0);
   const tropLourd = taille > TAILLE_MAX;
-  // Durée annoncée pour les adresses retenues (3 s entre deux, 30 s tous les 30)
+  // 50 adresses au plus par message ; durée annoncée : 3 s entre deux, 30 s tous les 30
+  const messages = Math.ceil(adresses / ADRESSES_PAR_MESSAGE);
   const secondes =
-    adresses > 1
-      ? (adresses - 1) * 3 + Math.floor((adresses - 1) / 30) * 27
+    messages > 1
+      ? (messages - 1) * 3 + Math.floor((messages - 1) / 30) * 27
       : 0;
 
   const envoyer = async () => {
@@ -181,21 +218,17 @@ export function FenetrePublipostage({
     }
     const saisie = form.getFieldsValue();
     modal.confirm({
-      title: `Envoyer ${adresses} message${adresses > 1 ? 's' : ''} ?`,
-      content: `« ${saisie.Objet} », ${pieces.length ? `avec ${pieces.length} pièce${pieces.length > 1 ? 's' : ''} jointe${pieces.length > 1 ? 's' : ''}, ` : ''}un message par adresse (chacun ne voit que la sienne). Durée : ${duree(secondes)}. L'envoi continue sur le serveur même si vous fermez cette fenêtre.`,
+      title: `Envoyer ${messages} message${messages > 1 ? 's' : ''} ?`,
+      content: `« ${saisie.Objet} », ${pieces.length ? `avec ${pieces.length} pièce${pieces.length > 1 ? 's' : ''} jointe${pieces.length > 1 ? 's' : ''}, ` : ''}${messages} message${messages > 1 ? 's' : ''} à l'association, les personnes en copie cachée (chacune ne voit que son adresse). Durée : ${duree(secondes)}. L'envoi continue sur le serveur même si vous fermez cette fenêtre.`,
       okText: 'Envoyer',
       cancelText: 'Annuler',
       onOk: async () => {
         const corps = new FormData();
-        for (const [cle, valeur] of Object.entries(selection))
+        for (const [cle, valeur] of Object.entries(source))
           corps.append(cle, valeur);
         corps.append('Objet', saisie.Objet);
         corps.append('Texte', saisie.Texte);
         corps.append('Membres', JSON.stringify(choisis));
-        corps.append(
-          'CopieAssociation',
-          saisie.CopieAssociation ? 'oui' : 'non',
-        );
         pieces.forEach((p) => {
           if (p.originFileObj) corps.append('pieces', p.originFileObj, p.name);
         });
@@ -239,10 +272,15 @@ export function FenetrePublipostage({
               type="primary"
               icon={ICONES.envoyer}
               loading={lancement}
-              disabled={!prep?.MessagerieReglee || !adresses || tropLourd}
+              disabled={
+                !prep?.MessagerieReglee ||
+                !prep.EmailAssociation ||
+                !adresses ||
+                tropLourd
+              }
               onClick={envoyer}
             >
-              {adresses > 1 ? `Envoyer ${adresses} messages` : 'Envoyer'}
+              {messages > 1 ? `Envoyer ${messages} messages` : 'Envoyer'}
             </Button>
           )}
         </Flex>
@@ -253,6 +291,14 @@ export function FenetrePublipostage({
           type="warning"
           showIcon
           title="La messagerie n'est pas réglée : rien ne peut partir. Remplissez d'abord Paramètres, Messagerie."
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {prep && prep.MessagerieReglee && !prep.EmailAssociation && (
+        <Alert
+          type="warning"
+          showIcon
+          title="L'adresse e-mail de l'association n'est pas renseignée : chaque message lui est adressé (les personnes sont en copie cachée). Remplissez d'abord Paramètres, Association."
           style={{ marginBottom: 16 }}
         />
       )}
@@ -308,9 +354,27 @@ export function FenetrePublipostage({
             <Button icon={ICONES.joindre}>Joindre des fichiers</Button>
           </Upload>
         </Form.Item>
-        {prep && <ChampCopieAssociation email={prep.EmailAssociation} />}
       </Form>
-      <Divider titlePlacement="start">Destinataires : {description}</Divider>
+      <Divider titlePlacement="start">
+        Destinataires :{' '}
+        {coches.length
+          ? `groupe${coches.length > 1 ? 's' : ''} ${nomsCoches}`
+          : description}
+      </Divider>
+      {groupes.length > 0 && (
+        <Select
+          mode="multiple"
+          allowClear
+          aria-label="Groupes"
+          placeholder="Groupes : cochez-en un ou plusieurs (sinon, la liste affichée)"
+          style={{ width: '100%', marginBottom: 16 }}
+          disabled={enCours}
+          value={coches}
+          onChange={setCoches}
+          options={groupes.map((g) => ({ value: g.PK_UUID, label: g.Nom }))}
+          optionFilterProp="label"
+        />
+      )}
       {erreur && <Alert type="error" showIcon title={erreur} />}
       {sansAdresse.length > 0 && (
         <Alert
@@ -353,9 +417,12 @@ export function FenetrePublipostage({
       />
       {prep && (
         <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-          {adresses} message{adresses > 1 ? 's' : ''} (un par adresse : une
-          famille qui partage une adresse ne le reçoit qu'une fois). Un message
-          toutes les 3 s, pause de 30 s tous les 30.
+          {messages} message{messages > 1 ? 's' : ''} adressé
+          {messages > 1 ? 's' : ''} à l'association (
+          {prep.EmailAssociation || 'adresse à renseigner'}), avec au plus{' '}
+          {ADRESSES_PAR_MESSAGE} adresses en copie cachée : personne ne voit les
+          adresses des autres, et une famille qui partage une adresse ne le
+          reçoit qu'une fois. Un message toutes les 3 s.
         </Typography.Paragraph>
       )}
       {prep && prep.Historique.length > 0 && (

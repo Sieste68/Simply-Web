@@ -90,9 +90,9 @@ describe('Convocation par e-mail (e2e)', () => {
     smtp = new FauxSmtp();
     port = await smtp.demarrer();
     const module = await Test.createTestingModule({ imports: [AppModule] })
-      // Rythme accéléré : 20 ms entre deux messages, 100 ms après chaque lot de 2
+      // Rythme accéléré : 20 ms entre deux messages, 100 ms après chaque lot de 2 ; une adresse par message
       .overrideProvider(JETON_RYTHME)
-      .useValue({ pause: 20, lot: 2, pauseLot: 100 })
+      .useValue({ pause: 20, lot: 2, pauseLot: 100, adresses: 1 })
       .compile();
     app = module.createNestApplication();
     configurerApplication(app);
@@ -155,6 +155,19 @@ describe('Convocation par e-mail (e2e)', () => {
       MotDePasse: 'mdp-smtp',
       Expediteur: 'club@exemple.fr',
       NomExpediteur: 'Club Test',
+    }).expect(200);
+
+  /** Adresse de l'association : destinataire « À » de chaque message groupé. */
+  const reglerAssociation = (Email = 'club@exemple.fr') =>
+    appel('put', '/parametres/association', {
+      Nom: 'Club Test',
+      Adresse1: '',
+      Adresse2: '',
+      CP: '',
+      Ville: '',
+      Email,
+      SIRET: '',
+      APE: '',
     }).expect(200);
 
   /**
@@ -283,6 +296,7 @@ describe('Convocation par e-mail (e2e)', () => {
     // Messagerie non réglée : rien ne part
     await envoyer(mandat, champs).expect(409);
     await reglerMessagerie();
+    await reglerAssociation();
 
     const lance = await envoyer(mandat, champs, [
       ['ordre du jour.pdf', Buffer.from('%PDF-1.4 essai')],
@@ -302,11 +316,13 @@ describe('Convocation par e-mail (e2e)', () => {
       Reussis: 2,
       Echecs: [],
     });
+    // Chaque message part à l'association, les personnes en copie cachée (une adresse par message pour l'essai)
     expect(smtp.messages.map((m) => m.destinataires)).toEqual([
-      ['anne@exemple.fr'],
-      ['ines@exemple.fr'],
+      ['club@exemple.fr', 'anne@exemple.fr'],
+      ['club@exemple.fr', 'ines@exemple.fr'],
     ]);
-    // Chaque personne reçoit son propre message (jamais les adresses des autres) avec les deux pièces
+    expect(smtp.messages[0].contenu).not.toMatch(/^(cc|bcc):/im);
+    expect(smtp.messages[0].contenu).not.toContain('anne@exemple.fr');
     expect(smtp.messages[0].contenu).toContain('ordre du jour.pdf');
     expect(smtp.messages[0].contenu).toContain('pouvoir.txt');
 
@@ -342,7 +358,7 @@ describe('Convocation par e-mail (e2e)', () => {
     }).expect(202);
     await attendreFin(mandat);
     expect(smtp.messages.map((m) => m.destinataires)).toEqual([
-      ['ines@exemple.fr'],
+      ['club@exemple.fr', 'ines@exemple.fr'],
     ]);
     await envoyer(mandat, { ...champs, Membres: 'pas une liste' }).expect(400);
     // Personne retenue sans adresse
@@ -367,6 +383,7 @@ describe('Convocation par e-mail (e2e)', () => {
       await membre({ Nom: `Membre${n}` }, `m${n}@exemple.fr`);
     }
     await reglerMessagerie();
+    await reglerAssociation();
     const champs = { Population: 'assemblee', Objet: 'AG', Texte: 'Venez' };
 
     smtp.refuserAuth = true;
@@ -396,6 +413,7 @@ describe('Convocation par e-mail (e2e)', () => {
   it('refuse des pièces jointes trop lourdes', async () => {
     const { mandat } = await preparer();
     await reglerMessagerie();
+    await reglerAssociation();
     const champs = { Population: 'bureau', Objet: 'Réunion', Texte: 'Venez' };
     const six = Buffer.alloc(6 * 1024 * 1024);
     await envoyer(mandat, champs, [

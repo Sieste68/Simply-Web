@@ -21,7 +21,6 @@ import {
 import type { UploadFile } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
-import { ChampCopieAssociation, copieDeDepart } from '../CopieAssociation';
 import { ChampDate, dateFr } from '../dates';
 import { ICONES } from '../icones';
 import type { Genre, InfosReunion } from './modeleConvocation';
@@ -66,7 +65,6 @@ interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
   Signature: string;
-  CopieAssociation: boolean;
   EmailAssociation: string;
   Convoques: Convoque[];
   Messages: number;
@@ -80,12 +78,14 @@ interface Saisie extends InfosReunion {
   Inactifs: boolean;
   Objet: string;
   Texte: string;
-  CopieAssociation: boolean;
 }
 
 const MO = 1024 * 1024;
 const TAILLE_MAX = 10 * MO;
 const PIECES_MAX = 10;
+
+/** Adresses en copie cachée par message, comme le serveur (envoi groupé). */
+export const ADRESSES_PAR_MESSAGE = 50;
 
 export function duree(secondes: number): string {
   return secondes < 60
@@ -102,7 +102,8 @@ export function heure(secondes: number | null): string {
 
 /**
  * Convocation par e-mail d'une réunion du bureau ou d'une assemblée générale (demandée le 24/12/2026, absente de 4D).
- * Le serveur envoie un message par adresse, en arrière-plan : fermer la fenêtre n'arrête pas l'envoi.
+ * Le serveur envoie des messages à l'association, 50 adresses au plus en copie cachée, en arrière-plan :
+ * fermer la fenêtre n'arrête pas l'envoi.
  */
 export function FenetreConvocation({
   mandat,
@@ -164,8 +165,6 @@ export function FenetreConvocation({
   useEffect(() => {
     if (prep && !form.getFieldValue('Texte')) {
       refaire(prep.Association, prep.Signature);
-      // Première lecture : copie cachée selon le réglage de Paramètres, Messagerie
-      form.setFieldValue('CopieAssociation', copieDeDepart(prep));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prep]);
@@ -196,6 +195,8 @@ export function FenetreConvocation({
       .filter((c) => c.Email && choisis.includes(c.MembreUUID))
       .map((c) => c.Email.toLowerCase()),
   ).size;
+  // 50 adresses au plus par message, en copie cachée
+  const messages = Math.ceil(adresses / ADRESSES_PAR_MESSAGE);
   const taille = pieces.reduce((t, p) => t + (p.size ?? 0), 0);
   const tropLourd = taille > TAILLE_MAX;
 
@@ -208,8 +209,8 @@ export function FenetreConvocation({
 
     const saisie = form.getFieldsValue();
     modal.confirm({
-      title: `Envoyer ${adresses} message${adresses > 1 ? 's' : ''} ?`,
-      content: `« ${saisie.Objet} », ${pieces.length ? `avec ${pieces.length} pièce${pieces.length > 1 ? 's' : ''} jointe${pieces.length > 1 ? 's' : ''}, ` : ''}un message par adresse (chacun ne voit que la sienne). Durée : ${duree(prep?.DureeSecondes ?? 0)}. L'envoi continue sur le serveur même si vous fermez cette fenêtre.`,
+      title: `Envoyer ${messages} message${messages > 1 ? 's' : ''} ?`,
+      content: `« ${saisie.Objet} », ${pieces.length ? `avec ${pieces.length} pièce${pieces.length > 1 ? 's' : ''} jointe${pieces.length > 1 ? 's' : ''}, ` : ''}${messages} message${messages > 1 ? 's' : ''} à l'association, les personnes en copie cachée (chacune ne voit que son adresse). Durée : ${duree(prep?.DureeSecondes ?? 0)}. L'envoi continue sur le serveur même si vous fermez cette fenêtre.`,
       okText: 'Envoyer',
       cancelText: 'Annuler',
       onOk: async () => {
@@ -219,10 +220,6 @@ export function FenetreConvocation({
         corps.append('Objet', saisie.Objet);
         corps.append('Texte', saisie.Texte);
         corps.append('Membres', JSON.stringify(choisis));
-        corps.append(
-          'CopieAssociation',
-          saisie.CopieAssociation ? 'oui' : 'non',
-        );
         pieces.forEach((p) => {
           if (p.originFileObj) corps.append('pieces', p.originFileObj, p.name);
         });
@@ -267,10 +264,15 @@ export function FenetreConvocation({
               type="primary"
               icon={ICONES.envoyer}
               loading={lancement}
-              disabled={!prep?.MessagerieReglee || !adresses || tropLourd}
+              disabled={
+                !prep?.MessagerieReglee ||
+                !prep.EmailAssociation ||
+                !adresses ||
+                tropLourd
+              }
               onClick={envoyer}
             >
-              {adresses > 1 ? `Envoyer ${adresses} messages` : 'Envoyer'}
+              {messages > 1 ? `Envoyer ${messages} messages` : 'Envoyer'}
             </Button>
           )}
         </Flex>
@@ -281,6 +283,14 @@ export function FenetreConvocation({
           type="warning"
           showIcon
           title="La messagerie n'est pas réglée : rien ne peut partir. Remplissez d'abord Paramètres, Messagerie."
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {prep && prep.MessagerieReglee && !prep.EmailAssociation && (
+        <Alert
+          type="warning"
+          showIcon
+          title="L'adresse e-mail de l'association n'est pas renseignée : chaque message lui est adressé (les personnes sont en copie cachée). Remplissez d'abord Paramètres, Association."
           style={{ marginBottom: 16 }}
         />
       )}
@@ -301,7 +311,6 @@ export function FenetreConvocation({
           OrdreDuJour: '',
           Objet: '',
           Texte: '',
-          CopieAssociation: false,
         }}
         onValuesChange={(change: Partial<Saisie>) => {
           if ('Genre' in change) {
@@ -432,11 +441,6 @@ export function FenetreConvocation({
             </Form.Item>
           )}
         </Flex>
-        {prep && (
-          <div style={{ marginTop: 12 }}>
-            <ChampCopieAssociation email={prep.EmailAssociation} />
-          </div>
-        )}
       </Form>
       {erreur && (
         <Alert type="error" showIcon title={erreur} style={{ marginTop: 16 }} />
@@ -484,9 +488,12 @@ export function FenetreConvocation({
       />
       {prep && (
         <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-          {adresses} message{adresses > 1 ? 's' : ''} (un par adresse : une
-          famille qui partage une adresse ne le reçoit qu'une fois). Un message
-          toutes les 3 s, pause de 30 s tous les 30.
+          {messages} message{messages > 1 ? 's' : ''} adressé
+          {messages > 1 ? 's' : ''} à l'association (
+          {prep.EmailAssociation || 'adresse à renseigner'}), avec au plus{' '}
+          {ADRESSES_PAR_MESSAGE} adresses en copie cachée : personne ne voit les
+          adresses des autres, et une famille qui partage une adresse ne le
+          reçoit qu'une fois. Un message toutes les 3 s.
         </Typography.Paragraph>
       )}
       {prep && prep.Historique.length > 0 && (

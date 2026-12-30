@@ -147,7 +147,9 @@ Ensuite, la liste **Tous les groupes**, à côté de la recherche, n'affiche que
 
 ## Envoyer un e-mail aux membres
 
-Le bouton **E-mail** écrit à toutes les personnes de la **liste affichée** :
+Le bouton **E-mail** écrit à toutes les personnes de la **liste affichée**, ou aux membres d'un ou plusieurs
+**groupes** cochés dans la liste **Groupes** de la fenêtre (les membres de plusieurs groupes ne sont comptés qu'une fois ;
+sans groupe coché, c'est la liste affichée) :
 
 1. Vérifiez les destinataires : seuls ceux qui ont une adresse e-mail sont proposés ; les autres sont nommés
    dans un bandeau au-dessus de la liste, pour les joindre autrement.
@@ -156,12 +158,13 @@ Le bouton **E-mail** écrit à toutes les personnes de la **liste affichée** :
    (Paramètres, Lettres types), sinon « Bonjour, » et la signature ; **Joindre des fichiers** si besoin (10 fichiers, 10 Mo en tout).
 3. Cliquez sur **Envoyer**.
 
-- Chaque adresse reçoit **son propre message** : personne ne voit les adresses des autres. Une famille
-  qui partage une adresse ne reçoit le message qu'une fois.
+- Chaque message part **à l'adresse e-mail de l'association** (**Paramètres, Association**, obligatoire), avec au plus
+  **50 adresses en copie cachée** : personne ne voit les adresses des autres, et il y a beaucoup moins de messages à
+  envoyer (200 adresses : 4 messages). Une famille qui partage une adresse ne reçoit le message qu'une fois.
+  L'association reçoit ainsi chaque message.
 - Les messages partent à un rythme régulier (une pause toutes les 30) pour ne pas être refusés par le serveur
   de messagerie. L'envoi continue sur le serveur même si la fenêtre est fermée ; **Arrêter après ce message** l'interrompt.
-- Case **Copie cachée à l'association** : l'association reçoit **une seule** copie du message pour tout l'envoi
-  (cochée d'office si un administrateur l'a choisi dans **Paramètres, Messagerie**).
+- Si un message est refusé par le serveur de messagerie, les 50 adresses de ce message sont signalées en échec.
 - **Messages déjà envoyés** garde l'historique : **Voir** le message, ou **Reprendre l'objet et le texte** pour un nouvel envoi.
   Les pièces jointes ne sont pas gardées.
 
