@@ -126,6 +126,12 @@ try {
   assert.equal(await premiere(), 'PETIT Inès');
   await entete('E-mail').click();
   assert.equal(await premiere(), 'MARTIN Anne');
+  // Cases vides en dernier dans les deux sens (DURAND Luc n'a pas d'e-mail)
+  const derniereLigne = async () => (await page.locator('.ant-table-tbody tr.ant-table-row').last().locator('td').first().innerText()).trim();
+  assert.equal(await derniereLigne(), 'DURAND Luc');
+  await entete('E-mail').click();
+  assert.equal(await premiere(), 'BERNARD Zoé');
+  assert.equal(await derniereLigne(), 'DURAND Luc');
   await entete('Prénom').click();
   await entete('Prénom').click();
   assert.equal(await premiere(), 'BERNARD Zoé');

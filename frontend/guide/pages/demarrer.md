@@ -139,7 +139,7 @@ la prochaine fois, pour vous seul ; **Colonnes par défaut** revient aux colonne
 
 Un **clic sur l'en-tête** d'une colonne trie la liste selon cette colonne : un premier clic par ordre croissant
 (A à Z, du plus petit au plus grand, du plus ancien au plus récent), un deuxième par ordre décroissant, un troisième
-revient à l'ordre de départ. Le tri ne change que l'affichage : les impressions et les exports gardent leur ordre habituel.
+revient à l'ordre de départ. Les cases vides restent en dernier dans les deux sens. Le tri ne change que l'affichage : les impressions et les exports gardent leur ordre habituel.
 
 > Quand une nouvelle version vient d'être installée pendant que le logiciel était ouvert, un avis
 > **Nouvelle version installée** apparaît en bas à gauche : cliquez sur **Recharger**.

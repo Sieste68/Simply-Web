@@ -241,7 +241,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Impayes',
     titre: 'Factures non payées',
     colonne: {
-      sorter: trierPar<MembreListe>((l) => l.Impayes?.Reste, true),
+      sorter: trierPar<MembreListe>((l) => l.Impayes?.Reste),
       // Les plus gros restes à payer en tête dès le premier clic
       sortDirections: ['descend', 'ascend'],
       render: (_, m) =>
