@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 30/12/2026, version publiée 0.9.13)
+# Simply Asso Web — passation (état au 30/12/2026, version publiée 0.9.14)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1026,7 +1026,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
-## Évolutions du 30/12/2026 (0.9.12 et 0.9.13, demandes de l'utilisateur)
+## Évolutions du 30/12/2026 (0.9.12 à 0.9.14, demandes de l'utilisateur)
 - **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
   `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
 - **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
@@ -1048,7 +1048,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   (`ChoixColonnes.tsx`), choix par utilisateur dans `/preferences/colonnes/ecran…` ; première colonne et actions toujours affichées, colonnes `fixe` (description de la caisse,
   reçu fiscal des dons) déplaçables mais pas masquables ; totaux de la caisse alignés sur les colonnes choisies. Membres : colonnes Téléphone, E-mail, **Groupes** (aussi à
   l'impression et l'export). L'ancien bouton « Colonnes au choix » s'appelle « Imprimer ou exporter au choix… ». Parcours `groupes.mjs`, `colonnes.mjs`.
-- **Après la 0.9.13** (30/12/2026, décisions de l'utilisateur) :
+- **0.9.14** (30/12/2026, décisions de l'utilisateur) :
   - **payeur d'un prospect = un autre prospect**, jamais un membre (`resoudreLiens(…, prospect)` : 400 ; aussi quand un membre devient prospect en gardant un membre
     pour payeur ; fiche : seuls les prospects proposés, règle de validation) ; les données existantes ne sont pas corrigées (refus au prochain enregistrement) ;
   - **contacts repris** faute de contact propre : ceux de l'**« Associé à »**, sinon du « Facturation à » (avant : Facturation à seulement) — liste, détails
@@ -1065,7 +1065,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.13 le 30/12/2026 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.14 le 30/12/2026 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1075,8 +1075,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 30/12/2026) : tout est commité et poussé (main = origin/main), dernière image 0.9.13 (étiquette `v0.9.13` poussée), zip du site
-   `dist/guide-simply-asso-web-0.9.13.zip` (15 pages) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   **Reprise de la discussion** (état du 30/12/2026) : tout est commité et poussé (main = origin/main), dernière image 0.9.14 (étiquette `v0.9.14` poussée), zip du site
+   `dist/guide-simply-asso-web-0.9.14.zip` (15 pages) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions du 30/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
