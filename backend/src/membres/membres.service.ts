@@ -46,6 +46,24 @@ const CHAMPS_LISTE = {
   DateSortie: true,
 } satisfies Prisma.MembresSelect;
 
+/** Champs ajoutés pour les colonnes au choix de la liste à l'écran. */
+const CHAMPS_LISTE_ECRAN = {
+  DatedeNaissance: true,
+  DateInscription: true,
+  TypeProspect: true,
+  Licence: true,
+  CM: true,
+  Assurance: true,
+  DroitImage: true,
+} satisfies Prisma.MembresSelect;
+
+/** Adresse de courrier, pour la liste à l'écran. */
+const ADRESSE_COURRIER = {
+  where: { DefautCourrier: true },
+  select: { Adresse1: true, Adresse2: true, CP: true, Ville: true, Pays: true },
+  take: 1,
+} satisfies Prisma.Membres$allAdressesArgs;
+
 const CHAMPS_ADRESSE = {
   PK_UUID: true,
   Adresse1: true,
@@ -202,7 +220,9 @@ export interface Impayes {
 }
 
 export type MembreListe = DatesEnTexte<
-  Prisma.MembresGetPayload<{ select: typeof CHAMPS_LISTE }>
+  Prisma.MembresGetPayload<{
+    select: typeof CHAMPS_LISTE & typeof CHAMPS_LISTE_ECRAN;
+  }>
 > & {
   NomComplet: string;
   /** Téléphone principal, puis e-mail principal. */
@@ -214,6 +234,11 @@ export type MembreListe = DatesEnTexte<
   Email: string | null;
   /** Ville de l'adresse de courrier. */
   Ville: string | null;
+  /** Adresse de courrier (celle du membre « Facturation à »). */
+  Adresse: Pick<
+    Adresse,
+    'Adresse1' | 'Adresse2' | 'CP' | 'Ville' | 'Pays'
+  > | null;
   /** Noms des groupes du membre, dans l'ordre alphabétique. */
   Groupes: string[];
   /** Factures non soldées dont la fiche est le payeur ; null s'il n'y en a pas. */
@@ -308,10 +333,18 @@ export class MembresService {
       ...this.selection(dto),
       select: {
         ...CHAMPS_LISTE,
+        ...CHAMPS_LISTE_ECRAN,
         ...CHAMPS_JOINDRE,
+        allAdresses: ADRESSE_COURRIER,
         ...CHAMPS_GROUPES,
         ...CHAMPS_IMPAYES,
-        billTo: { select: { ...CHAMPS_NOM, ...CHAMPS_JOINDRE } },
+        billTo: {
+          select: {
+            ...CHAMPS_NOM,
+            ...CHAMPS_JOINDRE,
+            allAdresses: ADRESSE_COURRIER,
+          },
+        },
         FamilleToMembres: {
           select: { ...CHAMPS_NOM, allContacts: CHAMPS_JOINDRE.allContacts },
         },
@@ -339,16 +372,23 @@ export class MembresService {
           source.contacts.find((c) => c.Nature.startsWith(type))?.Coordonnee ??
           null;
 
+        // Les adresses sont celles du membre « Facturation à »
+        const adresse = (billTo?.allAdresses ?? allAdresses)[0] ?? null;
+
         return {
           ...ligne,
+          DatedeNaissance:
+            ligne.DatedeNaissance && ecrireDate(ligne.DatedeNaissance),
+          DateInscription:
+            ligne.DateInscription && ecrireDate(ligne.DateInscription),
           DateSortie: ligne.DateSortie && ecrireDate(ligne.DateSortie),
           NomComplet: nomComplet(ligne),
           Contacts: coordonnees(source.contacts),
           ContactsDe: source.de && nomComplet(source.de),
           Telephone: principal('Tél'),
           Email: principal('Mail'),
-          // Les adresses sont celles du membre « Facturation à »
-          Ville: (billTo?.allAdresses ?? allAdresses)[0]?.Ville || null,
+          Ville: adresse?.Ville || null,
+          Adresse: adresse,
           FactureA,
           AssocieA: nomAutre(FamilleToMembres, ligne.PK_UUID),
           Groupes: nomsGroupes(allMembres),

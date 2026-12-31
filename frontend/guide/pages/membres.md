@@ -29,9 +29,12 @@ et la liste **Tous les groupes** n'affiche que les membres d'un groupe.
 
 ### Colonnes affichées
 
-Le bouton **Colonnes** choisit les colonnes de la liste : **État**, **Téléphone / e-mail**, **Téléphone**,
-**E-mail**, **Ville**, **Rattachement**, **Groupes** et **Factures non payées** (nombre de factures émises non soldées
-et reste à payer, pour la fiche à qui elles sont adressées). Cochez-les, réglez leur ordre avec les flèches, puis
+Le bouton **Colonnes** choisit les colonnes de la liste : **Nom de famille**, **Prénom**, **Entreprise**,
+**Civilité**, **État**, les dates de **naissance**, d'**inscription** et de **sortie**, **Adresse**, **Code postal**,
+**Téléphone / e-mail**, **Téléphone**, **E-mail**, **Ville**, **Pays**, **Licence**, **Certificat médical**,
+**Assurance**, **Droit à l'image**, **Rattachement**, **Facturation à**, **Associé à**, **Groupes**,
+**Factures non payées** (nombre de factures émises non soldées et reste à payer, pour la fiche à qui elles sont
+adressées) et **Type de prospect**. Chaque colonne se trie par un clic sur son titre. Cochez-les, réglez leur ordre avec les flèches, puis
 **Appliquer**. Le nom reste toujours affiché, en premier. Votre choix est gardé pour la prochaine fois, pour
 vous seul ; **Colonnes par défaut** revient aux colonnes de départ
 (voir [Choisir et trier les colonnes d'une liste](demarrer.md#choisir-et-trier-les-colonnes-dune-liste)).

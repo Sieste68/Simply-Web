@@ -59,8 +59,57 @@ const FILTRES = [
   },
 ];
 
+/** Colonne de texte triable. */
+const texte = (
+  cle: string,
+  titre: string,
+  valeur: (l: MembreListe) => string | null | undefined,
+): ColonneEcran<MembreListe> => ({
+  cle,
+  titre,
+  colonne: { sorter: trierPar(valeur), render: (_, m) => valeur(m) },
+});
+
+/** Colonne de date (AAAA-MM-JJ), affichée en JJ/MM/AAAA, triée dans l'ordre chronologique. */
+const date = (
+  cle: string,
+  titre: string,
+  valeur: (l: MembreListe) => string | null,
+): ColonneEcran<MembreListe> => ({
+  cle,
+  titre,
+  colonne: {
+    sorter: trierPar(valeur),
+    render: (_, m) => {
+      const v = valeur(m);
+      return v && dateFr(v);
+    },
+  },
+});
+
+/** Colonne oui / non : « Oui » ou rien ; le tri met les « Oui » en premier. */
+const oui = (
+  cle: string,
+  titre: string,
+  valeur: (l: MembreListe) => boolean,
+): ColonneEcran<MembreListe> => ({
+  cle,
+  titre,
+  colonne: {
+    sorter: trierPar<MembreListe>((l) => (valeur(l) ? 0 : 1)),
+    align: 'center',
+    render: (_, m) => (valeur(m) ? 'Oui' : ''),
+  },
+});
+
 /** Colonnes de l'écran au choix de l'utilisateur ; le nom est toujours affiché, en premier. */
 const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
+  texte('NomFamille', 'Nom de famille', (l) => l.Nom),
+  texte('Prenom', 'Prénom', (l) => l.Prenom),
+  texte('Entreprise', 'Entreprise', (l) => l.Entreprise),
+  texte('Civilite', 'Civilité', (l) =>
+    l.Entreprise && !l.Prenom ? '' : l.Civilite ? 'Monsieur' : 'Madame',
+  ),
   {
     cle: 'Etat',
     titre: 'État',
@@ -89,6 +138,21 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
       ),
     },
   },
+  date('Naissance', 'Date de naissance', (l) => l.DatedeNaissance),
+  date('Inscription', "Date d'inscription", (l) => l.DateInscription),
+  date('Sortie', 'Date de sortie', (l) => l.DateSortie),
+  {
+    cle: 'Adresse',
+    titre: 'Adresse',
+    colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Adresse?.Adresse1),
+      render: (_, m) =>
+        [m.Adresse?.Adresse1, m.Adresse?.Adresse2]
+          .filter(Boolean)
+          .map((ligne) => <div key={ligne}>{ligne}</div>),
+    },
+  },
+  texte('CP', 'Code postal', (l) => l.Adresse?.CP),
   {
     cle: 'Contacts',
     titre: 'Téléphone / e-mail',
@@ -136,6 +200,11 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
       dataIndex: 'Ville',
     },
   },
+  texte('Pays', 'Pays', (l) => l.Adresse?.Pays),
+  texte('Licence', 'Licence', (l) => l.Licence),
+  oui('CM', 'Certificat médical', (l) => l.CM),
+  oui('Assurance', 'Assurance', (l) => l.Assurance),
+  oui('DroitImage', "Droit à l'image", (l) => l.DroitImage),
   {
     cle: 'Rattachement',
     titre: 'Rattachement',
@@ -153,6 +222,8 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
       ),
     },
   },
+  texte('FactureA', 'Facturation à', (l) => l.FactureA),
+  texte('AssocieA', 'Associé à', (l) => l.AssocieA),
   {
     cle: 'Groupes',
     titre: 'Groupes',
@@ -179,6 +250,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
         ),
     },
   },
+  texte('TypeProspect', 'Type de prospect', (l) => l.TypeProspect),
 ];
 
 /** Colonnes de l'écran tant que l'utilisateur n'a rien choisi. */
@@ -411,7 +483,7 @@ export function ListeMembres() {
           style: { cursor: 'pointer' },
         })}
         dataSource={membres}
-        scroll={{ x: 1000 }}
+        scroll={{ x: 'max-content' }}
         pagination={{
           defaultPageSize: 50,
           showTotal: (total) => `${total} fiche${total > 1 ? 's' : ''}`,

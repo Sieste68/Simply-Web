@@ -104,11 +104,11 @@ try {
   const caseDe = (t) => col.getByRole('checkbox', { name: new RegExp(`^(\\d+\\. )?${t}$`) });
   await caseDe('Téléphone / e-mail').uncheck();
   await caseDe('Rattachement').uncheck();
-  for (const t of ['Téléphone', 'E-mail', 'Groupes']) await caseDe(t).check();
+  for (const t of ['Téléphone', 'E-mail', 'Groupes', 'Prénom']) await caseDe(t).check();
   await page.screenshot({ path: 'vues/colonnes-ecran.png' });
   await col.getByRole('button', { name: 'Appliquer' }).click();
   await col.waitFor({ state: 'hidden' });
-  const attendu = ['Nom', 'État', 'Ville', 'Téléphone', 'E-mail', 'Groupes'];
+  const attendu = ['Nom', 'État', 'Ville', 'Prénom', 'Téléphone', 'E-mail', 'Groupes'];
   assert.deepEqual(await titres(), attendu);
   await page.getByRole('row').filter({ hasText: 'MARTIN Anne' }).getByText('Chorale', { exact: true }).waitFor();
   await page.reload();
@@ -126,6 +126,9 @@ try {
   assert.equal(await premiere(), 'PETIT Inès');
   await entete('E-mail').click();
   assert.equal(await premiere(), 'MARTIN Anne');
+  await entete('Prénom').click();
+  await entete('Prénom').click();
+  assert.equal(await premiere(), 'BERNARD Zoé');
   await page.screenshot({ path: 'vues/tri-membres.png' });
   await page.reload();
   // Souris écartée : l'infobulle du tri masquerait la suite

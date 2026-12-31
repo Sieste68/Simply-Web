@@ -684,6 +684,19 @@ describe('Membres (e2e)', () => {
       ContactsDe: 'PAYEUR',
       Ville: 'Strasbourg',
     });
+    // Colonnes au choix de l'écran : adresse complète du payeur, dates et options de la fiche
+    await patch(enfant.PK_UUID, {
+      DatedeNaissance: '2015-03-04',
+      Assurance: true,
+      Licence: 'L-12',
+    }).expect(200);
+    expect(await ligne('ENFANT')).toMatchObject({
+      Adresse: { CP: adresse.CP, Ville: 'Strasbourg' },
+      DatedeNaissance: '2015-03-04',
+      Assurance: true,
+      DroitImage: false,
+      Licence: 'L-12',
+    });
     // L'« Associé à » passe avant le « Facturation à »
     const tete = await creer({ Nom: 'Tete' });
     await patch(enfant.PK_UUID, { Famille: tete.PK_UUID }).expect(200);

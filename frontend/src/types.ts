@@ -13,6 +13,26 @@ export interface Utilisateur {
 export interface MembreListe {
   PK_UUID: string;
   NomComplet: string;
+  Nom: string;
+  Prenom: string;
+  Entreprise: string;
+  /** Vrai pour Monsieur. */
+  Civilite: boolean;
+  TypeProspect: string | null;
+  DatedeNaissance: string | null;
+  DateInscription: string | null;
+  Licence: string;
+  CM: boolean;
+  Assurance: boolean;
+  DroitImage: boolean;
+  /** Adresse de courrier (celle du membre « Facturation à »). */
+  Adresse: {
+    Adresse1: string;
+    Adresse2: string;
+    CP: string;
+    Ville: string;
+    Pays: string;
+  } | null;
   Actif: boolean;
   EstUnProspect: boolean;
   DateSortie: string | null;
