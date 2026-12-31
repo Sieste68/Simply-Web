@@ -12,7 +12,7 @@ const fenetre = () => page.getByRole('dialog', { name: 'Premiers pas avec Simply
 const bouton = (n) => fenetre().getByRole('button', { name: n, exact: true });
 const connecter = async () => {
   await page.goto(base + '/');
-  await page.getByLabel('Initiales').fill('AD');
+  await page.getByRole('textbox', { name: 'Initiales' }).fill('AD');
   await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
   await page.getByRole('button', { name: /connecter/i }).click();
   await page.getByRole('menuitem', { name: 'Membres' }).waitFor();
@@ -20,7 +20,7 @@ const connecter = async () => {
 try {
   await etape('ouvert après la création du premier utilisateur', async () => {
     await page.goto(base + '/');
-    await page.getByLabel('Initiales').fill('AD');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('AD');
     await page.getByLabel('Nom', { exact: true }).fill('Essai');
     await page.getByLabel('Prénom').fill('Anne');
     await page.getByLabel('Adresse e-mail').fill('e@exemple.fr');

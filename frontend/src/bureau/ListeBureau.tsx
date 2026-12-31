@@ -20,6 +20,7 @@ import { EtatDeclaration } from './EtatDeclaration';
 import { FicheMandatFenetre } from './FicheMandat';
 import type { FicheMandat, Mandat } from './types';
 import { periodeMandat } from './types';
+import { trierPar } from '../tri';
 
 /** Mandats du bureau ou du comité de direction (liste « comité » de 4D). */
 export function ListeBureau() {
@@ -84,6 +85,7 @@ export function ListeBureau() {
       cle: 'Declaration',
       titre: 'Déclaration',
       colonne: {
+        sorter: trierPar<Mandat>((l) => l.EtatDeclaration),
         render: (_, m) => <EtatDeclaration mandat={m} />,
       },
     },
@@ -91,6 +93,7 @@ export function ListeBureau() {
       cle: 'AG',
       titre: 'AG',
       colonne: {
+        sorter: trierPar<Mandat>((l) => l.DateAG),
         dataIndex: 'DateAG',
         width: 120,
         render: (d: string | null) => dateFr(d),
@@ -99,12 +102,16 @@ export function ListeBureau() {
     {
       cle: 'Description',
       titre: 'Description',
-      colonne: { dataIndex: 'Description' },
+      colonne: {
+        sorter: trierPar<Mandat>((l) => l.Description),
+        dataIndex: 'Description',
+      },
     },
     {
       cle: 'Personnes',
       titre: 'Personnes',
       colonne: {
+        sorter: trierPar<Mandat>((l) => l.NbPersonnes),
         dataIndex: 'NbPersonnes',
         align: 'right',
         width: 100,
@@ -183,6 +190,7 @@ export function ListeBureau() {
         columns={[
           {
             title: 'Période',
+            sorter: trierPar<Mandat>((l) => l.DateDebut),
             render: (_, m) => (
               <Flex gap={8} wrap align="center">
                 {periodeMandat(m, dateFr)}

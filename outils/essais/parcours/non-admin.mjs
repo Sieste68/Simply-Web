@@ -7,7 +7,7 @@ page.setDefaultTimeout(15000);
 const api = (m, c, d) => page.evaluate(async ([m, c, d]) => { const r = await fetch('/api' + c, { method: m, headers: { 'Content-Type': 'application/json' }, body: d && JSON.stringify(d) }); const t = await r.text(); if (!r.ok) throw new Error(c + ' ' + r.status + t); return t && JSON.parse(t); }, [m, c, d]);
 const connecter = async (i, mdp) => {
   await page.goto(base + '/');
-  await page.getByLabel('Initiales').fill(i);
+  await page.getByRole('textbox', { name: 'Initiales' }).fill(i);
   await page.getByLabel('Mot de passe').fill(mdp);
   await page.getByRole('button', { name: /connecter/i }).click();
   await page.getByRole('menuitem', { name: 'Membres' }).waitFor();

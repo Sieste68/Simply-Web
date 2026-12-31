@@ -43,7 +43,7 @@ try {
   await page.getByText('Premier utilisateur', { exact: true }).waitFor();
   await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'AD', Nom: 'Admin', Prenom: 'Anne', Email: 'a@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
   await page.goto(base + '/');
-  await page.getByLabel('Initiales').fill('AD');
+  await page.getByRole('textbox', { name: 'Initiales' }).fill('AD');
   await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
   await page.getByRole('button', { name: /connecter/i }).click();
   { const a = page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' }); await a.getByRole('button', { name: 'Commencer' }).click(); await a.getByLabel("Nom de l'association").fill('Club Essai'); await a.getByRole('button', { name: /Enregistrer/ }).click(); await page.getByText('Paramètres enregistrés').waitFor(); await a.getByRole('button', { name: 'Ne plus afficher' }).click(); await a.waitFor({ state: 'hidden' }); }
@@ -117,9 +117,25 @@ try {
   await page.screenshot({ path: 'vues/colonnes-ecran-liste.png' });
   ok('colonnes de la liste : choix appliqué, groupes affichés, choix gardé');
 
+  // Tri par un clic sur l'en-tête : Nom décroissant au second clic, puis E-mail (vides en dernier)
+  const premiere = async () => (await page.locator('.ant-table-tbody tr.ant-table-row').first().locator('td').first().innerText()).trim();
+  const entete = (t) => page.locator('.ant-table-thead th').filter({ hasText: new RegExp(`^${t}$`) });
+  await entete('Nom').click();
+  assert.equal(await premiere(), 'BERNARD Zoé');
+  await entete('Nom').click();
+  assert.equal(await premiere(), 'PETIT Inès');
+  await entete('E-mail').click();
+  assert.equal(await premiere(), 'MARTIN Anne');
+  await page.screenshot({ path: 'vues/tri-membres.png' });
+  await page.reload();
+  // Souris écartée : l'infobulle du tri masquerait la suite
+  await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  ok('tri des colonnes par un clic sur l’en-tête');
+
   // Filtre par groupe
   await page.getByLabel('Rechercher un membre').fill('');
-  await page.getByLabel('Groupe').click();
+  await page.getByLabel('Groupe', { exact: true }).click();
   await page.locator('.ant-select-item-option', { hasText: 'Chorale (2)' }).click();
   await page.getByRole('button', { name: 'PETIT Inès' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'DURAND Luc' }).count(), 0);

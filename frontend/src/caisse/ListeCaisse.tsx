@@ -49,6 +49,7 @@ import { imprimerJournal } from './Journal';
 import { Justificatifs } from './Justificatifs';
 import { FenetreInverse, FenetreVerification } from './Verification';
 import { FenetreClassement, FenetreMouvement } from './FenetreMouvement';
+import { trierPar } from '../tri';
 
 const FILTRES = [
   { value: 'tous', label: 'Tous' },
@@ -176,6 +177,7 @@ export function ListeCaisse() {
   const depenses = lignes.filter((m) => !m.Recette);
 
   const montant = (champ: Champ): ColonneEcran<Mouvement>['colonne'] => ({
+    sorter: trierPar<Mouvement>((l) => valeur(l, champ)),
     align: 'right' as const,
     width: 100,
     render: (_: unknown, m: Mouvement) => formaterEuros(valeur(m, champ)),
@@ -187,6 +189,7 @@ export function ListeCaisse() {
       cle: 'Sens',
       titre: 'Sens',
       colonne: {
+        sorter: trierPar<Mouvement>((l) => nature(l)),
         width: 140,
         render: (_, m) => (
           <>
@@ -219,6 +222,7 @@ export function ListeCaisse() {
       titre: 'Description',
       fixe: true,
       colonne: {
+        sorter: trierPar<Mouvement>((l) => l.Description),
         render: (_, m) => (
           <>
             <div>{m.Description}</div>
@@ -256,7 +260,11 @@ export function ListeCaisse() {
     {
       cle: 'Imputation',
       titre: 'Imputation',
-      colonne: { width: 110, dataIndex: 'CodeImputation' },
+      colonne: {
+        sorter: trierPar<Mouvement>((l) => l.CodeImputation),
+        width: 110,
+        dataIndex: 'CodeImputation',
+      },
     },
     { cle: 'HT', titre: 'HT', colonne: montant('MontantHT') },
     { cle: 'TVA', titre: 'TVA', colonne: montant('MontantTVA') },
@@ -438,6 +446,7 @@ export function ListeCaisse() {
           {
             title: 'Date',
             width: 105,
+            sorter: trierPar<Mouvement>((l) => l.DateEmission),
             render: (_, m) => dateFr(m.DateEmission),
           },
           ...ecran.colonnes,

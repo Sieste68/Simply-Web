@@ -33,6 +33,7 @@ import { Graphique } from './Graphique';
 import { RecusPeriode } from './RecusPeriode';
 import { douzeDerniersMois } from './rythmeEnvois';
 import { Registre } from './Registre';
+import { trierPar } from '../tri';
 
 type Fenetre =
   | { genre: 'saisie'; don?: Don }
@@ -114,6 +115,7 @@ export function ListeDons() {
       cle: 'Date',
       titre: 'Date',
       colonne: {
+        sorter: trierPar<Don>((l) => l.DateDuDon),
         width: 105,
         render: (_, d) => dateFr(d.DateDuDon),
       },
@@ -122,6 +124,7 @@ export function ListeDons() {
       cle: 'Donateur',
       titre: 'Donateur',
       colonne: {
+        sorter: trierPar<Don>((l) => nomDonateur(l)),
         render: (_, d) => (
           <>
             <div>
@@ -146,6 +149,7 @@ export function ListeDons() {
       cle: 'Nature',
       titre: 'Nature',
       colonne: {
+        sorter: trierPar<Don>((l) => libelleNature(l.Nature)),
         render: (_, d) => (
           <>
             <div>
@@ -171,6 +175,7 @@ export function ListeDons() {
       cle: 'Montant',
       titre: 'Montant',
       colonne: {
+        sorter: trierPar<Don>((l) => l.Montant),
         align: 'right',
         width: 120,
         render: (_, d) =>
@@ -185,6 +190,15 @@ export function ListeDons() {
       cle: 'Caisse',
       titre: 'Caisse',
       colonne: {
+        sorter: trierPar<Don>((l) =>
+          l.Annule
+            ? 'Annulé'
+            : !l.Mouvement
+              ? ''
+              : l.Mouvement.Verifie
+                ? 'Vérifié'
+                : 'À vérifier',
+        ),
         width: 105,
         render: (_, d) =>
           d.Annule ? (
@@ -212,6 +226,7 @@ export function ListeDons() {
       titre: 'Reçu fiscal',
       fixe: true,
       colonne: {
+        sorter: trierPar<Don>((l) => l.Recu?.Numero),
         width: 150,
         render: (_, d) => (
           <>
@@ -438,7 +453,12 @@ export function ListeDons() {
               : 'Aucun don enregistré',
         }}
         columns={[
-          { title: 'N°', dataIndex: 'ID_Don', width: 80 },
+          {
+            title: 'N°',
+            dataIndex: 'ID_Don',
+            width: 80,
+            sorter: trierPar<Don>((l) => l.ID_Don),
+          },
           ...ecran.colonnes,
           {
             title: 'Actions',

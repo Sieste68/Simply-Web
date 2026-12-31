@@ -18,7 +18,7 @@ try {
     await page.getByText('Les initiales sont obligatoires').filter({ visible: true }).first().waitFor();
     await page.getByText('Acceptez les conditions d’utilisation pour continuer').filter({ visible: true }).first().waitFor();
     await page.getByRole('region', { name: 'Conditions d’utilisation' }).getByText('Limitation de responsabilité').waitFor();
-    await page.getByLabel('Initiales').fill('JD');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('JD');
     await page.getByLabel('Nom', { exact: true }).fill('Dupont');
     await page.getByLabel('Prénom').fill('Jean');
     await page.getByLabel('Adresse e-mail').fill('jd@exemple.fr');
@@ -309,16 +309,16 @@ try {
     await page.getByRole('menuitem', { name: 'Utilisateurs' }).click();
     await page.getByRole('cell', { name: 'jd@exemple.fr' }).waitFor();
     await bouton('Nouvel utilisateur').click();
-    await page.getByLabel('Initiales').fill('jd');
-    await page.getByLabel('Nom', { exact: true }).fill('Martin');
-    await page.getByLabel('Prénom').fill('Anne');
-    await page.getByLabel('Adresse e-mail').fill('am@exemple.fr');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('jd');
+    await page.getByRole('dialog').getByLabel('Nom', { exact: true }).fill('Martin');
+    await page.getByRole('dialog').getByLabel('Prénom').fill('Anne');
+    await page.getByRole('dialog').getByLabel('Adresse e-mail').fill('am@exemple.fr');
     await page.getByLabel('Mot de passe', { exact: true }).fill('Secret-2026!x');
     await page.getByLabel('Confirmation du mot de passe').fill('Secret-2026!x');
     await bouton("Créer l'utilisateur").click();
     console.log('      initiales déjà prises :', await page.getByRole('dialog').locator('.ant-alert').innerText());
-    await page.getByLabel('Initiales').fill('AM');
-    await page.getByLabel('Initiales').press('Enter');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('AM');
+    await page.getByRole('textbox', { name: 'Initiales' }).press('Enter');
     await page.getByRole('cell', { name: 'am@exemple.fr' }).waitFor();
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     await vue('7-utilisateurs');
@@ -337,13 +337,13 @@ try {
     assert.equal((await ctx.request.get('http://localhost:5199/api/membres')).status(), 401);
   });
   await etape('connexion, essais restants, oubli', async () => {
-    await page.getByLabel('Initiales').fill('JD');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('JD');
     await page.getByLabel('Mot de passe', { exact: true }).fill('faux');
     await bouton('Se connecter').click();
     await page.getByText('Essais restants : 2').filter({ visible: true }).first().waitFor();
     await vue('4-connexion');
     await bouton('Mot de passe oublié').click();
-    assert.equal(await page.getByLabel('Initiales').inputValue(), 'JD');
+    assert.equal(await page.getByRole('textbox', { name: 'Initiales' }).inputValue(), 'JD');
     const r = page.waitForResponse('**/api/mot-de-passe-oublie');
     await bouton('Recevoir un code').click();
     const { message } = await (await r).json();
@@ -358,7 +358,7 @@ try {
     await page.getByRole('alert').waitFor();
     await vue('5-oubli');
     await bouton('Retour à la connexion').click();
-    await page.getByLabel('Initiales').fill('jd');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('jd');
     await page.getByLabel('Mot de passe', { exact: true }).fill('Secret-2026!x');
     // Première lecture des post-it, faite juste après l'arrivée sur Membres
     const postIt = page.waitForResponse((r) => r.url().includes('/api/post-it'));
@@ -383,7 +383,7 @@ try {
   });
   await etape('blocage après 3 échecs', async () => {
     for (let i = 0; i < 4; i++) {
-      await page.getByLabel('Initiales').fill('XX');
+      await page.getByRole('textbox', { name: 'Initiales' }).fill('XX');
       await page.getByLabel('Mot de passe', { exact: true }).fill('faux');
       const r = page.waitForResponse('**/api/connexion');
       await bouton('Se connecter').click();
@@ -393,7 +393,7 @@ try {
   });
   await etape('connexion sur petit écran', async () => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.getByLabel('Initiales').fill('JD');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('JD');
     await page.getByLabel('Mot de passe', { exact: true }).fill('Secret-2026!x');
     await bouton('Se connecter').click();
     await page.getByRole('heading', { name: 'Membres' }).waitFor();
@@ -422,7 +422,7 @@ try {
   };
   await etape('paramètres : association', async () => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByLabel('Initiales').fill('JD');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('JD');
     await page.getByLabel('Mot de passe', { exact: true }).fill('Secret-2026!x');
     await bouton('Se connecter').click();
     await page.getByRole('menuitem', { name: 'Paramètres' }).click();
@@ -771,11 +771,11 @@ try {
     assert.ok(b.total >= 6 && b.ignorees === b.total);
     await page.locator('.ant-modal-close').last().click();
     await bouton('Se déconnecter').click();
-    await page.getByLabel('Initiales').waitFor();
+    await page.getByRole('textbox', { name: 'Initiales' }).waitFor();
     b = await bilan();
     console.log('      connexion :', b);
     assert.ok(b.total === 2 && b.ignorees === 0);
-    assert.equal(await page.getByLabel('Initiales').getAttribute('autocomplete'), 'username');
+    assert.equal(await page.getByRole('textbox', { name: 'Initiales' }).getAttribute('autocomplete'), 'username');
   });
 } catch (e) { process.exitCode = 1; console.log('ARRET', e.message.slice(0, 200)); }
 console.log('JOURNAL', [...new Set(journal)]);

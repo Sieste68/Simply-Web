@@ -32,6 +32,7 @@ import { formaterTVA, MOTIFS_EXONERATION } from '../taux';
 import type { Activite } from '../types';
 import { FenetreActivite } from './FenetreActivite';
 import { Participants } from './Participants';
+import { trierPar } from '../tri';
 
 const FILTRES = [
   { value: 'toutes', label: 'Toutes' },
@@ -48,12 +49,16 @@ const COLONNES_ECRAN: ColonneEcran<Activite>[] = [
   {
     cle: 'Description',
     titre: 'Description',
-    colonne: { dataIndex: 'Description' },
+    colonne: {
+      sorter: trierPar<Activite>((l) => l.Description),
+      dataIndex: 'Description',
+    },
   },
   {
     cle: 'Dates',
     titre: 'Dates',
     colonne: {
+      sorter: trierPar<Activite>((l) => (l.Prestation ? null : l.DateDebut)),
       width: 210,
       render: (_, a) =>
         a.Prestation ? <Tag color="blue">Prestation</Tag> : periode(a),
@@ -64,6 +69,7 @@ const COLONNES_ECRAN: ColonneEcran<Activite>[] = [
     cle: 'Inscrits',
     titre: 'Inscrits / fournies',
     colonne: {
+      sorter: trierPar<Activite>((l) => l.NbParticipations),
       align: 'right',
       width: 110,
       render: (_, a) =>
@@ -74,6 +80,7 @@ const COLONNES_ECRAN: ColonneEcran<Activite>[] = [
     cle: 'Tarif',
     titre: 'Tarif',
     colonne: {
+      sorter: trierPar<Activite>((l) => l.Tarif),
       align: 'right',
       width: 120,
       render: (_, a) => formaterEuros(a.Tarif),
@@ -82,7 +89,12 @@ const COLONNES_ECRAN: ColonneEcran<Activite>[] = [
   {
     cle: 'TVA',
     titre: 'TVA',
-    colonne: { align: 'right', width: 130, render: (_, a) => formaterTVA(a) },
+    colonne: {
+      sorter: trierPar<Activite>((l) => l.TauxTVA),
+      align: 'right',
+      width: 130,
+      render: (_, a) => formaterTVA(a),
+    },
   },
 ];
 
@@ -224,7 +236,12 @@ export function ListeActivites() {
             : 'Aucune activité dans cette liste',
         }}
         columns={[
-          { title: 'Code', dataIndex: 'Code', width: 130 },
+          {
+            title: 'Code',
+            dataIndex: 'Code',
+            width: 130,
+            sorter: trierPar<Activite>((l) => l.Code),
+          },
           ...ecran.colonnes,
           {
             title: 'Actions',

@@ -13,7 +13,7 @@ try {
   await page.getByText('Premier utilisateur', { exact: true }).waitFor();
   await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'AD', Nom: 'Essai', Prenom: 'Anne', Email: 'e@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
   await page.goto(base + '/');
-  await page.getByLabel('Initiales').fill('AD');
+  await page.getByRole('textbox', { name: 'Initiales' }).fill('AD');
   await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
   await page.getByRole('button', { name: /connecter/i }).click();
   await page.getByRole('menuitem', { name: 'Membres' }).waitFor(); { const assistant = page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' }); await assistant.getByRole('button', { name: 'Commencer' }).click(); await assistant.getByLabel("Nom de l'association").fill('Association d’essai'); await assistant.getByRole('button', { name: /Enregistrer/ }).click(); await page.getByText('Paramètres enregistrés').waitFor(); await assistant.getByRole('button', { name: 'Ne plus afficher' }).click(); await assistant.waitFor({ state: 'hidden' }); }
@@ -37,8 +37,10 @@ try {
   await f.waitFor(); await page.waitForTimeout(800);
   console.log('reouverture=', JSON.stringify(await fin.inputValue()));
   // Effacement par la croix
-  await api('PUT', `/bureau/${id}`, { DateDebut: '2023-06-10', DateFin: '2025-06-14', DateAG: '2023-06-10' });
+  // Fenêtre fermée d'abord : elle tient le verrou du mandat
   await f.getByRole('button', { name: 'Fermer' }).last().click();
+  await page.waitForTimeout(300);
+  await api('PUT', `/bureau/${id}`, { DateDebut: '2023-06-10', DateFin: '2025-06-14', DateAG: '2023-06-10' });
   await page.getByRole('row').filter({ hasText: '10/06/2023' }).getByRole('button', { name: 'Ouvrir' }).click();
   await f.waitFor(); await page.waitForTimeout(800);
   await fin.hover(); await f.locator('.ant-picker-clear').nth(1).click({ force: true });

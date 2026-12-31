@@ -100,6 +100,12 @@ try {
   const pied = (await page.locator('.ant-table-summary td').allInnerTexts()).map((t) => t.replace(/[\u00a0\u202f]/g, ' ').trim());
   assert.deepEqual(pied, ['Résultat de la liste', '', '', '0,00 €', '-39,75 €', '']);
   await page.screenshot({ path: 'vues/colonnes-ecran-caisse.png' });
+  // Tri par montant TTC : la dépense (négative) d'abord
+  const premiereDesc = async () => (await page.locator('.ant-table-tbody tr.ant-table-row').first().innerText());
+  await page.locator('.ant-table-thead th').filter({ hasText: /^TTC$/ }).click();
+  assert.match(await premiereDesc(), /Ballons/);
+  await page.locator('.ant-table-thead th').filter({ hasText: /^TTC$/ }).click();
+  assert.match(await premiereDesc(), /Buvette/);
   await page.reload();
   await page.getByRole('menuitem', { name: 'Caisse' }).click();
   await page.getByText('Buvette', { exact: true }).waitFor();

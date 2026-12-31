@@ -235,12 +235,12 @@ try {
     const t = readFileSync(await dl.path(), 'utf8');
     assert.match(t, new RegExp(`"${AN}-00001";.*"Prénom mal écrit"`));
     await page.keyboard.press('Escape'); await page.locator('.ant-modal').first().waitFor({ state: 'hidden' });
-    await choisir(page.getByLabel('Reçu fiscal', { exact: true }), 'Sans reçu');
+    await choisir(page.getByRole('combobox', { name: 'Reçu fiscal', exact: true }), 'Sans reçu');
     await l('00002').waitFor();
     assert.equal(await l('MARTIN').count(), 0);
-    await choisir(page.getByLabel('Reçu fiscal', { exact: true }), 'Reçu délivré');
+    await choisir(page.getByRole('combobox', { name: 'Reçu fiscal', exact: true }), 'Reçu délivré');
     await l('MARTIN').waitFor();
-    await page.getByLabel('Reçu fiscal', { exact: true }).locator('..').locator('..').hover();
+    await page.getByRole('combobox', { name: 'Reçu fiscal', exact: true }).locator('..').locator('..').hover();
     await page.locator('.ant-select-clear:visible').first().click();
   });
   await etape('envoi du reçu par e-mail : message proposé', async () => {

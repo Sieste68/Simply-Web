@@ -13,7 +13,7 @@ try {
   await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'AD', Nom: 'Admin', Prenom: 'Anne', Email: 'a@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
   await api('PUT', '/assistant', { Etat: 'ecarte' }).catch(() => {});
   await page.goto(base + '/');
-  await page.getByLabel('Initiales').fill('AD');
+  await page.getByRole('textbox', { name: 'Initiales' }).fill('AD');
   await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
   await page.getByRole('button', { name: /connecter/i }).click();
   const a = page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' });

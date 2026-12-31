@@ -27,7 +27,7 @@ try {
   await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'MD', Nom: 'Dupont', Prenom: 'Marie', Email: 'presidence@exemple.fr', MotDePasse: 'Secret-guide-2026!', Confirmation: 'Secret-guide-2026!' });
   await page.reload();
   await page.getByRole('heading', { name: 'Connexion' }).waitFor();
-  await page.getByLabel('Initiales').fill('MD');
+  await page.getByRole('textbox', { name: 'Initiales' }).fill('MD');
   await capture('connexion');
   await api('POST', '/connexion', { Initiales: 'MD', MotDePasse: 'Secret-guide-2026!' });
   await page.reload();

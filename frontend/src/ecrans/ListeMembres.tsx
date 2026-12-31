@@ -39,6 +39,7 @@ import {
   lireDetails,
   texteImpayes,
 } from '../membre/sortiesMembres';
+import { trierPar } from '../tri';
 
 /** Filtres de l'écran principal de 4D, plus les payeurs d'une facture non soldée. */
 const FILTRES = [
@@ -64,6 +65,15 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Etat',
     titre: 'État',
     colonne: {
+      sorter: trierPar<MembreListe>((l) =>
+        l.EstUnProspect
+          ? 'Prospect'
+          : l.DateSortie
+            ? 'Sorti'
+            : l.Actif
+              ? 'Actif'
+              : 'Inactif',
+      ),
       width: 220,
       render: (_, m) => (
         <>
@@ -83,6 +93,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Contacts',
     titre: 'Téléphone / e-mail',
     colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Contacts[0]),
       render: (_, m) => (
         <Typography.Text type={m.ContactsDe ? 'secondary' : undefined}>
           {m.Contacts.map((contact) => (
@@ -97,6 +108,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Telephone',
     titre: 'Téléphone',
     colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Telephone),
       render: (_, m) => (
         <Typography.Text type={m.ContactsDe ? 'secondary' : undefined}>
           {m.Telephone}
@@ -108,6 +120,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Email',
     titre: 'E-mail',
     colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Email),
       render: (_, m) => (
         <Typography.Text type={m.ContactsDe ? 'secondary' : undefined}>
           {m.Email}
@@ -115,11 +128,19 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
       ),
     },
   },
-  { cle: 'Ville', titre: 'Ville', colonne: { dataIndex: 'Ville' } },
+  {
+    cle: 'Ville',
+    titre: 'Ville',
+    colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Ville),
+      dataIndex: 'Ville',
+    },
+  },
   {
     cle: 'Rattachement',
     titre: 'Rattachement',
     colonne: {
+      sorter: trierPar<MembreListe>((l) => l.AssocieA ?? l.FactureA),
       render: (_, m) => (
         <>
           {m.AssocieA && <div>Associé à : {m.AssocieA}</div>}
@@ -136,6 +157,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Groupes',
     titre: 'Groupes',
     colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Groupes.join(', ')),
       render: (_, m) =>
         m.Groupes.map((g) => (
           <Tag key={g} style={{ marginBottom: 2 }}>
@@ -148,6 +170,7 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Impayes',
     titre: 'Factures non payées',
     colonne: {
+      sorter: trierPar<MembreListe>((l) => l.Impayes?.Reste),
       render: (_, m) =>
         m.Impayes && (
           <Typography.Text type="danger">
@@ -401,6 +424,7 @@ export function ListeMembres() {
         columns={[
           {
             title: 'Nom',
+            sorter: trierPar<MembreListe>((l) => l.NomComplet),
             // Le clic est traité par la ligne ; le bouton sert au clavier
             render: (_, m) => (
               <Button type="link" style={{ padding: 0, height: 'auto' }}>

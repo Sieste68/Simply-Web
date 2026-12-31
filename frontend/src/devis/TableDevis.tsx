@@ -8,6 +8,7 @@ import { ICONES } from '../icones';
 import { formaterEuros } from '../montants';
 import type { DevisListe } from '../types';
 import { cheminPdf, STATUT_EMIS, StatutDevis, useReponse } from './devis';
+import { trierPar } from '../tri';
 
 /** Colonnes au choix de l'écran Devis ; le numéro et les actions restent affichés. */
 export const COLONNES_ECRAN_DEVIS: ColonneEcran<DevisListe>[] = [
@@ -61,6 +62,7 @@ export function TableDevis({
   /** Colonnes au choix, par clé. */
   const choix: Record<string, ColumnType<DevisListe>> = {
     Client: {
+      sorter: trierPar<DevisListe>((l) => l.NomClient),
       title: 'Client',
       render: (_, d) =>
         d.NomClient || (
@@ -68,21 +70,25 @@ export function TableDevis({
         ),
     },
     Date: {
+      sorter: trierPar<DevisListe>((l) => l.DateEmission),
       title: 'Date',
       width: 110,
       render: (_, d) => dateFr(d.DateEmission),
     },
     Validite: {
+      sorter: trierPar<DevisListe>((l) => l.ValidTo),
       title: "Valable jusqu'au",
       width: 110,
       render: (_, d) => dateFr(d.ValidTo),
     },
     Etat: {
+      sorter: trierPar<DevisListe>((l) => l.Statut),
       title: 'État',
       width: 100,
       render: (_, d) => <StatutDevis devis={d} />,
     },
     TTC: {
+      sorter: trierPar<DevisListe>((l) => l.TTC),
       title: 'TTC',
       align: 'right',
       width: 105,
@@ -113,6 +119,7 @@ export function TableDevis({
         columns={[
           {
             title: 'Numéro',
+            sorter: trierPar<DevisListe>((l) => l.IDDevis),
             width: 120,
             // Le n° n'est donné qu'à l'émission
             render: (_, d) =>

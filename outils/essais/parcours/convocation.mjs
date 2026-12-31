@@ -47,7 +47,7 @@ try {
     await page.getByText('Premier utilisateur', { exact: true }).waitFor();
     await api('POST', '/premier-utilisateur', { ConditionsAcceptees: true, Initiales: 'AD', Nom: 'Essai', Prenom: 'Anne', Email: 'e@exemple.fr', MotDePasse: 'Secret-essai-2026!', Confirmation: 'Secret-essai-2026!' });
     await page.goto(base + '/');
-    await page.getByLabel('Initiales').fill('AD');
+    await page.getByRole('textbox', { name: 'Initiales' }).fill('AD');
     await page.getByLabel('Mot de passe').fill('Secret-essai-2026!');
     await page.getByRole('button', { name: /connecter/i }).click();
     await page.getByRole('menuitem', { name: 'Membres' }).waitFor();

@@ -17,6 +17,7 @@ import {
   TYPE_AVOIR,
   TYPES,
 } from './statuts';
+import { trierPar } from '../tri';
 
 export type Champ = 'HT' | 'TVA' | 'TTC' | 'Reste';
 
@@ -88,6 +89,7 @@ export function TableFactures({
 
   const montant = (champ: Champ, title: string): ColumnType<FactureListe> => ({
     title,
+    sorter: trierPar<FactureListe>((l) => valeur(l, champ)),
     align: 'right' as const,
     width: 105,
     render: (_: unknown, f: FactureListe) => formaterEuros(valeur(f, champ)),
@@ -96,6 +98,7 @@ export function TableFactures({
   /** Colonnes au choix, par clé. */
   const choix: Record<string, ColumnType<FactureListe>> = {
     Client: {
+      sorter: trierPar<FactureListe>((l) => l.NomClient),
       title: 'Client',
       render: (_, f) =>
         f.NomClient || (
@@ -103,11 +106,13 @@ export function TableFactures({
         ),
     },
     Date: {
+      sorter: trierPar<FactureListe>((l) => l.DateEmission),
       title: 'Date',
       width: 110,
       render: (_, f) => dateFr(f.DateEmission),
     },
     Etat: {
+      sorter: trierPar<FactureListe>((l) => l.Statut),
       title: 'État',
       width: 130,
       render: (_, f) => (
@@ -121,6 +126,9 @@ export function TableFactures({
     TVA: montant('TVA', 'TVA'),
     TTC: montant('TTC', 'TTC'),
     Reste: {
+      sorter: trierPar<FactureListe>((l) =>
+        l.Statut < STATUT_EMISE ? null : valeur(l, 'Reste'),
+      ),
       title: 'Reste à payer',
       align: 'right',
       width: 115,
@@ -154,6 +162,7 @@ export function TableFactures({
         columns={[
           {
             title: 'Numéro',
+            sorter: trierPar<FactureListe>((l) => l.IDFacture),
             width: 110,
             // Le n° n'est donné qu'à l'émission
             render: (_, f) =>

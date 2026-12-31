@@ -22,6 +22,7 @@ import type { Utilisateur } from '../types';
 import { ChampsMotDePasse } from './ChampsMotDePasse';
 import { ChampsIdentite, ChampsUtilisateur } from './ChampsUtilisateur';
 import type { SaisieUtilisateur } from './ChampsUtilisateur';
+import { trierPar } from '../tri';
 
 /** Personnes qui peuvent se connecter ; sans lien avec les membres, comme dans 4D. */
 export function ListeUtilisateurs({
@@ -74,22 +75,38 @@ export function ListeUtilisateurs({
     {
       cle: 'Nom',
       titre: 'Nom',
-      colonne: { dataIndex: 'Nom' },
+      colonne: {
+        sorter: trierPar<Utilisateur>((l) => l.Nom),
+        dataIndex: 'Nom',
+      },
     },
     {
       cle: 'Prenom',
       titre: 'Prénom',
-      colonne: { dataIndex: 'Prenom' },
+      colonne: {
+        sorter: trierPar<Utilisateur>((l) => l.Prenom),
+        dataIndex: 'Prenom',
+      },
     },
     {
       cle: 'Email',
       titre: 'Adresse e-mail',
-      colonne: { dataIndex: 'Email' },
+      colonne: {
+        sorter: trierPar<Utilisateur>((l) => l.Email),
+        dataIndex: 'Email',
+      },
     },
     {
       cle: 'Role',
       titre: 'Rôle',
       colonne: {
+        sorter: trierPar<Utilisateur>((l) =>
+          l.Administrateur
+            ? 'Administrateur'
+            : l.Corrections
+              ? 'Corrections'
+              : '',
+        ),
         width: 150,
         render: (_, u) => (
           <>
@@ -146,7 +163,12 @@ export function ListeUtilisateurs({
         scroll={{ x: 1000 }}
         pagination={false}
         columns={[
-          { title: 'Initiales', dataIndex: 'Initiales', width: 120 },
+          {
+            title: 'Initiales',
+            dataIndex: 'Initiales',
+            width: 120,
+            sorter: trierPar<Utilisateur>((l) => l.Initiales),
+          },
           ...ecran.colonnes,
           {
             title: 'Actions',
