@@ -134,6 +134,28 @@ try {
   // Souris écartée : l'infobulle du tri masquerait la suite
   await page.mouse.move(0, 0);
   await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  // Factures non payées (restes simulés) : le premier clic met le plus gros reste en tête
+  const impayes = { 'DURAND Luc': { Nombre: 1, Reste: 30 }, 'PETIT Inès': { Nombre: 2, Reste: 120 } };
+  const simuler = async (route) => { const r = await route.fetch(); const l = await r.json(); for (const m of l) m.Impayes = impayes[m.NomComplet] ?? null; await route.fulfill({ response: r, json: l }); };
+  await page.route(/\/api\/membres\?/, simuler);
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  await caseDe('Factures non payées').check();
+  await col.getByRole('button', { name: 'Appliquer' }).click();
+  await col.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  await entete('Factures non payées').click();
+  assert.equal(await premiere(), 'PETIT Inès');
+  await entete('Factures non payées').click();
+  assert.equal(await premiere(), 'DURAND Luc');
+  // Fiches sans impayé en dernier dans les deux sens
+  const derniere = async () => (await page.locator('.ant-table-tbody tr.ant-table-row').last().locator('td').first().innerText()).trim();
+  assert.notEqual(await derniere(), 'PETIT Inès');
+  await page.unroute(/\/api\/membres\?/, simuler);
+  await page.reload();
+  await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
   ok('tri des colonnes par un clic sur l’en-tête');
 
   // Filtre par groupe
