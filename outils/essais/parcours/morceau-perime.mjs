@@ -32,7 +32,7 @@ try {
   assert.equal(recharges, 1);
   ok('après rechargement : la caisse s’ouvre, un seul rechargement');
 } catch (e) {
-  console.log('ECHEC', e.message.slice(0, 600));
+  process.exitCode = 1; console.log('ECHEC', e.message.slice(0, 600));
   await page.screenshot({ path: 'vues/morceau-echec.png', fullPage: true });
 } finally {
   await nav.close();

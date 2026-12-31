@@ -49,5 +49,5 @@ try {
   await page.waitForTimeout(800);
   console.log('corps-PUT2=', requetes.at(-1));
   console.log('serveur2=', (await api('GET', `/bureau/${id}`)).DateFin);
-} catch (e) { console.log('ECHEC', e.message.slice(0, 600)); await page.screenshot({ path: 'vues/datefin-echec.png' }); }
+} catch (e) { process.exitCode = 1; console.log('ECHEC', e.message.slice(0, 600)); await page.screenshot({ path: 'vues/datefin-echec.png' }); }
 finally { await nav.close(); }

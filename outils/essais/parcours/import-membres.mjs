@@ -9,7 +9,7 @@ const journal = [];
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && journal.push(m.text().slice(0, 300)));
 page.on('pageerror', (e) => journal.push('EXCEPTION ' + e.message));
 const vue = (n) => page.screenshot({ path: `vues/${n}.png`, animations: 'disabled' });
-const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('i-echec'); throw e; } };
+const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('i-echec'); throw e; } };
 const telecharge = async (action) => { const [d] = await Promise.all([page.waitForEvent('download'), action()]); const p = `i-${d.suggestedFilename()}`; await d.saveAs(p); return { nom: d.suggestedFilename(), texte: readFileSync(p, 'utf8') }; };
 try {
   await page.goto('http://localhost:5199');

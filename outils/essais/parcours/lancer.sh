@@ -33,7 +33,9 @@ for i in $(seq 200); do docker exec simplyweb-nav-jetable pg_isready -h 127.0.0.
 (cd "$B" && exec env DOSSIER_FICHIERS="$W/fichiers" DOSSIER_SAUVEGARDES="$W/sauvegardes" CLE_CHIFFREMENT="$(openssl rand -base64 32)" DOSSIER_GUIDE_COMPLET="$W.guide-complet" PORT=34872 "$@" node "$TRAVAIL/serveur/dist/main.js") > "$W/serveur.log" 2>&1 & P1=$!
 (cd "$F" && SERVEUR_API=http://localhost:34872 exec node node_modules/vite/bin/vite.js --port 5199 --strictPort) > "$W/vite.log" 2>&1 & P2=$!
 for i in $(seq 150); do curl -sf -o /dev/null localhost:5199/api/premier-utilisateur && break; sleep 0.1; done
-(cd "$W" && node "$SCRIPT"); code=$?
+(cd "$W" && node "$SCRIPT") 2>&1 | tee "$W/sortie.log"; code=${PIPESTATUS[0]}
+# Un échec affiché compte, même si le script s'est terminé normalement
+[ "$code" = 0 ] && grep -qE '^(ECHEC|ARRET)' "$W/sortie.log" && code=1
 grep -E "ERROR|WARN" "$W/serveur.log" | head
 echo "parcours=$code (captures : $W/vues)"
 exit $code

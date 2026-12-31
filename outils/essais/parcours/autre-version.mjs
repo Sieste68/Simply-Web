@@ -5,7 +5,7 @@ const page = await (await nav.newContext({ viewport: { width: 1440, height: 900 
 page.setDefaultTimeout(15000);
 const erreurs = [];
 page.on('pageerror', (e) => erreurs.push(e.message));
-const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/version-echec.png' }); throw e; } };
+const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/version-echec.png' }); throw e; } };
 try {
   await etape('avis affiché dès le premier écran', async () => {
     await page.goto('http://localhost:5199/');

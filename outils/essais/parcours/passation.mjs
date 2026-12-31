@@ -9,7 +9,7 @@ const erreurs = [];
 page.on('pageerror', (e) => erreurs.push(e.message));
 const etape = async (nom, f) => {
   try { await f(); console.log('OK   ', nom); }
-  catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/passation-echec.png', fullPage: true }); throw e; }
+  catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/passation-echec.png', fullPage: true }); throw e; }
 };
 const api = (m, c, d) => page.evaluate(async ([m, c, d]) => { const r = await fetch('/api' + c, { method: m, headers: { 'Content-Type': 'application/json' }, body: d && JSON.stringify(d) }); const t = await r.text(); if (!r.ok) throw new Error(c + ' ' + r.status + t); return t && JSON.parse(t); }, [m, c, d]);
 const saisirDate = async (zone, label, valeur) => { const c = zone.getByLabel(label); await c.fill(valeur); await c.press('Tab'); };

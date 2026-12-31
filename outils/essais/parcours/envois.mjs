@@ -18,7 +18,7 @@ page.on('console', (m) => ['error', 'warning'].includes(m.type()) && journal.pus
 page.on('pageerror', (e) => journal.push('EXCEPTION ' + e.message));
 const vue = (n) => page.screenshot({ path: `vues/${n}.png`, animations: 'disabled' });
 const bouton = (n) => page.getByRole('button', { name: new RegExp(`(^|loading )${n}$`) });
-const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('echec'); throw e; } };
+const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('echec'); throw e; } };
 try {
   await page.goto('http://localhost:5199');
   const api = (m, c, data) => page.evaluate(async ([m, c, d]) => { const r = await fetch('/api' + c, { method: m, headers: { 'Content-Type': 'application/json' }, body: d && JSON.stringify(d) }); const t = await r.text(); if (!r.ok) throw new Error(c + ' ' + r.status + t); return t && JSON.parse(t); }, [m, c, data]);

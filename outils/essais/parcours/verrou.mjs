@@ -95,7 +95,7 @@ try {
   ok('aucune erreur dans la page');
 } catch (e) {
   echec = true;
-  console.log('ECHEC', e.message.slice(0, 900));
+  process.exitCode = 1; console.log('ECHEC', e.message.slice(0, 900));
   await page.screenshot({ path: 'vues/verrou-echec.png', fullPage: true });
 } finally {
   await nav.close();

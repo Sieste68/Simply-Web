@@ -10,7 +10,7 @@ const erreurs = [];
 page.on('pageerror', (e) => erreurs.push(e.message));
 const etape = async (nom, f) => {
   try { await f(); console.log('OK   ', nom); }
-  catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/licence-echec.png', fullPage: true }); throw e; }
+  catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/licence-echec.png', fullPage: true }); throw e; }
 };
 const api = (m, c, d) => page.evaluate(async ([m, c, d]) => { const r = await fetch('/api' + c, { method: m, headers: { 'Content-Type': 'application/json' }, body: d && JSON.stringify(d) }); const t = await r.text(); if (!r.ok) throw new Error(c + ' ' + r.status + t); return t && JSON.parse(t); }, [m, c, d]);
 const sql = (requete) => execFileSync('docker', ['exec', 'simplyweb-nav-jetable', 'psql', '-U', 'postgres', '-d', 'simplyweb_test', '-c', requete]).toString();

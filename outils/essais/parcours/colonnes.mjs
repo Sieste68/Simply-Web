@@ -120,7 +120,7 @@ try {
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');
 } catch (e) {
-  console.log('ECHEC', e.message.slice(0, 1500).replace(/\s+/g, ' '));
+  process.exitCode = 1; console.log('ECHEC', e.message.slice(0, 1500).replace(/\s+/g, ' '));
   await page.screenshot({ path: 'vues/colonnes-echec.png', fullPage: true });
 } finally {
   await nav.close();

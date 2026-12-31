@@ -213,7 +213,7 @@ try {
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');
 } catch (e) {
-  console.log('ECHEC', e.message.slice(0, 900));
+  process.exitCode = 1; console.log('ECHEC', e.message.slice(0, 900));
   await page.screenshot({ path: 'vues/groupes-echec.png', fullPage: true });
 } finally {
   await nav.close();

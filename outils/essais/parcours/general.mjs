@@ -9,7 +9,7 @@ page.on('console', (m) => ['error', 'warning'].includes(m.type()) && journal.pus
 page.on('pageerror', (e) => journal.push('EXCEPTION ' + e.message));
 const vue = (n) => page.screenshot({ path: `vues/${n}.png`, animations: 'disabled' });
 const bouton = (n) => page.getByRole('button', { name: new RegExp(`(^|loading )${n}$`) });
-const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('echec'); throw e; } };
+const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('echec'); throw e; } };
 try {
   await page.goto('http://localhost:5199');
   await etape('premier utilisateur imposé, zones contrôlées', async () => {

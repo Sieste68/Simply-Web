@@ -7,7 +7,7 @@ page.setDefaultTimeout(15000);
 const erreurs = [], avertissements = [];
 page.on('pageerror', (e) => erreurs.push(e.message));
 page.on('console', (m) => ['error', 'warning'].includes(m.type()) && avertissements.push(m.text().slice(0, 200)));
-const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/assistant-echec.png' }); throw e; } };
+const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 900)); await page.screenshot({ path: 'vues/assistant-echec.png' }); throw e; } };
 const fenetre = () => page.getByRole('dialog', { name: 'Premiers pas avec Simply Asso Web' });
 const bouton = (n) => fenetre().getByRole('button', { name: n, exact: true });
 const connecter = async () => {

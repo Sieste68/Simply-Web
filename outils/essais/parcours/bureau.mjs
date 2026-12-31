@@ -9,7 +9,7 @@ page.on('console', (m) => ['error', 'warning'].includes(m.type()) && journal.pus
 page.on('pageerror', (e) => journal.push('EXCEPTION ' + e.message));
 const vue = (n) => page.screenshot({ path: `vues/${n}.png`, animations: 'disabled', fullPage: true });
 const bouton = (n, dans = page) => dans.getByRole('button', { name: new RegExp(`(^|loading )${n}$`) });
-const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('echec'); throw e; } };
+const etape = async (nom, f) => { try { await f(); console.log('OK   ', nom); } catch (e) { process.exitCode = 1; console.log('ECHEC', nom, '\n', e.message.slice(0, 2500)); await vue('echec'); throw e; } };
 const date = async (dans, label, texte) => { const c = dans.getByLabel(label, { exact: true }); await c.click(); await c.fill(texte); await c.press('Enter'); };
 const choisir = async (liste, texte) => { await liste.click(); await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: texte }).first().click(); };
 try {
