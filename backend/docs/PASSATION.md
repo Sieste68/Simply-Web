@@ -1116,14 +1116,38 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   réglage `TELECHARGER_SEULEMENT="auto"`, option `--telecharger-seulement`) : contrôles, choix de série, `pull`, puis « Téléchargé : x.y.z » + consigne
   **Construire**, ou « Déjà à jour ». Nouvelle série : pas de `.env` (Container Manager ne le lit peut-être pas), consigne de remplacer `${VERSION:-0}` par
   `${VERSION:-1}` dans la configuration du projet de Container Manager (libellés exacts non vérifiés). Guide et écran Version : tâche, Exécuter, puis
-  Construire. Essayé sur installation jetable en mode forcé ; **non essayé** : détection d'un vrai Synology, QNAP (Container Station pourrait avoir le même
-  défaut).
+  Construire. Essayé sur installation jetable en mode forcé, puis **sur le Synology de l'utilisateur** (01/01/2027, par SSH, 0.9.21 installée : Synology
+  reconnu, « 1/1 Téléchargement », « Déjà à jour », rien recréé). Reste à voir : une vraie nouvelle version (tâche puis Construire), QNAP (Container
+  Station pourrait avoir le même défaut). Compte rendu d'une tâche DSM : non visible par défaut (réglage d'enregistrement des résultats du Planificateur
+  à activer, libellés français à confirmer ; ou e-mail : case « Envoyer les détails d'exécution par e-mail » **et décocher l'option d'envoi seulement
+  en cas de fin anormale**, sinon rien n'arrive quand tout va bien : constaté par l'utilisateur) ; plus simple : lancer le script par SSH.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
   composant `frontend/src/BarreFiltres.tsx` (`Segmented` dans un cadre qui défile), aussi utilisé par les membres (leur barre défilait déjà : pas de défaut, seulement
   harmonisé). Dons : le tableau n'avait pas de `scroll` et élargissait la page de 372 px ; `scroll={{ x: 'max-content' }}` ajouté. Activités, factures, caisse, bureau
   mesurés sans débordement. Parcours `devis.mjs` et `general.mjs` (« connexion sur petit écran ») contrôlent désormais ces débordements.
+
+## Commandes de vérification sur le NAS (SSH, en cas de souci)
+Par SSH sur le Synology (dossier `/volume1/simplyasso`, projet `simplyasso` ; adapter sinon). Aucune ne modifie rien, sauf la dernière. Le journal
+(`docker logs`) peut contenir des données personnelles : ne pas le recopier tel quel dans une discussion.
+- Lancer le script et voir son compte rendu : `sudo sh /volume1/simplyasso/mettre-a-jour.sh --projet simplyasso`
+- Fichiers compose du dossier : `ls -l /volume1/simplyasso/*.y*ml`
+- Conteneurs, date de création (recréés ou non) et état : `sudo docker ps -a --filter name=simplyasso --format '{{.Names}} {{.CreatedAt}} {{.Status}}'`
+- Version installée : `sudo docker exec simplyasso-application-1 printenv SIMPLYASSO_VERSION`
+- État de santé : `sudo docker inspect -f '{{.State.Health.Status}}' simplyasso-application-1` (attendu : `healthy`)
+- Étiquettes posées par Docker Compose (fichier compose utilisé, projet, empreinte de configuration) :
+  `sudo docker inspect simplyasso-application-1 --format '{{json .Config.Labels}}'`
+- Processeur, mémoire, réseau de chaque conteneur (si Container Manager ne les montre pas) : `sudo docker stats --no-stream`
+- Dernières lignes du journal : `sudo docker logs --tail 50 simplyasso-application-1` (de même `simplyasso-base-1`, `simplyasso-preparation-1`)
+- Images présentes sur le NAS : `sudo docker images ghcr.io/sieste68/simply-asso-web`
+- Place occupée par Docker : `sudo docker system df`
+- Dernière version publiée (registre public) :
+  `t=$(curl -fsS "https://ghcr.io/token?scope=repository:sieste68/simply-asso-web:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'); curl -fsS -H "Authorization: Bearer $t" "https://ghcr.io/v2/sieste68/simply-asso-web/tags/list?n=1000" | tr ',' '\n' | tail -3`
+- **Modifie** : rendre le projet à Container Manager (s'il ne peut plus l'arrêter ni le suivre) : sauvegarde, puis
+  `cd /volume1/simplyasso && sudo docker compose -p simplyasso down` (conteneurs et réseau supprimés, **pas** les dossiers `config`, `donnees`,
+  `sauvegardes`), puis Container Manager, Projet, `simplyasso`, Action, **Construire**. Fait avec succès le 01/01/2027.
+Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (script, `ls`, `ps`, `inspect`).
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
