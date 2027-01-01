@@ -246,8 +246,14 @@ x.y.z fonctionne », ou la raison d'un arrêt) se lit par **Action**, **Afficher
 dans **Paramètres**, **Version** (étape 4 ci-dessous). Si le dossier chiffré n'est pas ouvert, le script s'arrête sans
 rien faire.
 
-> Le script **n'a pas encore été essayé sur un vrai Synology** (essayé sur Docker Desktop, y compris lancé comme
-> une tâche, depuis un autre dossier). En cas de souci, utilisez la méthode à la main ci-dessous et signalez-le.
+Le script installe la dernière version de la **série en cours** (par exemple la dernière 0.x). Quand une **nouvelle
+série** est publiée (par exemple 1.0.0), il ne l'installe pas seul : dans la tâche planifiée, il s'arrête sans rien
+modifier et le compte rendu l'indique. Après une sauvegarde, pour l'accepter, ajoutez ` --majeure` à la fin de la
+commande de la tâche, exécutez-la une fois, puis retirez-le. La série choisie est notée dans le fichier `.env` du
+dossier, pour que Container Manager la garde.
+
+> Script essayé sur un Synology (tâche planifiée) et sur Docker Desktop. En cas de souci, utilisez la méthode à la
+> main ci-dessous et signalez-le.
 
 **À la main**, sans script :
 
@@ -337,6 +343,8 @@ Mise à jour, au choix :
 - Ou, dans le terminal ouvert dans le dossier : `docker compose pull` puis `docker compose up -d`.
 
 Ni le script ni ces commandes ne suppriment de données. Faites quand même une sauvegarde avant (Paramètres, Sauvegardes).
+Le script reste dans la série en cours (par exemple 0.x) ; si une nouvelle série est publiée (par exemple 1.0.0), il
+demande d'abord « Passer à la version 1.0.0 ? » : répondez `oui` ou `non` (`non` : mise à jour dans la série en cours).
 
 **Windows : installation commencée sans `compose.override.yaml`.** Si la base n'a pas démarré (message
 « … base-1 is unhealthy », et dans `docker compose logs base` : « could not write to file … Interrupted system

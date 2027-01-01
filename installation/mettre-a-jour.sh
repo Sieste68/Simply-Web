@@ -10,7 +10,11 @@
 #   - Mac ou Linux : dans un terminal,  sh mettre-a-jour.sh
 #
 # Réglages : modifiables ci-dessous, ou en paramètres (ils l'emportent), par exemple :
-#   sh mettre-a-jour.sh --dossier /volume1/simplyasso --projet simplyasso --version 0
+#   sh mettre-a-jour.sh --dossier /volume1/simplyasso --projet simplyasso
+#
+# Sans version demandée, le script installe la dernière version publiée de la série en cours (par exemple 0.x).
+# Si une nouvelle série est publiée (par exemple 1.0.0), il demande d'abord la confirmation ; dans une tâche planifiée,
+# où personne ne peut répondre, il s'arrête sans rien modifier : relancez-le avec --majeure pour accepter.
 set -u
 
 # ---- Réglages -------------------------------------------------------------------------------------------------
@@ -20,9 +24,11 @@ DOSSIER=""
 # Nom du projet, exactement celui donné dans Container Manager (Synology) ou Container Station (QNAP).
 # Vide : le nom que Docker choisit lui-même (celui du dossier, en minuscules), comme « docker compose » sans option.
 PROJET=""
-# Version à installer : vide = celle du fichier compose (par défaut, la dernière de la série en cours).
-# Exemple pour rester sur une version précise : VERSION="0.9.19"
+# Version à installer : vide = la dernière de la série en cours (nouvelle série : voir MAJEURE).
+# Exemple pour rester sur une version précise : VERSION_VOULUE="0.9.19"
 VERSION_VOULUE=""
+# Passer à une nouvelle série (changement du premier chiffre, par exemple de 0.x à 1.x) sans rien demander (oui ou non).
+MAJEURE="non"
 # Effacer les anciennes images devenues inutiles, pour libérer de la place sur le disque (oui ou non).
 NETTOYER="non"
 # ---------------------------------------------------------------------------------------------------------------
@@ -33,7 +39,8 @@ while [ $# -gt 0 ]; do
     --projet) PROJET="${2:-}"; shift 2 ;;
     --version) VERSION_VOULUE="${2:-}"; shift 2 ;;
     --nettoyer) NETTOYER="oui"; shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    --majeure) MAJEURE="oui"; shift ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Paramètre inconnu : $1 (voir : sh $0 --help)" >&2; exit 2 ;;
   esac
 done
@@ -76,13 +83,81 @@ if [ -n "$PROJET" ]; then
 else
   projet() { compose "$@"; }
 fi
+DEPOT="sieste68/simply-asso-web"
+
+# Dernière version publiée (x.y.z) d'après le registre public ; rien si le registre est injoignable
+derniere_publiee() {
+  command -v curl >/dev/null 2>&1 || return 0
+  jeton="$(curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:$DEPOT:pull" 2>/dev/null |
+    sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+  [ -n "$jeton" ] || return 0
+  curl -fsS --max-time 20 -H "Authorization: Bearer $jeton" "https://ghcr.io/v2/$DEPOT/tags/list?n=1000" 2>/dev/null |
+    tr ',[]' '\n\n\n' | sed -n 's/^ *"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)" *$/\1/p' |
+    awk -F. '{ print $1, $2, $3, $0 }' | sort -n -k1,1 -k2,2 -k3,3 | tail -n 1 | cut -d' ' -f4
+}
+
+# Garde la série choisie dans le fichier .env du dossier : Container Manager la relit s'il relance le projet
+ecrire_env() {
+  if [ -f .env ] && grep -q '^VERSION=' .env; then
+    sed "s/^VERSION=.*/VERSION=$1/" .env >.env.tmp && cat .env.tmp >.env && rm -f .env.tmp
+  else
+    [ -s .env ] && [ -n "$(tail -c 1 .env)" ] && echo >>.env
+    echo "VERSION=$1" >>.env
+  fi
+}
+
 # Version : la variable VERSION, lue par le fichier compose (${VERSION:-0}), l'emporte sur le fichier .env
+version_env="$(sed -n 's/^VERSION=//p' .env 2>/dev/null | tail -n 1 | tr -d '\r" ')"
+nouvelle_serie=""
+if [ -n "$VERSION_VOULUE" ]; then
+  choix="$VERSION_VOULUE"
+elif [ -n "$version_env" ] && ! echo "$version_env" | grep -q '^[0-9][0-9]*$'; then
+  # Version précise fixée dans .env : respectée
+  VERSION_VOULUE="$version_env"
+  choix="$version_env (fixée dans .env)"
+else
+  id="$(projet ps -a -q application 2>/dev/null | head -n 1)"
+  avant=""
+  [ -n "$id" ] && avant="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" 2>/dev/null |
+    sed -n 's/^SIMPLYASSO_VERSION=//p')"
+  if ! echo "$avant" | grep -q '^[0-9][0-9]*\.'; then
+    choix="celle du fichier compose"
+  else
+    serie="${avant%%.*}"
+    VERSION_VOULUE="$serie"
+    choix="dernière de la série $serie (installée : $avant)"
+    derniere="$(derniere_publiee)"
+    if [ -z "$derniere" ]; then
+      echo "Registre des versions injoignable : mise à jour dans la série $serie."
+    elif [ "${derniere%%.*}" -gt "$serie" ]; then
+      nouvelle="${derniere%%.*}"
+      echo "Nouvelle série publiée : $derniere (installée : $avant)."
+      echo "Un changement de série peut modifier le fonctionnement : faites d'abord une sauvegarde (Paramètres, Sauvegardes)."
+      if [ "$MAJEURE" = "oui" ]; then
+        reponse="oui"
+      elif [ -t 0 ]; then
+        printf "Passer à la version %s ? (oui/non) " "$derniere"
+        read -r reponse || reponse=""
+      else
+        arret "nouvelle série $nouvelle disponible ($derniere). Pour l'installer, relancez avec --majeure (ou réglage MAJEURE=\"oui\")."
+      fi
+      case "$reponse" in
+        [oO] | [oO][uU][iI] | [yY] | [yY][eE][sS])
+          VERSION_VOULUE="$nouvelle"
+          nouvelle_serie="$nouvelle"
+          choix="dernière de la série $nouvelle ($derniere, installée : $avant)"
+          ;;
+        *) echo "Série $serie gardée." ;;
+      esac
+    fi
+  fi
+fi
 [ -n "$VERSION_VOULUE" ] && VERSION="$VERSION_VOULUE" && export VERSION
 
 echo "Simply Asso Web : mise à jour"
 echo "  dossier : $DOSSIER (fichier $trouve)"
 echo "  projet  : ${PROJET:-nom choisi par Docker}"
-echo "  version : ${VERSION_VOULUE:-celle du fichier compose}"
+echo "  version : $choix"
 echo "  début   : $(date '+%d/%m/%Y %H:%M:%S')"
 
 echo "1/3 Téléchargement de la nouvelle version…"
@@ -94,6 +169,9 @@ if ! projet up -d; then
   echo "ARRÊT : le redémarrage a échoué. Journal des dernières lignes :" >&2
   projet logs --tail 30 >&2 2>/dev/null
   exit 1
+fi
+if [ -n "$nouvelle_serie" ]; then
+  ecrire_env "$nouvelle_serie" && echo "Série $nouvelle_serie notée dans $DOSSIER/.env (VERSION=$nouvelle_serie)."
 fi
 
 echo "3/3 Attente du démarrage (jusqu'à 5 minutes : la base peut être mise à jour)…"
