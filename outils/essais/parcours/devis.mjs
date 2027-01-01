@@ -132,6 +132,14 @@ try {
   await etape('petit écran', async () => {
     await page.setViewportSize({ width: 390, height: 800 }); await page.reload();
     await page.getByRole('button', { name: 'Menu' }).click(); await rubrique('Devis');
+    await page.locator('.ant-table-row').first().waitFor(); await vue('67-liste-devis-telephone');
+    // Liste : aucun débordement de la page (le tableau défile dans son propre cadre)
+    const trop = await page.evaluate(() => { const l = document.documentElement.clientWidth; return { ecart: document.documentElement.scrollWidth - l, elements: [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > l + 1 && !e.closest('.ant-table-content, .ant-table-body')).slice(0, 8).map((e) => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} ${Math.round(e.getBoundingClientRect().right)}`) }; });
+    assert.ok(trop.ecart <= 0, `liste des devis : débordement ${trop.ecart} px ${JSON.stringify(trop.elements)}`);
+    // Dernier filtre, hors de l'écran au départ : atteint en faisant défiler la barre
+    await page.locator('.ant-segmented-item', { hasText: 'Refusés' }).click();
+    await page.locator('.ant-segmented-item-selected', { hasText: 'Refusés' }).waitFor();
+    await page.locator('.ant-segmented-item', { hasText: 'Tous' }).click();
     await bouton('Nouveau devis').click(); await page.waitForTimeout(300); await vue('68-devis-telephone');
     const large = await tiroir.locator('.ant-drawer-body').evaluate((e) => e.scrollWidth - e.clientWidth); assert.ok(large <= 0, `débordement ${large}`);
   });

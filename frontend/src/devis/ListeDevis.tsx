@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Flex, Input, Segmented, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Input, Typography } from 'antd';
+import { BarreFiltres } from '../BarreFiltres';
 import { useEffect, useState } from 'react';
 import { enEuros, telechargerCsv } from '../csv';
 import { dateFr } from '../dates';
@@ -60,7 +61,7 @@ export function ListeDevis() {
         </Flex>
       </Flex>
       <Flex gap={16} wrap style={{ marginBlock: 16 }}>
-        <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
+        <BarreFiltres options={FILTRES} value={filtre} onChange={setFiltre} />
         <Input.Search
           allowClear
           aria-label="Rechercher un devis"
