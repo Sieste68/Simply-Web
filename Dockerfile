@@ -14,7 +14,19 @@ COPY installation/INSTALLATION.md /src/installation/INSTALLATION.md
 ARG VERSION=dev
 RUN VITE_VERSION="$VERSION" npm run build
 
-# --- Serveur (NestJS + client Prisma) ---
+# --- Bibliothèques du serveur, pour l'exécution ---
+# Préparées d'après les seuls fichiers de dépendances, jamais d'après le code : tant qu'ils ne changent pas,
+# l'étape est reprise du cache et la couche node_modules de l'image reste identique d'une version à l'autre
+# (une mise à jour ne télécharge alors que le code, quelques Mo, au lieu de ~72 Mo).
+FROM node:26-slim AS dependances
+WORKDIR /src/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+# Retire TypeScript, les moteurs Prisma des autres bases, .map et .d.ts (docker/alleger.mjs)
+COPY docker/alleger.mjs /src/alleger.mjs
+RUN node /src/alleger.mjs /src/backend
+
+# --- Serveur (NestJS + client Prisma) : compilation ---
 FROM node:26-slim AS serveur
 WORKDIR /src/backend
 COPY backend/package.json backend/package-lock.json ./
@@ -22,18 +34,11 @@ RUN npm ci --no-audit --no-fund
 COPY backend/ ./
 # DATABASE_URL fictive : prisma.config.ts l'exige, mais la génération ne se connecte pas
 RUN DATABASE_URL=postgresql://construction@localhost/construction npx prisma generate \
- && npm run build \
- && npm prune --omit=dev --no-audit --no-fund
-# Retire TypeScript, les moteurs Prisma des autres bases, .map et .d.ts (docker/alleger.mjs)
-COPY docker/alleger.mjs /src/alleger.mjs
-RUN node /src/alleger.mjs /src/backend
+ && npm run build
 
 # --- Image livrée ---
+# Ordre voulu : ce qui change rarement d'abord (système, bibliothèques), la version et le code ensuite.
 FROM node:26-slim
-ARG VERSION=dev
-LABEL org.opencontainers.image.title="Simply Asso Web" \
-      org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.source="https://github.com/Sieste68/Simply-Web"
 ENV NODE_ENV=production \
     TZ=Europe/Paris \
     PORT=3000 \
@@ -41,12 +46,17 @@ ENV NODE_ENV=production \
     DOSSIER_GUIDE_COMPLET=/app/guide-complet \
     DOSSIER_FICHIERS=/donnees/fichiers \
     DOSSIER_SAUVEGARDES=/sauvegardes \
-    FICHIER_ENV=/config/app/simplyasso.env \
-    SIMPLYASSO_VERSION=${VERSION}
+    FICHIER_ENV=/config/app/simplyasso.env
 # npm et npx ne servent pas à l'exécution (le point d'entrée appelle node et prisma)
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
-COPY --from=serveur /src/backend/node_modules ./node_modules
+COPY --from=dependances /src/backend/node_modules ./node_modules
+# Version déclarée après les bibliothèques : elle change à chaque publication
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="Simply Asso Web" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="https://github.com/Sieste68/Simply-Web"
+ENV SIMPLYASSO_VERSION=${VERSION}
 COPY --from=serveur /src/backend/dist ./dist
 COPY --from=serveur /src/backend/prisma ./prisma
 COPY --from=serveur /src/backend/package.json ./
