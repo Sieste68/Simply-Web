@@ -10,7 +10,9 @@ les secrets sont créés automatiquement au premier démarrage.
 **Télécharger les fichiers** (clic droit, **Enregistrer le lien sous…** si le navigateur affiche le texte au lieu de l'enregistrer) :
 
 - <a href="fichiers/compose.yaml" download>compose.yaml</a> : pour toutes les installations ;
-- <a href="fichiers/compose.override.yaml" download>compose.override.yaml</a> : en plus, sur un PC Windows seulement.
+- <a href="fichiers/compose.override.yaml" download>compose.override.yaml</a> : en plus, sur un PC Windows seulement ;
+- <a href="fichiers/mettre-a-jour.sh" download>mettre-a-jour.sh</a> : mise à jour en une fois (NAS, Mac, Linux), facultatif ;
+- <a href="fichiers/mettre-a-jour.bat" download>mettre-a-jour.bat</a> : mise à jour en une fois sur un PC Windows, facultatif.
 
 Sur un NAS, ouvrez `compose.yaml` avec un éditeur de texte et copiez-en tout le contenu : il se colle dans Container Manager (Synology) ou Container Station (QNAP).
 <!-- /site -->
@@ -217,6 +219,38 @@ Avant la version 0.2, la base et les documents étaient gardés par Docker, hors
 Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque administrateur qui se connecte
 (**Paramètres**, **Version** : version installée et dernière version publiée).
 
+**Le plus simple : le script de mise à jour**, préparé une fois, puis lancé d'un clic à chaque version. Il télécharge
+la nouvelle version et redémarre Simply Asso Web avec elle ; il ne supprime rien (les données restent dans le dossier).
+
+Préparation, une seule fois :
+
+1. Avec File Station, placez le fichier **`mettre-a-jour.sh`** fourni dans le dossier `simplyasso` (à côté de
+   `docker-compose.yml` et des dossiers `config`, `donnees`, `sauvegardes`).
+2. **Panneau de configuration**, **Planificateur de tâches**, **Créer**, **Tâche planifiée**, **Script défini par
+   l'utilisateur**.
+3. Onglet **Général** : nom `Mettre à jour Simply Asso Web`, utilisateur **root**, **décochez Activé** (la tâche ne se
+   lance alors jamais seule). Onglet **Paramètres de tâche**, **Script défini par l'utilisateur** :
+
+   ```sh
+   sh /volume1/simplyasso/mettre-a-jour.sh --projet simplyasso
+   ```
+
+   Même remarque qu'à l'étape 3 : `/volume1/simplyasso` est l'emplacement du dossier, `simplyasso` après `--projet`
+   le nom du projet dans Container Manager (identiques, sinon un second projet serait créé). Cochez aussi
+   **Envoyer les détails d'exécution par e-mail** si la messagerie du NAS est réglée : vous recevrez le compte rendu.
+4. **OK**, acceptez l'avertissement.
+
+À chaque nouvelle version : faites d'abord une sauvegarde (**Paramètres**, **Sauvegardes**), puis **Planificateur de
+tâches**, sélectionnez la tâche, **Exécuter**. Comptez une à deux minutes ; le compte rendu (« Terminé : Simply Asso Web
+x.y.z fonctionne », ou la raison d'un arrêt) se lit par **Action**, **Afficher le résultat**. Vérifiez ensuite le numéro
+dans **Paramètres**, **Version** (étape 4 ci-dessous). Si le dossier chiffré n'est pas ouvert, le script s'arrête sans
+rien faire.
+
+> Le script **n'a pas encore été essayé sur un vrai Synology** (essayé sur Docker Desktop, y compris lancé comme
+> une tâche, depuis un autre dossier). En cas de souci, utilisez la méthode à la main ci-dessous et signalez-le.
+
+**À la main**, sans script :
+
 1. Faites d'abord une sauvegarde (**Paramètres**, **Sauvegardes**).
 2. **Container Manager**, **Projet**, `simplyasso`, **Action**, **Arrêter**, puis **Action**, **Supprimer**.
    Les données restent dans le dossier de l'installation. (« Construire » seul ne télécharge pas toujours la nouvelle version.)
@@ -248,7 +282,9 @@ Le chiffrement d'un dossier partagé sur QNAP n'est pas encore décrit dans ce g
 3. Mettez la clé en lieu sûr comme à l'étape 5 (dossier de l'application, `config/app/simplyasso.env`).
 4. Relais HTTPS : **Panneau de configuration**, **Applications**, **Serveur Web**, **Proxy inverse** ;
    mêmes valeurs qu'à l'étape 6 (source HTTPS port 8443, destination `http://localhost:8080`).
-5. Mise à jour : Container Station, **Applications**, `simplyasso`, **Recréer**.
+5. Mise à jour : Container Station, **Applications**, `simplyasso`, **Recréer**. Ou, si vous avez accès au NAS par SSH :
+   placez `mettre-a-jour.sh` dans le dossier de l'application et lancez `sh mettre-a-jour.sh --projet simplyasso`
+   (non essayé sur un QNAP).
 
 Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'aide.
 
@@ -291,7 +327,16 @@ Les menus de QNAP changent selon les versions : en cas de doute, demandez de l'a
 4. Ouvrez <http://localhost:8080> et créez le premier utilisateur.
 5. Mettez en lieu sûr le fichier `config/app/simplyasso.env` du dossier (voir l'étape 5 ci-dessus).
 
-Mise à jour : dans le terminal, `docker compose pull` puis `docker compose up -d`.
+Mise à jour, au choix :
+
+- **Windows** : placez une fois le fichier **`mettre-a-jour.bat`** fourni dans le dossier `SimplyAsso` (vérifiez son
+  nom, comme ci-dessus), puis à chaque version **double-cliquez** dessus. Une fenêtre montre le téléchargement et
+  se termine par « Terminé : Simply Asso Web x.y.z fonctionne ». Docker Desktop doit être lancé.
+- **Mac** : placez une fois **`mettre-a-jour.sh`** dans le dossier, puis à chaque version, dans le terminal ouvert dans
+  le dossier : `sh mettre-a-jour.sh`
+- Ou, dans le terminal ouvert dans le dossier : `docker compose pull` puis `docker compose up -d`.
+
+Ni le script ni ces commandes ne suppriment de données. Faites quand même une sauvegarde avant (Paramètres, Sauvegardes).
 
 **Windows : installation commencée sans `compose.override.yaml`.** Si la base n'a pas démarré (message
 « … base-1 is unhealthy », et dans `docker compose logs base` : « could not write to file … Interrupted system
@@ -311,7 +356,8 @@ pas. Pour tout effacer, tapez d'abord `docker compose down -v` dans le dossier (
 ## Sur un serveur Linux
 
 Comme pour Windows ou Mac, avec Docker Engine et `docker compose`. Pour l'accès réseau, placez un relais HTTPS
-(Caddy, nginx…) devant `http://127.0.0.1:8080`.
+(Caddy, nginx…) devant `http://127.0.0.1:8080`. Mise à jour : `sh mettre-a-jour.sh` dans le dossier de l'installation
+(aussi en tâche planifiée), ou `docker compose pull` puis `docker compose up -d`.
 
 ---
 

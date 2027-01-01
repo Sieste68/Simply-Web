@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Scripts Windows : fins de ligne Windows, sinon cmd.exe les lit mal
+*.bat text eol=crlf

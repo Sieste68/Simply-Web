@@ -39,6 +39,14 @@ export function ConsignesMiseAJour({ etat }: { etat: EtatVersion }) {
         maintenant » ou « Télécharger »).
       </li>
       <li>
+        Script de mise à jour préparé (voir le guide d’installation, « Mettre à
+        jour ») : Synology, Planificateur de tâches, la tâche,{' '}
+        <strong>Exécuter</strong> ; PC Windows, double-clic sur{' '}
+        <Typography.Text code>mettre-a-jour.bat</Typography.Text> ; Mac ou
+        Linux, <Typography.Text code>sh mettre-a-jour.sh</Typography.Text> dans
+        le dossier de l’installation. Sinon, à la main :
+      </li>
+      <li>
         NAS Synology : Container Manager, Projet, le projet de Simply Asso Web,
         Action, <strong>Arrêter</strong>, puis Action,{' '}
         <strong>Supprimer</strong>. Les données restent dans le dossier de

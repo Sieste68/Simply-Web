@@ -73,6 +73,8 @@ const PAGES = [
 const FICHIERS_SITE = [
   join(ICI, '..', '..', 'installation', 'compose.yaml'),
   join(ICI, '..', '..', 'installation', 'windows', 'compose.override.yaml'),
+  join(ICI, '..', '..', 'installation', 'mettre-a-jour.sh'),
+  join(ICI, '..', '..', 'installation', 'windows', 'mettre-a-jour.bat'),
 ];
 
 /** Garde ou retire les passages réservés à une édition ; un repère mal fermé fait échouer la construction. */
