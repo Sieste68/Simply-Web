@@ -6,7 +6,6 @@ import {
   Dropdown,
   Flex,
   Input,
-  Segmented,
   Select,
   Table,
   Tag,
@@ -40,6 +39,7 @@ import {
   texteImpayes,
 } from '../membre/sortiesMembres';
 import { trierPar } from '../tri';
+import { BarreFiltres } from '../BarreFiltres';
 
 /** Filtres de l'écran principal de 4D, plus les payeurs d'une facture non soldée. */
 const FILTRES = [
@@ -440,10 +440,7 @@ export function ListeMembres() {
         <BandeauAnniversaires version={version} surOuverture={setOuvert} />
       </div>
       <Flex gap={16} wrap style={{ marginBottom: 16 }}>
-        {/* Sur téléphone, les filtres défilent au lieu de déborder */}
-        <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
-          <Segmented options={FILTRES} value={filtre} onChange={setFiltre} />
-        </div>
+        <BarreFiltres options={FILTRES} value={filtre} onChange={setFiltre} />
         <Input.Search
           allowClear
           aria-label="Rechercher un membre"

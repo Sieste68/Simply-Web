@@ -405,6 +405,17 @@ try {
     await fermer();
     const depasse = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(depasse <= 0, `débordement horizontal ${depasse}px`);
+    // Dernier filtre des membres, hors de l'écran au départ : atteint en faisant défiler la barre
+    await page.locator('.ant-segmented-item', { hasText: 'Factures non payées' }).click();
+    await page.locator('.ant-segmented-item-selected', { hasText: 'Factures non payées' }).waitFor();
+    await page.locator('.ant-segmented-item', { hasText: 'Membres' }).first().click();
+    // Dons : le tableau défile dans son cadre, la page ne déborde pas
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Dons' }).click();
+    await page.getByRole('heading', { name: 'Dons' }).waitFor(); await page.waitForTimeout(500);
+    const depasseDons = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(depasseDons <= 0, `dons : débordement horizontal ${depasseDons}px`);
+    await vue('8b-mobile-dons');
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('menuitem', { name: 'Utilisateurs' }).click();
     await page.getByRole('cell', { name: 'jd@exemple.fr' }).waitFor();

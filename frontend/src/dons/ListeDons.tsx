@@ -442,6 +442,8 @@ export function ListeDons() {
         loading={chargement}
         dataSource={affiches}
         style={{ marginTop: 16 }}
+        // Sur téléphone, le tableau défile dans son cadre au lieu d'élargir la page
+        scroll={{ x: 'max-content' }}
         pagination={{
           defaultPageSize: 50,
           showTotal: (nb) => `${nb} don${nb > 1 ? 's' : ''}`,
