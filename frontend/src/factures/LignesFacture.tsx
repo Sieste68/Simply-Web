@@ -7,6 +7,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Popconfirm,
   Row,
   Select,
   Typography,
@@ -272,15 +273,16 @@ function Ligne({
           <Form.Item label="Total HT" style={serre}>
             <Flex align="center" justify="space-between" gap={8}>
               <Typography.Text strong>{total}</Typography.Text>
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={ICONES.supprimer}
-                onClick={surRetrait}
+              <Popconfirm
+                title="Retirer cette ligne ?"
+                okText="Retirer"
+                okButtonProps={{ danger: true }}
+                onConfirm={surRetrait}
               >
-                Retirer
-              </Button>
+                <Button type="link" size="small" danger icon={ICONES.supprimer}>
+                  Retirer
+                </Button>
+              </Popconfirm>
             </Flex>
           </Form.Item>
         </Col>

@@ -311,10 +311,13 @@ export function FenetreGroupes({
                     Ajouter la liste affichée ({aAjouter.length})
                   </Button>
                 </Popconfirm>
-                <Button
-                  danger
-                  disabled={!coches.length}
-                  onClick={() =>
+                <Popconfirm
+                  title={`Retirer ${coches.length} membre${coches.length > 1 ? 's' : ''} du groupe « ${groupe.Nom} » ?`}
+                  description="Les fiches des membres ne sont pas touchées."
+                  okText="Retirer"
+                  okButtonProps={{ danger: true }}
+                  disabled={!coches.length || undefined}
+                  onConfirm={() =>
                     agir(
                       () =>
                         appeler(
@@ -328,8 +331,10 @@ export function FenetreGroupes({
                     )
                   }
                 >
-                  Retirer du groupe ({coches.length})
-                </Button>
+                  <Button danger disabled={!coches.length || undefined}>
+                    Retirer du groupe ({coches.length})
+                  </Button>
+                </Popconfirm>
               </Flex>
               <Table<MembreGroupe>
                 rowKey="PK_UUID"

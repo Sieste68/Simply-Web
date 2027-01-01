@@ -99,7 +99,9 @@ de délivrer des reçus. Un bandeau dit si les reçus peuvent être délivrés o
 - **Durée de validité d'un devis** (3 mois au départ) ;
 - **Début de la saison de gestion** : le mois où commence l'année de l'association (janvier = année civile), repris par
   les graphiques et les périodes proposées ; les numéros de factures repartent toujours à 1 en janvier ;
-- **Post-it**, **Ouvrir les post-it à la connexion** et durée d'affichage d'une note.
+- **Post-it**, **Ouvrir les post-it à la connexion** et durée d'affichage d'une note ;
+- **Documents dans la fiche des membres** : l'onglet **Documents** est toujours sur la fiche d'un prospect ; activée,
+  aussi sur celle d'un membre (une fiche qui a déjà des documents garde son onglet).
 
 ![Paramètres, onglet Options](images/parametres-options.png)
 

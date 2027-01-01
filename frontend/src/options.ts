@@ -13,6 +13,8 @@ export interface Options {
   PostItActifs: boolean;
   PostItAuDemarrage: boolean;
   PostItDelaiJours: number;
+  /** Onglet Documents aussi sur les fiches des membres (toujours sur celles des prospects). */
+  DocumentsMembres: boolean;
 }
 
 /** Options de l'association ; undefined tant que la réponse n'est pas connue. Relues quand `version` change. */

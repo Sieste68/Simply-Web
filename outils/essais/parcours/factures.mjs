@@ -79,6 +79,7 @@ try {
     await bouton('Enregistrer le brouillon').click();
     await page.getByText('Prix négatif impossible').waitFor();
     await ligneF(3).getByRole('button', { name: 'Retirer' }).click();
+    await page.locator('.ant-popconfirm:visible').getByRole('button', { name: 'Retirer' }).click();
     await totaux.getByText(eu('199,45 €')).waitFor();
     await bouton('Enregistrer le brouillon').click();
     await ferme();
@@ -99,6 +100,7 @@ try {
     await bouton('Continuer la saisie').click();
     await zone('Remise HT').fill('10');
     await ligneF(2).getByRole('button', { name: 'Retirer' }).click();
+    await page.locator('.ant-popconfirm:visible').getByRole('button', { name: 'Retirer' }).click();
     await totaux.getByText(eu('107,99 €')).waitFor();
     await bouton('Enregistrer le brouillon').click(); await ferme();
     await page.getByRole('row').filter({ hasText: 'ÉLOI Marc' }).getByText(eu('107,99 €')).waitFor();

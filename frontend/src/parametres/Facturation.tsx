@@ -7,6 +7,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Popconfirm,
   Radio,
   Row,
   Select,
@@ -325,13 +326,21 @@ function TauxTVA() {
                       style={{ width: 140 }}
                     />
                   </Form.Item>
-                  <Button
-                    icon={ICONES.supprimer}
-                    aria-label={`Retirer le taux ${name + 1}`}
-                    title="Retirer ce taux"
+                  <Popconfirm
+                    title="Retirer ce taux ?"
+                    description="Il ne sera plus proposé ; les activités et factures qui l'utilisent ne changent pas."
+                    okText="Retirer"
+                    okButtonProps={{ danger: true }}
                     disabled={lignes.length === 1 || undefined}
-                    onClick={() => remove(name)}
-                  />
+                    onConfirm={() => remove(name)}
+                  >
+                    <Button
+                      icon={ICONES.supprimer}
+                      aria-label={`Retirer le taux ${name + 1}`}
+                      title="Retirer ce taux"
+                      disabled={lignes.length === 1 || undefined}
+                    />
+                  </Popconfirm>
                 </Flex>
               ))}
               <Button

@@ -143,6 +143,8 @@ export interface FicheMembre {
   FactureA: Lien | null;
   AssocieA: Lien | null;
   NbFamille: number;
+  /** Documents de la fiche elle-même (onglet Documents). */
+  NbDocuments: number;
   RibEnregistre: boolean;
   PhotoEnregistree: boolean;
   Adresses: Adresse[];
@@ -220,6 +222,15 @@ export interface DocumentJoint {
   PK_UUID: string;
   Nom: string;
   Extension: string;
+}
+
+/** Interaction qui a des pièces jointes, rappelée dans l'onglet Documents de la fiche (lecture seule). */
+export interface InteractionAvecDocuments {
+  PK_UUID: string;
+  Quand: string | null;
+  Nature: string;
+  Sujet: string;
+  Documents: DocumentJoint[];
 }
 
 /** Montants en euros. */

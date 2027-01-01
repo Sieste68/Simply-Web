@@ -76,6 +76,7 @@ try {
   await page.getByText('1 membre ajouté').waitFor();
   await fen.getByRole('row', { name: /MARTIN Léo/ }).getByRole('checkbox').check();
   await fen.getByRole('button', { name: 'Retirer du groupe (1)' }).click();
+  await page.locator('.ant-popconfirm:visible').getByRole('button', { name: 'Retirer' }).click();
   await page.getByText('1 membre retiré du groupe').waitFor();
   assert.equal(await fen.getByRole('row', { name: /Chorale/ }).getByText('2').count(), 1);
   await page.screenshot({ path: 'vues/groupes.png' });

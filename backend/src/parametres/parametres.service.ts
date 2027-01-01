@@ -79,6 +79,7 @@ export const OPTIONS_PAR_DEFAUT: Options = {
   PostItActifs: true,
   PostItAuDemarrage: true,
   PostItDelaiJours: 30,
+  DocumentsMembres: false, // onglet Documents : prospects seulement
 };
 
 /** Réglages de l'association, en trois fiches XData au lieu de la fiche Configuration de 4D. */
@@ -223,8 +224,12 @@ export class ParametresService {
   }
 
   async modifierOptions(dto: Options): Promise<Options> {
+    // Absent de la requête : inchangé
+    const DocumentsMembres =
+      dto.DocumentsMembres ?? (await this.lireOptions()).DocumentsMembres;
     await this.fiches.ecrireObjet(OPTIONS, {
       ...dto,
+      DocumentsMembres,
       // Post-it désactivés : jamais affichés au démarrage
       PostItAuDemarrage: dto.PostItActifs && dto.PostItAuDemarrage,
     });

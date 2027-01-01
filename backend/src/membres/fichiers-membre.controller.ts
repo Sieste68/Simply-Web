@@ -19,6 +19,8 @@ import {
   RECEPTION_PHOTO,
 } from '../fichiers/fichiers.regles';
 import type { FichierRecu } from '../fichiers/fichiers.service';
+import type { InteractionAvecDocuments } from './documents-fiche.service';
+import { DocumentsFicheService } from './documents-fiche.service';
 import type { DocumentJoint } from './documents-interaction.service';
 import { DocumentsInteractionService } from './documents-interaction.service';
 import { PhotoService } from './photo.service';
@@ -27,13 +29,14 @@ import { Verrouillee } from '../verrous/verrou.guard';
 
 const DOCUMENTS = 'interactions/:idInteraction/documents';
 
-/** Photo du membre et pièces jointes de ses interactions ; champ multipart « fichier ». */
+/** Photo du membre, documents de sa fiche et pièces jointes de ses interactions ; champ multipart « fichier ». */
 @Can.Anyone()
 @Controller('membres/:id')
 export class FichiersMembreController {
   constructor(
     private readonly photo: PhotoService,
     private readonly documents: DocumentsInteractionService,
+    private readonly documentsFiche: DocumentsFicheService,
   ) {}
 
   @Get('photo')
@@ -60,6 +63,56 @@ export class FichiersMembreController {
   @HttpCode(204)
   supprimerPhoto(@Param('id') id: string): Promise<void> {
     return this.photo.supprimer(id);
+  }
+
+  /** Documents de la fiche elle-même. */
+  @Get('documents')
+  listerFiche(@Param('id') id: string): Promise<DocumentJoint[]> {
+    return this.documentsFiche.lister(id);
+  }
+
+  /** Rappel des pièces jointes des interactions, pour l'onglet Documents (lecture seule). */
+  @Get('documents-interactions')
+  listerDocumentsInteractions(
+    @Param('id') id: string,
+  ): Promise<InteractionAvecDocuments[]> {
+    return this.documentsFiche.listerInteractions(id);
+  }
+
+  @Verrouillee('Membres')
+  @Post('documents')
+  @UseInterceptors(FileInterceptor('fichier', RECEPTION_DOCUMENT))
+  ajouterFiche(
+    @Param('id') id: string,
+    @Query('remplacer') remplacer?: string,
+    @UploadedFile() fichier?: FichierRecu,
+  ): Promise<DocumentJoint> {
+    return this.documentsFiche.ajouter(id, fichier, remplacer === 'true');
+  }
+
+  /** Toujours téléchargé, jamais affiché, comme les pièces jointes des interactions. */
+  @Get('documents/:idDocument')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async lireFiche(
+    @Param('id') id: string,
+    @Param('idDocument') idDocument: string,
+  ): Promise<StreamableFile> {
+    const { nom, contenu } = await this.documentsFiche.lire(id, idDocument);
+    return new StreamableFile(contenu, {
+      type: 'application/octet-stream',
+      disposition: enTeteTelechargement(nom),
+    });
+  }
+
+  @Verrouillee('Membres')
+  @Delete('documents/:idDocument')
+  @HttpCode(204)
+  supprimerFiche(
+    @Param('id') id: string,
+    @Param('idDocument') idDocument: string,
+  ): Promise<void> {
+    return this.documentsFiche.supprimer(id, idDocument);
   }
 
   @Get(DOCUMENTS)

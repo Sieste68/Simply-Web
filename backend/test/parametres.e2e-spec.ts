@@ -132,6 +132,7 @@ describe('Paramètres (e2e)', () => {
       PostItActifs: true,
       PostItAuDemarrage: true,
       PostItDelaiJours: 30,
+      DocumentsMembres: false,
     });
     expect((await lire('inactivite')).body).toEqual({ Minutes: 15 });
     expect((await lire('moyens-paiement')).body).toHaveLength(12);
@@ -302,6 +303,21 @@ describe('Paramètres (e2e)', () => {
       PostItAuDemarrage: false,
     });
     await ecrire('options', { ...options, PostItDelaiJours: 0 }).expect(400);
+  });
+
+  it("garde l'onglet Documents des membres quand la requête ne le donne pas", async () => {
+    const { DocumentsMembres, ...sansDocuments } = (await lire('options')).body;
+    expect(DocumentsMembres).toBe(false);
+    await ecrire('options', {
+      ...sansDocuments,
+      DocumentsMembres: true,
+    }).expect(200);
+    const { body } = await ecrire('options', sansDocuments).expect(200);
+    expect(body.DocumentsMembres).toBe(true);
+    await ecrire('options', {
+      ...sansDocuments,
+      DocumentsMembres: 'oui',
+    }).expect(400);
   });
 
   it("applique le délai d'inactivité enregistré", async () => {

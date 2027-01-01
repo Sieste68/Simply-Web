@@ -31,6 +31,7 @@ import {
   lireDate,
   nomComplet,
   normaliserTelephone,
+  TABLE_MEMBRES,
   TYPES_CONTACT,
 } from './membres.regles';
 import type { FiltreMembres } from './membres.regles';
@@ -280,6 +281,8 @@ export type FicheMembre = DatesEnTexte<LigneFiche> & {
   AssocieA: Lien | null;
   /** Nombre de membres de la famille, celui-ci compris. */
   NbFamille: number;
+  /** Documents de la fiche elle-même (onglet Documents). */
+  NbDocuments: number;
   /** Le RIB lui-même n'est lu que par GET /membres/:id/rib. */
   RibEnregistre: boolean;
   /** Image lue par GET /membres/:id/photo ; sinon, l'interface affiche l'image par défaut. */
@@ -494,36 +497,43 @@ export class MembresService {
 
   async lire(id: string): Promise<FicheMembre> {
     const membre = await this.exiger(id);
-    const [FactureA, AssocieA, NbFamille, nbRib, nbPhoto, Adresses, Contacts] =
-      await Promise.all([
-        this.lien(membre.Regroupement),
-        this.lien(membre.Famille),
-        this.prisma.membres.count({
-          where: { Famille: membre.Famille ?? membre.PK_UUID },
-        }),
-        this.prisma.infoBancaire.count({ where: { PK_UUID: id } }),
-        this.prisma.membres.count({
-          where: { PK_UUID: id, Photo: { not: null } },
-        }),
-        this.prisma.adresses.findMany({
-          where: { MembreUUID: proprietaireAdresses(membre) },
-          select: CHAMPS_ADRESSE,
-          orderBy: [
-            { DefautCourrier: 'desc' },
-            { DefautFacturation: 'desc' },
-            ...ORDRE_ADRESSES,
-          ],
-        }),
-        this.prisma.contacts.findMany({
-          where: { MembreUUID: id },
-          select: CHAMPS_CONTACT,
-          orderBy: [
-            { Principal: 'desc' },
-            { Nature: 'asc' },
-            { PK_UUID: 'asc' },
-          ],
-        }),
-      ]);
+    const [
+      FactureA,
+      AssocieA,
+      NbFamille,
+      nbRib,
+      nbPhoto,
+      Adresses,
+      Contacts,
+      NbDocuments,
+    ] = await Promise.all([
+      this.lien(membre.Regroupement),
+      this.lien(membre.Famille),
+      this.prisma.membres.count({
+        where: { Famille: membre.Famille ?? membre.PK_UUID },
+      }),
+      this.prisma.infoBancaire.count({ where: { PK_UUID: id } }),
+      this.prisma.membres.count({
+        where: { PK_UUID: id, Photo: { not: null } },
+      }),
+      this.prisma.adresses.findMany({
+        where: { MembreUUID: proprietaireAdresses(membre) },
+        select: CHAMPS_ADRESSE,
+        orderBy: [
+          { DefautCourrier: 'desc' },
+          { DefautFacturation: 'desc' },
+          ...ORDRE_ADRESSES,
+        ],
+      }),
+      this.prisma.contacts.findMany({
+        where: { MembreUUID: id },
+        select: CHAMPS_CONTACT,
+        orderBy: [{ Principal: 'desc' }, { Nature: 'asc' }, { PK_UUID: 'asc' }],
+      }),
+      this.prisma.documents.count({
+        where: { RefTable: TABLE_MEMBRES, RefUUID: id },
+      }),
+    ]);
 
     return {
       ...membre,
@@ -540,6 +550,7 @@ export class MembresService {
       PhotoEnregistree: nbPhoto > 0,
       Adresses,
       Contacts,
+      NbDocuments,
     };
   }
 

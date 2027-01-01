@@ -217,7 +217,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - Photos et documents hors de la base, dans `DOSSIER_FICHIERS` (`.env`, `backend/fichiers` par défaut, ignoré par Git) ;
   la base garde le chemin relatif (`photos/…`, `documents/…`), le nom sur disque est généré. **Non chiffrés sur le disque.**
 - Le fichier est écrit avant la base et effacé après elle : en cas de panne, il peut rester un fichier en trop, jamais l'inverse.
-- `Documents.Extension` garde le point (`.pdf`), `RefTable` le numéro de table 4D (37 = Interactions).
+- `Documents.Extension` garde le point (`.pdf`), `RefTable` le numéro de table 4D (37 = Interactions, 12 = Membres : documents de la fiche).
 
 ## Module Membres (fait, `src/membres`)
 - Routes : `GET /membres` (`filtre` = `tous`, `membres`, `entreprises`, `anciens`, `inactifs` ; `recherche` dans nom, prénom,
@@ -250,6 +250,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   (4D fait une vignette de 130 × 115). Image par défaut à afficher par l'interface (`PhotoEnregistree` faux).
 - **Pièces jointes** : `GET`, `POST .../interactions/:idInteraction/documents`, `GET`, `DELETE .../documents/:idDocument` ;
   20 Mo au plus, toujours téléchargées. Même nom : 409, sauf `?remplacer=true`. Envoi multipart, champ « fichier ».
+- **Documents de la fiche** (01/01/2027, voir « Évolutions ») : `GET`, `POST /membres/:id/documents`, `GET`, `DELETE .../documents/:idDocument`, `GET /membres/:id/documents-interactions`.
 - **Suppression** : `DELETE /membres/:id` (204), sans retour en arrière ; la confirmation est à faire par l'interface.
   **Refusée (409)** si : le PDF d'une facture ou d'un devis émis manque (`Documents`, hors « …_imp »), un brouillon de
   facture a un règlement, ou des personnes sont rattachées (facturation ou famille). Émis = `Statut` ≥ 2 (et `IDFacture`
@@ -1121,6 +1122,21 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   Station pourrait avoir le même défaut). Compte rendu d'une tâche DSM : non visible par défaut (réglage d'enregistrement des résultats du Planificateur
   à activer, libellés français à confirmer ; ou e-mail : case « Envoyer les détails d'exécution par e-mail » **et décocher l'option d'envoi seulement
   en cas de fin anormale**, sinon rien n'arrive quand tout va bien : constaté par l'utilisateur) ; plus simple : lancer le script par SSH.
+- **Onglet Documents de la fiche** (01/01/2027, demande de l'utilisateur : point central de documentation d'un prospect ; décisions : **prospects**, réglage
+  pour les membres, **nom seul** (pas de date ni de description : aucune migration), **tous types**) : `documents-fiche.service.ts` ; table `Documents`, `RefTable` 12
+  (`TABLE_MEMBRES`, `membres.regles.ts` ; documents 4D de même numéro repris tels quels), `RefUUID` = fiche. Mêmes règles que les pièces jointes des interactions
+  (20 Mo, toujours téléchargés, même nom : 409 sauf `?remplacer=true`) ; écritures sous `@Verrouillee('Membres')`, ajout sous verrou de la ligne du membre (non supprimé).
+  `GET /membres/:id/documents-interactions` : interactions qui ont des pièces jointes (récente d'abord), rappel en lecture. Fiche : `NbDocuments`. Suppression du membre :
+  documents de la fiche effacés avec les autres (`RefUUID` = membre ajouté). Option `DocumentsMembres` (faux ; `PUT /parametres/options` : **absente = inchangée**).
+  Écran : onglet **Documents** (`membre/OngletDocuments.tsx`) si prospect, ou option, ou `NbDocuments` > 0 (un prospect devenu membre garde ses documents visibles) ;
+  composant commun `membre/Documents.tsx` (sorti de `Suivi.tsx`) ; interrupteur dans Paramètres, Options. Guide : Membres (« L'onglet Documents »), Paramètres (Options) ;
+  copie d'écran `parametres-options.png` à refaire (nouvel interrupteur). Tests : `test/membres.e2e-spec.ts`, `test/parametres.e2e-spec.ts` ; parcours `general.mjs`.
+  **Non publié.**
+- **Confirmation avant toute suppression** (01/01/2027, demande de l'utilisateur) : relevé de l'interface ; toutes les suppressions et tous les retraits
+  enregistrés avaient déjà une confirmation (`Popconfirm`, `modal.confirm`, ou fenêtre avec motif pour la caisse, les dons et les règlements), sauf **« Retirer du groupe »**
+  (`membre/Groupes.tsx`). Ajoutée là, et aussi sur les retraits faits dans un formulaire pas encore enregistré : ligne d'une facture ou d'un devis (`LignesFacture.tsx`),
+  taux de TVA (`parametres/Facturation.tsx`). Seul « Enlever » (fichier choisi mais pas encore envoyé, nouveau mouvement de caisse) reste sans confirmation : rien n'est effacé.
+  **Toute nouvelle suppression doit être confirmée.** Parcours `factures.mjs`, `general.mjs`, `groupes.mjs` adaptés (clic de confirmation). **Non publié.**
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau

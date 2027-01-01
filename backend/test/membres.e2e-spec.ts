@@ -1453,6 +1453,102 @@ describe('Membres (e2e)', () => {
       expect(await prisma.documents.count()).toBe(0);
     });
 
+    it('range des documents dans la fiche et rappelle ceux des interactions', async () => {
+      const { PK_UUID } = await creer({ Nom: 'A', EstUnProspect: true });
+      const chemin = `/membres/${PK_UUID}/documents`;
+      expect((await get(`/membres/${PK_UUID}`)).body.NbDocuments).toBe(0);
+
+      const { body: doc } = await envoyer(
+        'post',
+        chemin,
+        Buffer.from('contrat'),
+        'contrat été.docx',
+      ).expect(201);
+      expect(doc).toMatchObject({ Nom: 'contrat été', Extension: '.docx' });
+      const recu = await get(`${chemin}/${doc.PK_UUID}`).expect(200);
+      expect(recu.headers['content-type']).toBe('application/octet-stream');
+      expect(recu.headers['content-disposition']).toBe(
+        "attachment; filename*=UTF-8''contrat%20%C3%A9t%C3%A9.docx",
+      );
+      expect(recu.body.toString()).toBe('contrat');
+
+      await envoyer(
+        'post',
+        chemin,
+        Buffer.from('v2'),
+        'contrat été.docx',
+      ).expect(409);
+      await envoyer(
+        'post',
+        `${chemin}?remplacer=true`,
+        Buffer.from('v2'),
+        'contrat été.docx',
+      ).expect(201);
+      await envoyer('post', chemin, Buffer.alloc(0), 'vide.txt').expect(400);
+      await envoyer('post', chemin, Buffer.from('b'), 'brochure.pdf').expect(
+        201,
+      );
+      expect(await nbFichiers()).toBe(2);
+      const liste = (await get(chemin).expect(200)).body;
+      expect(liste.map((d: { Nom: string }) => d.Nom)).toEqual([
+        'brochure',
+        'contrat été',
+      ]);
+      expect((await get(`/membres/${PK_UUID}`)).body.NbDocuments).toBe(2);
+
+      // Pièce jointe d'une interaction : rappelée à part, pas dans les documents de la fiche
+      const { body: inter } = await post(`/membres/${PK_UUID}/interactions`, {
+        Quand: '2024-01-01',
+        Nature: 'Rendez-vous',
+        Sujet: 'S',
+        Commentaire: '',
+      }).expect(201);
+      await post(`/membres/${PK_UUID}/interactions`, {
+        Quand: '2024-02-01',
+        Nature: '',
+        Sujet: 'Sans pièce',
+        Commentaire: '',
+      }).expect(201);
+      await envoyer(
+        'post',
+        `/membres/${PK_UUID}/interactions/${inter.PK_UUID}/documents`,
+        png,
+        'plan.png',
+      ).expect(201);
+      expect((await get(chemin)).body).toHaveLength(2);
+      expect(
+        (await get(`/membres/${PK_UUID}/documents-interactions`).expect(200))
+          .body,
+      ).toEqual([
+        {
+          PK_UUID: inter.PK_UUID,
+          Quand: '2024-01-01',
+          Nature: 'Rendez-vous',
+          Sujet: 'S',
+          Documents: [
+            expect.objectContaining({ Nom: 'plan', Extension: '.png' }),
+          ],
+        },
+      ]);
+
+      // Un document d'une autre fiche, ou d'une interaction, n'est pas atteint par cette route
+      const autre = await creer({ Nom: 'B' });
+      await get(
+        `/membres/${autre.PK_UUID}/documents/${liste[0].PK_UUID}`,
+      ).expect(404);
+      const joint = await prisma.documents.findFirstOrThrow({
+        where: { RefUUID: inter.PK_UUID },
+      });
+      await supprimer(`${chemin}/${joint.PK_UUID}`).expect(404);
+
+      await supprimer(`${chemin}/${liste[0].PK_UUID}`).expect(204);
+      expect(await nbFichiers()).toBe(2);
+      await supprimer(`/membres/${PK_UUID}`).expect(204);
+      expect(await nbFichiers()).toBe(0);
+      expect(await prisma.documents.count()).toBe(0);
+      await get(chemin).expect(404);
+    });
+
     it('efface photo et pièces jointes avec le membre', async () => {
       const { PK_UUID } = await creer({ Nom: 'A' });
       await envoyer('put', `/membres/${PK_UUID}/photo`, png, 'a.png').expect(

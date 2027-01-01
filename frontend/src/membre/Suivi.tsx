@@ -10,13 +10,13 @@ import {
   Popconfirm,
   Spin,
   Typography,
-  Upload,
 } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { ICONES } from '../icones';
-import { appeler, envoyerFichier, ErreurApi, messageErreur } from '../api';
+import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
-import type { DocumentJoint, Interaction } from '../types';
+import type { Interaction } from '../types';
+import { Documents } from './Documents';
 import { FenetreSaisie } from './FenetreSaisie';
 
 /** Échanges avec le membre, et leurs pièces jointes. */
@@ -143,92 +143,6 @@ export function Suivi({ idMembre }: { idMembre: string }) {
           </Form.Item>
         </FenetreSaisie>
       )}
-    </Flex>
-  );
-}
-
-function Documents({ chemin }: { chemin: string }) {
-  const { message, modal } = App.useApp();
-  const [documents, setDocuments] = useState<DocumentJoint[]>([]);
-  const [envoi, setEnvoi] = useState(false);
-
-  const charger = useCallback(async () => {
-    setDocuments(await appeler<DocumentJoint[]>('GET', chemin));
-  }, [chemin]);
-
-  useEffect(() => {
-    charger().catch((e: unknown) => message.error(messageErreur(e)));
-  }, [charger, message]);
-
-  const ajouter = async (fichier: File, remplacer = false) => {
-    setEnvoi(true);
-
-    try {
-      await envoyerFichier(
-        'POST',
-        remplacer ? `${chemin}?remplacer=true` : chemin,
-        fichier,
-      );
-      await charger();
-    } catch (e) {
-      if (e instanceof ErreurApi && e.statut === 409 && !remplacer) {
-        modal.confirm({
-          title: e.message,
-          content: 'Voulez-vous le remplacer ?',
-          okText: 'Remplacer',
-          onOk: () => ajouter(fichier, true),
-        });
-      } else {
-        message.error(messageErreur(e));
-      }
-    }
-
-    setEnvoi(false);
-  };
-  const supprimer = async (id: string) => {
-    try {
-      await appeler('DELETE', `${chemin}/${id}`);
-      await charger();
-    } catch (e) {
-      message.error(messageErreur(e));
-    }
-  };
-
-  return (
-    <Flex vertical align="start">
-      {documents.map((d) => (
-        <Flex key={d.PK_UUID} align="center" gap={8}>
-          <a href={`/api${chemin}/${d.PK_UUID}`} download>
-            {d.Nom + d.Extension}
-          </a>
-          <Popconfirm
-            title="Supprimer ce document ?"
-            okText="Supprimer"
-            onConfirm={() => supprimer(d.PK_UUID)}
-          >
-            <Button
-              icon={ICONES.supprimer}
-              type="link"
-              size="small"
-              danger
-              aria-label={`Supprimer ${d.Nom}${d.Extension}`}
-            >
-              Supprimer
-            </Button>
-          </Popconfirm>
-        </Flex>
-      ))}
-      <Upload
-        showUploadList={false}
-        beforeUpload={(fichier) => {
-          void ajouter(fichier);
-          return false;
-        }}
-      >
-        <Button icon={ICONES.joindre} size="small" loading={envoi}>
-          Joindre un document
-        </Button>
-      </Upload>
     </Flex>
   );
 }

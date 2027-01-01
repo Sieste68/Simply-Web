@@ -20,6 +20,7 @@ import { Identite } from './Identite';
 import { OngletActivites } from './OngletActivites';
 import { OngletBureau } from './OngletBureau';
 import { OngletDevis } from './OngletDevis';
+import { OngletDocuments } from './OngletDocuments';
 import { OngletFactures } from './OngletFactures';
 import { OngletRib } from './OngletRib';
 import { Photo } from './Photo';
@@ -244,6 +245,19 @@ export function FenetreMembre({
                 icon: ICONES.suivi,
                 children: <Suivi idMembre={membre.PK_UUID} />,
               },
+              // Prospects toujours ; membres selon l'option, ou s'ils ont déjà des documents
+              ...(membre.EstUnProspect ||
+              options?.DocumentsMembres ||
+              membre.NbDocuments > 0
+                ? [
+                    {
+                      key: 'documents',
+                      label: 'Documents',
+                      icon: ICONES.documents,
+                      children: <OngletDocuments idMembre={membre.PK_UUID} />,
+                    },
+                  ]
+                : []),
               {
                 key: 'rib',
                 label: 'RIB',

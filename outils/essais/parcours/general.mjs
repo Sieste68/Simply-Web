@@ -227,6 +227,8 @@ try {
     const recu = await attente;
     assert.equal(recu.suggestedFilename().normalize('NFC'), 'reçu été.txt');
     await vue('11-suivi');
+    // Membre, option non activée, aucun document : pas d'onglet Documents
+    assert.equal(await page.getByRole('tab', { name: 'Documents' }).count(), 0);
     await fermer();
     await page.getByRole('cell', { name: 'marc@exemple.fr' }).waitFor();
   });
@@ -245,6 +247,21 @@ try {
     await page.keyboard.press('Escape');
     await bouton('Créer la fiche').click();
     await page.getByRole('tab', { name: 'Coordonnées' }).waitFor();
+    // Prospect : onglet Documents, document propre à la fiche, même nom à remplacer
+    await onglet('Documents');
+    // Pas le premier champ de fichier de la fenêtre : c'est celui de la photo
+    const docFiche = page.locator('.ant-drawer .ant-upload').filter({ hasText: 'Joindre un document' }).locator('input[type=file]');
+    const contrat = { name: 'contrat été.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('v1') };
+    await docFiche.setInputFiles(contrat);
+    await page.getByRole('link', { name: 'contrat été.docx' }).waitFor();
+    await docFiche.setInputFiles({ ...contrat, buffer: Buffer.from('v2') });
+    await bouton('Remplacer').last().click();
+    await page.getByText('Voulez-vous le remplacer ?').waitFor({ state: 'hidden' });
+    const attenteContrat = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'contrat été.docx' }).click();
+    assert.equal((await attenteContrat).suggestedFilename().normalize('NFC'), 'contrat été.docx');
+    assert.equal(await page.getByRole('link', { name: 'contrat été.docx' }).count(), 1);
+    await vue('11b-documents-prospect');
     await fermer();
     // Second prospect payé par le premier
     await bouton('Nouvelle fiche').click();
@@ -469,6 +486,7 @@ try {
     await champ('Taux de TVA 1').fill('');
     await page.getByText('Indiquez un taux').waitFor();
     await bouton('Retirer le taux 1').click();
+    await page.locator('.ant-popconfirm:visible').getByRole('button', { name: 'Retirer' }).click();
     await champ("Taux par défaut d'une nouvelle activité").click();
     await page.locator('.ant-select-item-option', { hasText: /^8,5\s%$/ }).click();
     await page.getByText('une nouvelle activité prend 0 %').waitFor();

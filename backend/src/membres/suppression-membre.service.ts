@@ -103,8 +103,9 @@ export class SuppressionMembreService {
       await tx.interactions.deleteMany(duMembre);
       const lies = {
         where: {
+          // Documents de la fiche (RefUUID = membre), des brouillons et des interactions
           RefUUID: {
-            in: [...idsBrouillons, ...interactions.map((i) => i.PK_UUID)],
+            in: [id, ...idsBrouillons, ...interactions.map((i) => i.PK_UUID)],
           },
         },
       };

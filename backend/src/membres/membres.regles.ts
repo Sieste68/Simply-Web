@@ -124,3 +124,6 @@ export function aujourdhui(): string {
     .map((n) => String(n).padStart(2, '0'))
     .join('-');
 }
+
+/** Numéro de la table Membres dans 4D (`Documents.RefTable`) : documents de la fiche, `RefUUID` = membre. */
+export const TABLE_MEMBRES = 12;

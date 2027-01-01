@@ -1,0 +1,73 @@
+import { App, Divider, Flex, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { appeler, messageErreur } from '../api';
+import { dateFr } from '../dates';
+import type { InteractionAvecDocuments } from '../types';
+import { Documents } from './Documents';
+
+/**
+ * Point central de documentation de la fiche : ses propres documents (ajout, téléchargement, suppression),
+ * puis le rappel des pièces jointes de ses interactions, à gérer dans l'onglet Suivi contact.
+ */
+export function OngletDocuments({ idMembre }: { idMembre: string }) {
+  const { message } = App.useApp();
+  const [interactions, setInteractions] = useState<InteractionAvecDocuments[]>(
+    [],
+  );
+  const chemin = `/membres/${idMembre}`;
+
+  useEffect(() => {
+    const annulation = new AbortController();
+    appeler<InteractionAvecDocuments[]>(
+      'GET',
+      `${chemin}/documents-interactions`,
+      undefined,
+      annulation.signal,
+    )
+      .then(setInteractions)
+      .catch((e: unknown) => {
+        if (!annulation.signal.aborted) {
+          message.error(messageErreur(e));
+        }
+      });
+    return () => annulation.abort();
+  }, [chemin, message]);
+
+  return (
+    <Flex vertical gap={12}>
+      <Typography.Text type="secondary">
+        Documents propres à cette fiche (tous types, 20 Mo au plus chacun),
+        toujours téléchargés.
+      </Typography.Text>
+      <Documents chemin={`${chemin}/documents`} />
+      {interactions.length > 0 && (
+        <>
+          <Divider titlePlacement="start" plain>
+            Pièces jointes des interactions
+          </Divider>
+          <Typography.Text type="secondary">
+            Rappel : elles se gèrent dans l’onglet Suivi contact.
+          </Typography.Text>
+          {interactions.map((i) => (
+            <Flex key={i.PK_UUID} vertical align="start">
+              <Typography.Text strong>
+                {[dateFr(i.Quand), i.Nature, i.Sujet]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Typography.Text>
+              {i.Documents.map((d) => (
+                <a
+                  key={d.PK_UUID}
+                  href={`/api${chemin}/interactions/${i.PK_UUID}/documents/${d.PK_UUID}`}
+                  download
+                >
+                  {d.Nom + d.Extension}
+                </a>
+              ))}
+            </Flex>
+          ))}
+        </>
+      )}
+    </Flex>
+  );
+}

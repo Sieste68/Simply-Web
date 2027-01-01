@@ -218,6 +218,11 @@ export class ModifierOptionsDto {
   @Min(1)
   @Max(3650)
   PostItDelaiJours: number;
+
+  /** Onglet Documents aussi sur les fiches des membres (toujours sur celles des prospects). Absent : inchangé. */
+  @IsOptional()
+  @IsBoolean()
+  DocumentsMembres?: boolean;
 }
 
 /** Textes libres, retours à la ligne gardés ; vides : rien n'est ajouté. */

@@ -147,7 +147,21 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 | **Factures** | Les factures de la personne qui paie, avec le total en bas. |
 | **Bureau** | Les mandats où le membre a eu une fonction (si le module Bureau est activé). |
 | **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus). |
+| **Documents** | Point central de documentation de la fiche (voir ci-dessous). Toujours sur la fiche d'un prospect ; sur celle d'un membre, si l'option est activée ou si la fiche a déjà des documents. |
 | **RIB** | Banque, IBAN et BIC, gardés **chiffrés**. Un seul RIB par fiche. |
+
+### L'onglet Documents
+
+Il range les documents propres à la fiche : contrat, brochure, proposition, plan… **Joindre un document** accepte
+tous les types de fichiers, 20 Mo au plus chacun. Un clic sur son nom le **télécharge** (il ne s'ouvre jamais dans
+Simply Asso Web). Un document du même nom n'est remplacé qu'après confirmation. Comme le reste de la fiche, l'onglet
+ne se modifie pas pendant qu'un autre utilisateur a la fiche ouverte.
+
+En dessous, **Pièces jointes des interactions** rappelle, pour les retrouver au même endroit, les documents joints aux
+échanges de l'onglet **Suivi contact** ; ils se gèrent dans cet onglet.
+
+Quand un prospect devient membre, ses documents restent. L'onglet est présent sur la fiche d'un membre si l'option
+**Documents dans la fiche des membres** est activée (Paramètres, Options), ou si la fiche a déjà des documents.
 
 ## Supprimer une fiche
 

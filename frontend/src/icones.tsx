@@ -42,6 +42,7 @@ export const ICONES = {
   imprimer: <Icones.PrinterOutlined aria-hidden />,
   inverser: <Icones.UndoOutlined aria-hidden />,
   joindre: <Icones.PaperClipOutlined aria-hidden />,
+  documents: <Icones.FolderOpenOutlined aria-hidden />,
   masquer: <Icones.EyeInvisibleOutlined aria-hidden />,
   membres: <Icones.TeamOutlined aria-hidden />,
   menu: <Icones.MenuOutlined aria-hidden />,

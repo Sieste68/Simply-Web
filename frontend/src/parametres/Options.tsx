@@ -43,6 +43,11 @@ export function Options() {
             />
           </Form.Item>
           <Interrupteur name="BureauActif" label="Gestion du bureau" />
+          <Interrupteur
+            name="DocumentsMembres"
+            label="Documents dans la fiche des membres"
+            extra="L'onglet Documents est toujours présent sur la fiche d'un prospect. Activé : aussi sur celle d'un membre. Une fiche qui a déjà des documents garde son onglet."
+          />
           <Interrupteur name="DonActif" label="Gestion des dons" />
           <Interrupteur
             name="DonSansCaisse"
