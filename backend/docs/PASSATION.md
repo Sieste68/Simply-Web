@@ -1130,13 +1130,17 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   documents de la fiche effacés avec les autres (`RefUUID` = membre ajouté). Option `DocumentsMembres` (faux ; `PUT /parametres/options` : **absente = inchangée**).
   Écran : onglet **Documents** (`membre/OngletDocuments.tsx`) si prospect, ou option, ou `NbDocuments` > 0 (un prospect devenu membre garde ses documents visibles) ;
   composant commun `membre/Documents.tsx` (sorti de `Suivi.tsx`) ; interrupteur dans Paramètres, Options. Guide : Membres (« L'onglet Documents »), Paramètres (Options) ;
-  copie d'écran `parametres-options.png` à refaire (nouvel interrupteur). Tests : `test/membres.e2e-spec.ts`, `test/parametres.e2e-spec.ts` ; parcours `general.mjs`.
+  copie d'écran `parametres-options.png` refaite (voir plus bas). Tests : `test/membres.e2e-spec.ts`, `test/parametres.e2e-spec.ts` ; parcours `general.mjs`.
   Publié en **0.9.22** (01/01/2027).
 - **Confirmation avant toute suppression** (01/01/2027, demande de l'utilisateur) : relevé de l'interface ; toutes les suppressions et tous les retraits
   enregistrés avaient déjà une confirmation (`Popconfirm`, `modal.confirm`, ou fenêtre avec motif pour la caisse, les dons et les règlements), sauf **« Retirer du groupe »**
   (`membre/Groupes.tsx`). Ajoutée là, et aussi sur les retraits faits dans un formulaire pas encore enregistré : ligne d'une facture ou d'un devis (`LignesFacture.tsx`),
   taux de TVA (`parametres/Facturation.tsx`). Seul « Enlever » (fichier choisi mais pas encore envoyé, nouveau mouvement de caisse) reste sans confirmation : rien n'est effacé.
   **Toute nouvelle suppression doit être confirmée.** Parcours `factures.mjs`, `general.mjs`, `groupes.mjs` adaptés (clic de confirmation). Publié en **0.9.22**.
+- **Copies d'écran du guide refaites** (01/01/2027, demande de l'utilisateur, commit `2fdc153d`) : `captures-guide.sh` sur la base fictive, 17 images changées sur 19
+  (Options avec « Documents dans la fiche des membres », boutons Colonnes, tri des en-têtes, colonne Téléphone / e-mail), relues : aucune donnée réelle. Certaines
+  montrent la date du jour (« Bonne année 2027 », post-it du 01/01/2027). Zip 0.9.22 refait avec elles (17 images : `parametres-options.png` est dans un passage
+  réservé aux administrateurs, absent du site public).
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
@@ -1182,7 +1186,7 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
    **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.22 (étiquette `v0.9.22` poussée ; onglet Documents, confirmations, écran Version « Construire » ; **à essayer par l'utilisateur** avec le script sur son Synology : « Téléchargé : 0.9.22 », environ 4 Mo, puis Construire, Container Manager garde la main), zip du site
-   `dist/guide-simply-asso-web-0.9.22.zip` (15 pages, avec les scripts de mise à jour) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   `dist/guide-simply-asso-web-0.9.22.zip` (15 pages, avec les scripts de mise à jour et les copies d'écran du 01/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
