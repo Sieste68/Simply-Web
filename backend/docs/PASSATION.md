@@ -1142,6 +1142,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   (Options avec « Documents dans la fiche des membres », boutons Colonnes, tri des en-têtes, colonne Téléphone / e-mail), relues : aucune donnée réelle. Certaines
   montrent la date du jour (« Bonne année 2027 », post-it du 01/01/2027). Zip 0.9.22 refait avec elles (17 images : `parametres-options.png` est dans un passage
   réservé aux administrateurs, absent du site public).
+- **Glisser-déposer dans l'onglet Documents** (01/01/2027, signalé par l'utilisateur : seul le bouton marchait ; commit `cb2fac9e`) : `Documents.tsx` prend `zone` ;
+  l'onglet Documents utilise la zone commune `caisse/ZoneJustificatif.tsx` (`multiple`, `tousTypes` ; bouton « Choisir des fichiers », lâcher hors zone sans effet),
+  envoi un à un, remplacement demandé par fichier. Cartes du Suivi contact : petit bouton « Joindre un document » gardé (décision de ma part, à revoir si demandé).
+  Guide (Membres, « L'onglet Documents ») ; parcours `general.mjs` (deux fichiers lâchés). **Non publié** (partira en 0.9.23).
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
@@ -1186,7 +1190,7 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.22 (étiquette `v0.9.22` poussée ; onglet Documents, confirmations, écran Version « Construire » ; installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
+   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.22 (glisser-déposer de l'onglet Documents commité après, non publié ; étiquette `v0.9.22` poussée ; onglet Documents, confirmations, écran Version « Construire » ; installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
    `dist/guide-simply-asso-web-0.9.22.zip` (15 pages, avec les scripts de mise à jour et les copies d'écran du 01/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
