@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 01/01/2027, version publiée 0.9.20)
+# Simply Asso Web — passation (état au 01/01/2027, version publiée 0.9.21)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1026,7 +1026,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
-## Évolutions du 30/12/2026 au 01/01/2027 (0.9.12 à 0.9.20, demandes de l'utilisateur)
+## Évolutions du 30/12/2026 au 01/01/2027 (0.9.12 à 0.9.21, demandes de l'utilisateur)
 - **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
   `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
 - **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
@@ -1101,7 +1101,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   (`FICHIERS_SITE` de `construire.mjs`) et consignes de Paramètres, Version mis à jour.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
-- **Après la 0.9.20, non publié** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
+- **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
   composant `frontend/src/BarreFiltres.tsx` (`Segmented` dans un cadre qui défile), aussi utilisé par les membres (leur barre défilait déjà : pas de défaut, seulement
   harmonisé). Dons : le tableau n'avait pas de `scroll` et élargissait la page de 372 px ; `scroll={{ x: 'max-content' }}` ajouté. Activités, factures, caisse, bureau
   mesurés sans débordement. Parcours `devis.mjs` et `general.mjs` (« connexion sur petit écran ») contrôlent désormais ces débordements.
@@ -1112,7 +1112,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.20 le 01/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.21 le 01/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1122,8 +1122,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main) ; corrections téléphone (devis, dons) commitées mais **pas encore publiées** ; dernière image 0.9.20 (étiquette `v0.9.20` poussée), zip du site
-   `dist/guide-simply-asso-web-0.9.20.zip` (15 pages, avec les scripts de mise à jour) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.21 (étiquette `v0.9.21` poussée ; première mise à jour depuis le nouvel ordre du `Dockerfile` : environ 4 Mo attendus depuis la 0.9.20, **à confirmer** avec le script de mise à jour que l'utilisateur va essayer), zip du site
+   `dist/guide-simply-asso-web-0.9.21.zip` (15 pages, avec les scripts de mise à jour) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
