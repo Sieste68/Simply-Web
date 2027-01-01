@@ -1080,8 +1080,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   cause non lue). **Feuille d'émargement** : hors du grisé du verrou (`ConfigProvider componentDisabled={false}`), impression seule.
   Parcours révélés par la correction des outils : `acompte` (fermer la facture et attendre `/api/verrous/liberation` avant l'émission par l'API), `chorus` (prospect :
   « Payeur », plus d'« Associé à ») ; `reprise` demande `EXPORT_REPRISE` (non relancé). **Tests datés** : depuis le 01/01/2027, graphique des membres (saisons jusqu'à
-  l'année en cours) et clé des sceaux (mouvement de caisse daté du jour, jamais futur) rendus indépendants de l'année. **Tous les parcours n'ont pas été relancés depuis
-  le changement d'année** (dernier passage complet le 31/12/2026 au soir).
+  l'année en cours) et clé des sceaux (mouvement de caisse daté du jour, jamais futur) rendus indépendants de l'année. **Tous les parcours relancés le 01/01/2027** (33 ; `reprise`
+  exclu, faute d'export) : 30 passaient, `caisse`, `dons` et `dons-31-envois` échouaient sur des dates fixes en 2026 (dons hors de l'année proposée par « Reçus
+  annuels », « L'année dernière » plus vide, années et saisons des graphiques) ; corrigés (commit `278f577d` : dates du jour, années et saisons calculées). **Un parcours
+  ou un test qui crée des données datées doit partir de la date du jour** (jamais de date future : refusée), pas d'une année écrite en dur.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - Défaut connu, non corrigé : la liste des devis déborde de 45 px sur un écran de 390 px.
