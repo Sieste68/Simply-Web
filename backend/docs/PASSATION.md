@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 01/01/2027, version publiée 0.9.19)
+# Simply Asso Web — passation (état au 01/01/2027, version publiée 0.9.20)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1026,7 +1026,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
-## Évolutions du 30/12/2026 au 01/01/2027 (0.9.12 à 0.9.19, demandes de l'utilisateur)
+## Évolutions du 30/12/2026 au 01/01/2027 (0.9.12 à 0.9.20, demandes de l'utilisateur)
 - **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
   `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
 - **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
@@ -1084,6 +1084,21 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   exclu, faute d'export) : 30 passaient, `caisse`, `dons` et `dons-31-envois` échouaient sur des dates fixes en 2026 (dons hors de l'année proposée par « Reçus
   annuels », « L'année dernière » plus vide, années et saisons des graphiques) ; corrigés (commit `278f577d` : dates du jour, années et saisons calculées). **Un parcours
   ou un test qui crée des données datées doit partir de la date du jour** (jamais de date future : refusée), pas d'une année écrite en dur.
+- **0.9.20** (01/01/2027) : **image**, bibliothèques du serveur préparées dans une étape à part (`dependances` du `Dockerfile` : `npm ci --omit=dev` puis
+  `alleger.mjs`, d'après `package.json` et `package-lock.json` seuls), `ARG VERSION` déclaré **après** leur copie. Avant, `npm prune` et `alleger.mjs` tournaient
+  après la copie du code : la couche `node_modules` (72 Mo compressés) changeait à chaque version (0.9.15 → 0.9.19 : 4 couches communes sur 14). Désormais 11 sur 14
+  identiques entre deux versions ; une mise à jour ne télécharge plus qu'environ 4 Mo (code, interface, guide), sauf changement de bibliothèque ou cache de
+  construction vidé. La 0.9.20 elle-même retélécharge encore les 72 Mo une fois. Taille totale : **159 Mo compressés** (registre) ; Debian 29, Node 55,
+  bibliothèques 72. **Alpine évalué** (image d'essai hors du dépôt, installée et essayée : migrations, argon2, PDF, sauvegarde, fuseau) : 17 Mo de gagnés
+  seulement, `setpriv` et `tzdata` à ajouter, autre libc sur les NAS : **non retenu** (décision de l'utilisateur).
+  **Scripts de mise à jour** (demande de l'utilisateur) : `installation/mettre-a-jour.sh` (Synology en tâche planifiée DSM sans horaire lancée par
+  « Exécuter », QNAP par SSH, Mac, Linux ; réglages `DOSSIER`, `PROJET`, `VERSION_VOULUE`, `NETTOYER` en tête ou `--dossier`, `--projet`, `--version`,
+  `--nettoyer`) et `installation/windows/mettre-a-jour.bat` (double-clic ; `[version] [projet]`). Contrôle du dossier (fichier compose, `config`, `donnees`,
+  `sauvegardes` : dossier chiffré non ouvert = arrêt sans rien faire), `pull`, `up -d` (**jamais de `down`** ni de suppression), attente de l'état
+  `healthy` (5 min), version affichée. `.sh` essayé sur Docker Desktop (refus, installation 0.9.15, données saisies, mise à jour 0.9.19 données gardées, lancement
+  comme une tâche avec `docker-compose.yml`) ; **non essayé sur un vrai Synology ni QNAP** ; `.bat` **non essayé** (pas de Windows), fins de ligne CRLF
+  (`.gitattributes` : `*.bat text eol=crlf`). Guide d'installation (Synology : méthode recommandée, l'ancienne gardée « à la main »), fichiers du site
+  (`FICHIERS_SITE` de `construire.mjs`) et consignes de Paramètres, Version mis à jour.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - Défaut connu, non corrigé : la liste des devis déborde de 45 px sur un écran de 390 px.
@@ -1094,7 +1109,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.19 le 01/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.20 le 01/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1104,8 +1119,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.19 (étiquette `v0.9.19` poussée), zip du site
-   `dist/guide-simply-asso-web-0.9.19.zip` (15 pages) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.20 (étiquette `v0.9.20` poussée), zip du site
+   `dist/guide-simply-asso-web-0.9.20.zip` (15 pages, avec les scripts de mise à jour) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
