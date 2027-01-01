@@ -152,8 +152,9 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 
 ### L'onglet Documents
 
-Il range les documents propres à la fiche : contrat, brochure, proposition, plan… **Joindre un document** accepte
-tous les types de fichiers, 20 Mo au plus chacun. Un clic sur son nom le **télécharge** (il ne s'ouvre jamais dans
+Il range les documents propres à la fiche : contrat, brochure, proposition, plan… Glissez un ou plusieurs fichiers
+dans la zone en pointillés, ou cliquez sur **Choisir des fichiers**. Tous les types de fichiers sont acceptés,
+20 Mo au plus chacun. Un clic sur son nom le **télécharge** (il ne s'ouvre jamais dans
 Simply Asso Web). Un document du même nom n'est remplacé qu'après confirmation. Comme le reste de la fiche, l'onglet
 ne se modifie pas pendant qu'un autre utilisateur a la fiche ouverte.
 

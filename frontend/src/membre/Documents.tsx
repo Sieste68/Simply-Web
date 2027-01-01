@@ -1,19 +1,23 @@
 import { App, Button, Flex, Popconfirm, Upload } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { appeler, envoyerFichier, ErreurApi, messageErreur } from '../api';
+import { ZoneJustificatif } from '../caisse/ZoneJustificatif';
 import { ICONES } from '../icones';
 import type { DocumentJoint } from '../types';
 
 /**
  * Documents rangés sous `chemin` (liste, ajout, téléchargement, suppression) : pièces jointes d'une interaction,
  * documents de la fiche. Toujours téléchargés, jamais ouverts dans l'application. `surChangement` : après un ajout ou une suppression.
+ * `zone` : zone où glisser un ou plusieurs fichiers, avec le bouton (onglet Documents) ; sinon, petit bouton seul (carte d'une interaction).
  */
 export function Documents({
   chemin,
   surChangement,
+  zone = false,
 }: {
   chemin: string;
   surChangement?: () => void;
+  zone?: boolean;
 }) {
   const { message, modal } = App.useApp();
   const [documents, setDocuments] = useState<DocumentJoint[]>([]);
@@ -87,17 +91,33 @@ export function Documents({
           </Popconfirm>
         </Flex>
       ))}
-      <Upload
-        showUploadList={false}
-        beforeUpload={(fichier) => {
-          void ajouter(fichier);
-          return false;
-        }}
-      >
-        <Button icon={ICONES.joindre} size="small" loading={envoi}>
-          Joindre un document
-        </Button>
-      </Upload>
+      {zone ? (
+        <div style={{ alignSelf: 'stretch' }}>
+          <ZoneJustificatif
+            multiple
+            tousTypes
+            envoi={envoi}
+            surFichiers={(fichiers) =>
+              void (async () => {
+                // Un à la fois : un même nom demande s'il faut remplacer, fichier par fichier
+                for (const fichier of fichiers) await ajouter(fichier);
+              })()
+            }
+          />
+        </div>
+      ) : (
+        <Upload
+          showUploadList={false}
+          beforeUpload={(fichier) => {
+            void ajouter(fichier);
+            return false;
+          }}
+        >
+          <Button icon={ICONES.joindre} size="small" loading={envoi}>
+            Joindre un document
+          </Button>
+        </Upload>
+      )}
     </Flex>
   );
 }

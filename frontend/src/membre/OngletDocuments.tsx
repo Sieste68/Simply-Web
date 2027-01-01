@@ -36,10 +36,10 @@ export function OngletDocuments({ idMembre }: { idMembre: string }) {
   return (
     <Flex vertical gap={12}>
       <Typography.Text type="secondary">
-        Documents propres à cette fiche (tous types, 20 Mo au plus chacun),
+        Documents propres à cette fiche, à glisser dans la zone ou à choisir ;
         toujours téléchargés.
       </Typography.Text>
-      <Documents chemin={`${chemin}/documents`} />
+      <Documents chemin={`${chemin}/documents`} zone />
       {interactions.length > 0 && (
         <>
           <Divider titlePlacement="start" plain>

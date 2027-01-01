@@ -250,7 +250,7 @@ try {
     // Prospect : onglet Documents, document propre à la fiche, même nom à remplacer
     await onglet('Documents');
     // Pas le premier champ de fichier de la fenêtre : c'est celui de la photo
-    const docFiche = page.locator('.ant-drawer .ant-upload').filter({ hasText: 'Joindre un document' }).locator('input[type=file]');
+    const docFiche = page.locator('.ant-drawer .ant-upload-drag .ant-upload').filter({ hasText: 'Choisir des fichiers' }).locator('input[type=file]').last();
     const contrat = { name: 'contrat été.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('v1') };
     await docFiche.setInputFiles(contrat);
     await page.getByRole('link', { name: 'contrat été.docx' }).waitFor();
@@ -261,6 +261,14 @@ try {
     await page.getByRole('link', { name: 'contrat été.docx' }).click();
     assert.equal((await attenteContrat).suggestedFilename().normalize('NFC'), 'contrat été.docx');
     assert.equal(await page.getByRole('link', { name: 'contrat été.docx' }).count(), 1);
+    // Glisser-déposer de deux fichiers de tous types dans la zone
+    const lacherFiche = async (noms) => {
+      const dt = await page.evaluateHandle((n) => { const d = new DataTransfer(); for (const nom of n) d.items.add(new File(['x'], nom, { type: '' })); return d; }, noms);
+      for (const e of ['dragenter', 'dragover', 'drop']) await page.locator('.ant-drawer .ant-upload-drag .ant-upload-btn').dispatchEvent(e, { dataTransfer: dt });
+    };
+    await lacherFiche(['plan.dwg', 'tarifs.xlsx']);
+    await page.getByRole('link', { name: 'plan.dwg' }).waitFor();
+    await page.getByRole('link', { name: 'tarifs.xlsx' }).waitFor();
     await vue('11b-documents-prospect');
     await fermer();
     // Second prospect payé par le premier
