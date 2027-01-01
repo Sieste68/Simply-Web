@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 31/12/2026, version publiée 0.9.18)
+# Simply Asso Web — passation (état au 01/01/2027, version publiée 0.9.19)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1026,7 +1026,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
-## Évolutions du 30 et 31/12/2026 (0.9.12 à 0.9.18, demandes de l'utilisateur)
+## Évolutions du 30/12/2026 au 01/01/2027 (0.9.12 à 0.9.19, demandes de l'utilisateur)
 - **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
   `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
 - **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
@@ -1069,10 +1069,19 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   rien quand la liste est déjà dans cet ordre (Nom), le 2ᵉ inverse.
 - **0.9.17** (31/12/2026) : colonne **Factures non payées** des membres, **premier clic décroissant** (`sortDirections: ['descend', 'ascend']`), plus gros
   restes en tête ; fiches sans impayé en dernier dans les deux sens.
-  **Piège des parcours** : 28 scripts sur 41 attrapent l'erreur, affichent `ECHEC …` et finissent quand même par `parcours=0` : chercher `ECHEC` dans la sortie
-  (correction proposée, non décidée).
+  **Piège des parcours** (corrigé le 01/01/2027, commit `30966820`) : 28 scripts sur 41 attrapaient l'erreur, affichaient `ECHEC …` et finissaient quand même par
+  `parcours=0`. Désormais `process.exitCode = 1` dans ces scripts, et `lancer.sh` compte toute ligne commençant par `ECHEC` ou `ARRET` comme un échec.
 - **0.9.18** (31/12/2026) : **cases vides en dernier dans les deux sens** de tri, sur toutes les listes (`trierPar` lit le 3ᵉ argument `ordre` d'Ant Design,
   qui inverse sinon tout le résultat en décroissant, vides compris) ; l'option propre à « Factures non payées » est retirée. Guide (Démarrer) à jour.
+- **0.9.19** (01/01/2027) : **verrou repris à la réouverture** d'une fiche. Fiche fermée puis rouverte aussitôt : la libération (fermeture) pouvait effacer la ligne entre
+  la création sautée et le renouvellement de la reprise ; le serveur répondait « tenue », sans détenteur, et la fenêtre restait grisée. `VerrousService.prendre` refait
+  création et renouvellement une fois si personne ne tient la fiche (`verrous.service.spec.ts`, fausse base qui rejoue le croisement). C'était la cause des échecs
+  intermittents des parcours `bureau` (« Lignes vides » grisé) et `general` (croix d'effacement absente d'un champ grisé ; encore 1 échec sur 16 après la correction,
+  cause non lue). **Feuille d'émargement** : hors du grisé du verrou (`ConfigProvider componentDisabled={false}`), impression seule.
+  Parcours révélés par la correction des outils : `acompte` (fermer la facture et attendre `/api/verrous/liberation` avant l'émission par l'API), `chorus` (prospect :
+  « Payeur », plus d'« Associé à ») ; `reprise` demande `EXPORT_REPRISE` (non relancé). **Tests datés** : depuis le 01/01/2027, graphique des membres (saisons jusqu'à
+  l'année en cours) et clé des sceaux (mouvement de caisse daté du jour, jamais futur) rendus indépendants de l'année. **Tous les parcours n'ont pas été relancés depuis
+  le changement d'année** (dernier passage complet le 31/12/2026 au soir).
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - Défaut connu, non corrigé : la liste des devis déborde de 45 px sur un écran de 390 px.
@@ -1083,7 +1092,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.18 le 31/12/2026 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.19 le 01/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1093,8 +1102,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 31/12/2026) : tout est commité et poussé (main = origin/main), dernière image 0.9.18 (étiquette `v0.9.18` poussée), zip du site
-   `dist/guide-simply-asso-web-0.9.18.zip` (15 pages) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.19 (étiquette `v0.9.19` poussée), zip du site
+   `dist/guide-simply-asso-web-0.9.19.zip` (15 pages) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
