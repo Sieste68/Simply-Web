@@ -1096,9 +1096,18 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   `--nettoyer`) et `installation/windows/mettre-a-jour.bat` (double-clic ; `[version] [projet]`). Contrôle du dossier (fichier compose, `config`, `donnees`,
   `sauvegardes` : dossier chiffré non ouvert = arrêt sans rien faire), `pull`, `up -d` (**jamais de `down`** ni de suppression), attente de l'état
   `healthy` (5 min), version affichée. `.sh` essayé sur Docker Desktop (refus, installation 0.9.15, données saisies, mise à jour 0.9.19 données gardées, lancement
-  comme une tâche avec `docker-compose.yml`) ; **non essayé sur un vrai Synology ni QNAP** ; `.bat` **non essayé** (pas de Windows), fins de ligne CRLF
+  comme une tâche avec `docker-compose.yml`) ; **essayé sur le Synology de l'utilisateur** (tâche planifiée, 0.9.20 → 0.9.21, le 01/01/2027), non essayé sur QNAP ; `.bat` **non essayé** (pas de Windows), fins de ligne CRLF
   (`.gitattributes` : `*.bat text eol=crlf`). Guide d'installation (Synology : méthode recommandée, l'ancienne gardée « à la main »), fichiers du site
   (`FICHIERS_SITE` de `construire.mjs`) et consignes de Paramètres, Version mis à jour.
+- **Scripts de mise à jour, série en cours** (01/01/2027, commit `6c37d2ae`, demande de l'utilisateur ; pas de nouvelle image, zip 0.9.21 refait) :
+  sans version demandée, la série vient de la version installée (`SIMPLYASSO_VERSION` du conteneur `application`, même arrêté) et la dernière version
+  publiée du registre public (`ghcr.io/token` anonyme puis `/v2/sieste68/simply-asso-web/tags/list`, tri numérique x.y.z). Même série : `VERSION=<série>`.
+  Nouvelle série : confirmation (« Passer à la version x.y.z ? », `non` = mise à jour dans la série en cours) ; **tâche planifiée (pas de terminal) : arrêt
+  sans rien modifier**, relancer avec `--majeure` (ou réglage `MAJEURE="oui"`) ; série acceptée **écrite dans `.env`** (`VERSION=<série>`) après le `up -d`,
+  pour que Container Manager ne revienne pas à la série 0 en relançant le projet. Registre injoignable : série en cours. `--version` et une version précise
+  fixée dans `.env` (pas un simple numéro de série) sont respectés. `.sh` essayé sur une installation jetable (0.9.20 → 0.9.21 réelle ; série 1 simulée par
+  un faux `curl` : arrêt en tâche, `non`, `--majeure`) ; passage réel à une série 1 impossible à essayer (elle n'existe pas). `.bat` : registre et `.env` par
+  PowerShell (TLS 1.2 forcé), **non essayé** (pas de Windows).
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
