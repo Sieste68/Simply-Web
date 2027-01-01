@@ -1118,7 +1118,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   **Construire**, ou « Déjà à jour ». Nouvelle série : pas de `.env` (Container Manager ne le lit peut-être pas), consigne de remplacer `${VERSION:-0}` par
   `${VERSION:-1}` dans la configuration du projet de Container Manager (libellés exacts non vérifiés). Guide et écran Version : tâche, Exécuter, puis
   Construire. Essayé sur installation jetable en mode forcé, puis **sur le Synology de l'utilisateur** (01/01/2027, par SSH, 0.9.21 installée : Synology
-  reconnu, « 1/1 Téléchargement », « Déjà à jour », rien recréé). Reste à voir : une vraie nouvelle version (tâche puis Construire), QNAP (Container
+  reconnu, « 1/1 Téléchargement », « Déjà à jour », rien recréé) ; **mise à jour réelle 0.9.21 → 0.9.22 confirmée** par l'utilisateur (01/01/2027 : script,
+  puis Construire ; Container Manager garde la main, détails et arrêt fonctionnent ; taille du téléchargement non relevée). Reste à voir : QNAP (Container
   Station pourrait avoir le même défaut). Compte rendu d'une tâche DSM : non visible par défaut (réglage d'enregistrement des résultats du Planificateur
   à activer, libellés français à confirmer ; ou e-mail : case « Envoyer les détails d'exécution par e-mail » **et décocher l'option d'envoi seulement
   en cas de fin anormale**, sinon rien n'arrive quand tout va bien : constaté par l'utilisateur) ; plus simple : lancer le script par SSH.
@@ -1185,7 +1186,7 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.22 (étiquette `v0.9.22` poussée ; onglet Documents, confirmations, écran Version « Construire » ; **à essayer par l'utilisateur** avec le script sur son Synology : « Téléchargé : 0.9.22 », environ 4 Mo, puis Construire, Container Manager garde la main), zip du site
+   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.22 (étiquette `v0.9.22` poussée ; onglet Documents, confirmations, écran Version « Construire » ; installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
    `dist/guide-simply-asso-web-0.9.22.zip` (15 pages, avec les scripts de mise à jour et les copies d'écran du 01/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
