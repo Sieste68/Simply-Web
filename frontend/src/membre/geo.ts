@@ -13,6 +13,8 @@ let prochaine = 0;
 export interface Position {
   lat: number;
   lon: number;
+  /** Adresse exacte introuvable : position du code postal et de la ville, ou de la ville seule. */
+  approchee?: 'code postal' | 'ville';
 }
 
 export interface Proposition {
@@ -130,12 +132,34 @@ export async function localiser(
       : null;
   }
 
-  const [trouvee] = await demander<{ lat: string; lon: string }[]>(
-    OSM,
-    { q: `${lieu} ${Pays}`, format: 'jsonv2', limit: '1' },
-    signal,
-  );
-  return trouvee
-    ? { lat: Number(trouvee.lat), lon: Number(trouvee.lon) }
-    : null;
+  // À l'étranger, beaucoup d'adresses manquent dans OpenStreetMap (Madagascar : « Lot II M 85… ») :
+  // à défaut de l'adresse, le code postal et la ville, puis la ville seule (position approchée)
+  const essais: [string, Position['approchee']][] = [
+    [lieu, undefined],
+    [[CP, Ville].filter(Boolean).join(' '), 'code postal'],
+    [Ville ?? '', 'ville'],
+  ];
+  const faits = new Set<string>();
+
+  for (const [texte, approchee] of essais) {
+    const q = `${texte.trim()} ${Pays?.trim() ?? ''}`.trim();
+
+    if (!texte.trim() || faits.has(q)) continue;
+    faits.add(q);
+    const [trouvee] = await demander<{ lat: string; lon: string }[]>(
+      OSM,
+      { q, format: 'jsonv2', limit: '1' },
+      signal,
+    );
+
+    if (trouvee) {
+      return {
+        lat: Number(trouvee.lat),
+        lon: Number(trouvee.lon),
+        ...(approchee && { approchee }),
+      };
+    }
+  }
+
+  return null;
 }

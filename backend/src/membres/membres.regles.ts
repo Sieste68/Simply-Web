@@ -13,11 +13,19 @@ export const NATURES_CONTACT = [
 /** Un contact principal par type : téléphone, e-mail, autre (début de la nature). */
 export const TYPES_CONTACT = ['Tél', 'Mail', 'Autre'] as const;
 
-/** La France d'abord, puis l'outre-mer, dont les numéros se composent aussi en 0… */
-const PAYS_TELEPHONE = ['FR', 'GP', 'RE', 'MQ', 'GF', 'YT'] as const;
+/**
+ * L'outre-mer d'abord, dont les numéros se saisissent aussi en 0… : la bibliothèque tient certains fixes
+ * d'outre-mer (05 96…) pour valables en métropole. Un numéro de métropole n'est valable dans aucun
+ * de ces territoires : il revient à la France, essayée en dernier.
+ */
+const PAYS_TELEPHONE = ['GP', 'RE', 'MQ', 'GF', 'YT', 'FR'] as const;
+
+/** Numéros propres à un territoire ; les numéros spéciaux (08 00…) sont communs et restent en métropole. */
+const TYPES_LOCAUX = new Set(['FIXED_LINE', 'MOBILE', 'FIXED_LINE_OR_MOBILE']);
 
 /**
- * Numéro vérifié et mis en forme : « 06 01 02 03 04 », ou « +32 2 555 12 12 » à l'étranger.
+ * Numéro vérifié et mis en forme : « 06 01 02 03 04 » en métropole ; avec l'indicatif en outre-mer
+ * (« +262 692 87 10 51 », même saisi « 0692 87 10 51 ») et à l'étranger (« +32 2 555 12 12 »).
  * null si le numéro n'existe pas ; un numéro étranger doit commencer par + ou 00.
  */
 export function normaliserTelephone(saisie: string): string | null {
@@ -27,11 +35,20 @@ export function normaliserTelephone(saisie: string): string | null {
       extract: false,
     });
 
-    if (numero?.isValid()) {
-      return PAYS_TELEPHONE.some((p) => p === numero.country)
-        ? // Toujours par paires : la bibliothèque écrirait « 0 800 12 34 56 »
-          `0${numero.nationalNumber}`.replace(/\d{2}(?=\d)/g, '$& ')
-        : numero.formatInternational();
+    if (!numero?.isValid()) {
+      continue;
+    }
+
+    if (numero.country === 'FR') {
+      // Toujours par paires : la bibliothèque écrirait « 0 800 12 34 56 »
+      return `0${numero.nationalNumber}`.replace(/\d{2}(?=\d)/g, '$& ');
+    }
+
+    const outreMer = PAYS_TELEPHONE.some((p) => p === numero.country);
+
+    // Numéro spécial lu comme d'outre-mer : la métropole, essayée ensuite, le prend
+    if (!outreMer || TYPES_LOCAUX.has(numero.getType() ?? '')) {
+      return numero.formatInternational();
     }
   }
 

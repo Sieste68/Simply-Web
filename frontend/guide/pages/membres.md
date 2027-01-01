@@ -126,12 +126,14 @@ L'onglet **Coordonnées** réunit :
 ![Onglet Coordonnées : contacts et adresses](images/membre-coordonnees.png)
 
 - **Les contacts** (**Ajouter un contact**) : **Nature** (Tél perso, Tél travail, Tél mobile, Mail perso,
-  Mail travail, Autre) et **Coordonnée**. Les numéros sont vérifiés et mis en forme (`06 01 02 03 04` en France,
-  `+32 …` à l'étranger), les adresses e-mail sont vérifiées. Pour chaque type (téléphone, e-mail, autre),
+  Mail travail, Autre) et **Coordonnée**. Les numéros sont vérifiés et mis en forme : `06 01 02 03 04` en
+  métropole, avec l'indicatif en outre-mer (`+262 692 87 10 51` pour La Réunion, même saisi `0692 87 10 51`)
+  et à l'étranger (`+32 …`, `+261 …`). Les adresses e-mail sont vérifiées. Pour chaque type (téléphone, e-mail, autre),
   un contact est **principal** : c'est lui qu'affiche la liste.
 - **Les adresses** (**Ajouter une adresse**) : en France, des propositions apparaissent pendant la frappe.
   Une adresse sert **par défaut au courrier**, une autre (ou la même) **à la facturation**. **Voir sur la carte**
-  montre l'emplacement.
+  montre l'emplacement. À l'étranger, si l'adresse exacte n'est pas connue de la carte, la carte montre
+  le code postal et la ville (ou la ville seule) et l'indique : « Position approchée ».
 
 Les adresses appartiennent à la personne de **Facturation à** et sont partagées par tout le groupe.
 

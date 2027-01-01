@@ -8,6 +8,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
+import { ConversionTelephonesService } from '../src/membres/conversion-telephones.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
@@ -619,6 +620,64 @@ describe('Membres (e2e)', () => {
     );
     await put(`${chemin}/${body.PK_UUID}`, tel).expect(200);
     await supprimer(`${chemin}/${body.PK_UUID}`).expect(204);
+  });
+
+  it("écrit les numéros d'outre-mer avec leur indicatif, et convertit les anciens", async () => {
+    const a = await creer({ Nom: 'A' });
+    const chemin = `/membres/${a.PK_UUID}/contacts`;
+    const { body } = await post(chemin, {
+      Nature: 'Tél mobile',
+      Coordonnee: '0692 87 10 51',
+      Principal: true,
+    }).expect(201);
+    expect(body.Coordonnee).toBe('+262 692 87 10 51');
+
+    // Numéros enregistrés avant le 01/01/2027, comme en métropole
+    const cle = (c: string) => c.repeat(32);
+    await prisma.contacts.createMany({
+      data: [
+        {
+          PK_UUID: cle('1'),
+          MembreUUID: a.PK_UUID,
+          Nature: 'Tél perso',
+          Coordonnee: '06 90 12 34 56',
+        },
+        {
+          PK_UUID: cle('2'),
+          MembreUUID: a.PK_UUID,
+          Nature: 'Tél travail',
+          Coordonnee: '06 01 02 03 04',
+        },
+        {
+          PK_UUID: cle('3'),
+          MembreUUID: a.PK_UUID,
+          Nature: 'Autre',
+          Coordonnee: '06 92 00 00 00',
+        },
+        {
+          PK_UUID: cle('4'),
+          MembreUUID: a.PK_UUID,
+          Nature: 'Tél perso',
+          Coordonnee: '08 00 12 34 56',
+        },
+      ],
+    });
+    const conversion = app.get(ConversionTelephonesService);
+    expect(await conversion.convertir()).toBe(1);
+    const lire = async (c: string) =>
+      (await prisma.contacts.findUniqueOrThrow({ where: { PK_UUID: cle(c) } }))
+        .Coordonnee;
+    expect(await lire('1')).toBe('+590 690 12 34 56');
+    expect(await lire('2')).toBe('06 01 02 03 04');
+    expect(await lire('3')).toBe('06 92 00 00 00'); // pas un téléphone
+    expect(await lire('4')).toBe('08 00 12 34 56');
+    const trace = await prisma.xData.findFirstOrThrow({
+      where: { XNom: 'Conversion téléphones outre-mer' },
+    });
+    expect(trace.XEntier).toBe(1);
+    expect(trace.XObjet).toEqual({ Contacts: [cle('1')] });
+    // Déjà fait : plus rien à convertir
+    expect(await conversion.convertir()).toBe(0);
   });
 
   it('garde un seul téléphone principal et un seul e-mail principal', async () => {

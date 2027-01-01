@@ -168,7 +168,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   liste et création des utilisateurs. **Utilisateurs et membres sont deux tables sans lien**, comme dans 4D.
 - **Services externes gratuits, sans clé, appelés par le navigateur** (`src/membre/geo.ts`) : IGN `data.geopf.fr` (Base Adresse
   Nationale, France seulement, **une demande par seconde**) pour l'aide à la saisie et la position ;
-  `geo.api.gouv.fr` pour les villes d'un code postal ; OpenStreetMap (Nominatim) pour les adresses à l'étranger et la carte. L'adresse leur est envoyée, jamais le nom.
+  `geo.api.gouv.fr` pour les villes d'un code postal ; OpenStreetMap (Nominatim) pour les adresses à l'étranger et la carte (adresse introuvable à l'étranger : code postal et ville, puis ville seule, « Position approchée »). L'adresse leur est envoyée, jamais le nom.
   Carte dans chaque fenêtre d'adresse (et l'adresse de l'association) : position de la proposition choisie, sinon
   demandée au service à l'ouverture ou après 1,5 s de pause dans la frappe (coordonnées non enregistrées : pas de colonne dans 4D). Sans connexion : saisie à la main, rien n'est bloqué.
 - Filtre `inactifs` nommé « Cohérence », comme dans 4D.
@@ -237,7 +237,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
 - `GET /membres` : `Contacts` (téléphone puis e-mail principal ; à défaut ceux du payeur, nommé dans `ContactsDe`), `Ville` (courrier).
 - `GET /membres` renvoie aussi `FactureA` et `AssocieA` (noms, null si rattaché à lui-même).
 - **Contacts** : e-mail invalide refusé (simple alerte dans 4D). Téléphone vérifié et mis en forme (`libphonenumber-js`) :
-  France et outre-mer en `06 01 02 03 04`, étranger en `+32 …`. Toujours **un seul principal par type** (téléphone, e-mail,
+  métropole en `06 01 02 03 04` ; outre-mer (Guadeloupe, Réunion, Martinique, Guyane, Mayotte) et étranger avec l'indicatif
+  (`+262 692 87 10 51`, même saisi `0692…` ; `+32 …`) — règle du 01/01/2027, voir « Évolutions ». Toujours **un seul principal par type** (téléphone, e-mail,
   autre) ; s'il disparaît, le premier des autres prend le relais. À la reprise 4D : numéros invalides à signaler sans bloquer
   l'import, et principaux multiples à réduire.
 - **RIB** : `GET`, `PUT` (204), `DELETE /membres/:id/rib`. Un seul par membre ; banque, IBAN et BIC chiffrés ensemble
@@ -1146,6 +1147,16 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   l'onglet Documents utilise la zone commune `caisse/ZoneJustificatif.tsx` (`multiple`, `tousTypes` ; bouton « Choisir des fichiers », lâcher hors zone sans effet),
   envoi un à un, remplacement demandé par fichier. Cartes du Suivi contact : petit bouton « Joindre un document » gardé (décision de ma part, à revoir si demandé).
   Guide (Membres, « L'onglet Documents ») ; parcours `general.mjs` (deux fichiers lâchés). Publié en **0.9.23** (01/01/2027).
+- **Téléphones d'outre-mer et carte à l'étranger** (01/01/2027, signalé par l'utilisateur : `+262 692 87 10 51` devenait `06 92 87 10 51` ; contacts à Madagascar sans carte ;
+  **non publié**) :
+  - `normaliserTelephone` (`membres.regles.ts`) essaie GP, RE, MQ, GF, YT puis FR : un numéro d'outre-mer s'écrit avec l'indicatif (`+262 692 87 10 51`, `+596 596 70 12 34`),
+    même saisi en `0692…` ; métropole inchangée (`05 56 12 34 56`) ; les numéros non géographiques valables partout (0800, 09…) restent français (types fixe/mobile seuls
+    acceptés en outre-mer, `TYPES_LOCAUX`) ; étranger inchangé (`+261 …`). Tests : `membres.regles.spec.ts`.
+  - **Conversion des numéros existants** au démarrage (`conversion-telephones.service.ts`, `OnApplicationBootstrap`) : contacts « Tél… » commençant par 0, remis en forme,
+    remplacés seulement si le résultat a un indicatif (écriture conditionnée à la valeur lue) ; trace XData « Conversion téléphones outre-mer » (`XType` « Membre »,
+    `XEntier` = nombre, `XObjet.Contacts` = identifiants, aucun numéro) ; rien à faire au démarrage suivant. Test : `test/membres.e2e-spec.ts`.
+  - Carte (`geo.ts`) : hors de France, adresse introuvable dans Nominatim → code postal et ville, puis ville seule ; `Position.approchee`, mention « Position approchée
+    (code postal et ville | ville) » et vue plus large (`Carte.tsx`). France (IGN) inchangée. Parcours `general.mjs` (adresse malgache inventée). Guide : Membres.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau

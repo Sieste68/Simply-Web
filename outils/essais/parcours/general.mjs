@@ -172,6 +172,19 @@ try {
     await page.locator('.ant-modal-close').last().click();
     await page.locator('.ant-modal').last().waitFor({ state: 'hidden' });
   });
+  await etape('étranger : position approchée si l’adresse manque sur la carte', async () => {
+    // Adresse inventée, de la forme malgache « Lot… », absente d'OpenStreetMap : code postal et ville à la place
+    await bouton('Ajouter une adresse').click();
+    await zone('Pays').fill('Madagascar');
+    await zone('Adresse').fill('Lot II M 85 Antsakaviro');
+    await zone('Code postal').fill('101');
+    await zone('Ville').fill('Antananarivo');
+    await page.getByText('Position approchée (code postal et ville)').waitFor({ timeout: 20000 });
+    await fenetre().last().frameLocator('iframe').locator('.maplibregl-marker, .leaflet-marker-icon').first().waitFor({ timeout: 15000 });
+    await vue('14c-carte-approchee');
+    await page.locator('.ant-modal-close').last().click();
+    await page.locator('.ant-modal').last().waitFor({ state: 'hidden' });
+  });
   await etape('sans Internet : saisie à la main possible', async () => {
     const couper = (route) => route.abort('internetdisconnected');
     const externes = /geopf|openstreetmap|geo\.api/;
