@@ -1108,6 +1108,16 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   fixée dans `.env` (pas un simple numéro de série) sont respectés. `.sh` essayé sur une installation jetable (0.9.20 → 0.9.21 réelle ; série 1 simulée par
   un faux `curl` : arrêt en tâche, `non`, `--majeure`) ; passage réel à une série 1 impossible à essayer (elle n'existe pas). `.bat` : registre et `.env` par
   PowerShell (TLS 1.2 forcé), **non essayé** (pas de Windows).
+- **Script de mise à jour, téléchargement seul sur Synology** (01/01/2027, commit `ac609adc` ; zip 0.9.21 refait ; écran Version à publier avec la prochaine
+  image). Constat sur le Synology de l'utilisateur : après une mise à jour par le script (`up -d` en ligne de commande, conteneurs recréés), Container Manager
+  ne montre plus processeur, mémoire, réseau et **ne peut plus arrêter le projet** ; « Construire » dans Container Manager rétablit tout. Étiquettes
+  `docker inspect` **identiques** (même `config-hash`, même `compose.yaml`) : Container Manager garde sa propre mémoire des conteneurs (identifiants, a priori)
+  et réécrit `compose.yaml` à chaque « Construire ». Un `up -d` qui ne recrée rien (déjà à jour) ne gêne pas. Désormais, sur Synology (`/etc/synoinfo.conf`,
+  réglage `TELECHARGER_SEULEMENT="auto"`, option `--telecharger-seulement`) : contrôles, choix de série, `pull`, puis « Téléchargé : x.y.z » + consigne
+  **Construire**, ou « Déjà à jour ». Nouvelle série : pas de `.env` (Container Manager ne le lit peut-être pas), consigne de remplacer `${VERSION:-0}` par
+  `${VERSION:-1}` dans la configuration du projet de Container Manager (libellés exacts non vérifiés). Guide et écran Version : tâche, Exécuter, puis
+  Construire. Essayé sur installation jetable en mode forcé ; **non essayé** : détection d'un vrai Synology, QNAP (Container Station pourrait avoir le même
+  défaut).
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
