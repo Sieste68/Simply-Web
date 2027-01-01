@@ -1157,6 +1157,12 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
     `XEntier` = nombre, `XObjet.Contacts` = identifiants, aucun numéro) ; rien à faire au démarrage suivant. Test : `test/membres.e2e-spec.ts`.
   - Carte (`geo.ts`) : hors de France, adresse introuvable dans Nominatim → code postal et ville, puis ville seule ; `Position.approchee`, mention « Position approchée
     (code postal et ville | ville) » et vue plus large (`Carte.tsx`). France (IGN) inchangée. Parcours `general.mjs` (adresse malgache inventée). Guide : Membres.
+- **Démarrage de la version téléchargée sur Synology** (01/01/2027, 0.9.23 → 0.9.24 sur le NAS de l'utilisateur) : le script a bien téléchargé (image
+  `1cbb7be2ee1f` = 0.9.24 amd64, comparée au registre), mais **« Construire » n'existe pas dans le menu Action** tant que le projet a ses conteneurs ;
+  « Arrêter » puis « Démarrer » relance les **mêmes** conteneurs (0.9.23). Ce qui a marché : Action, **Arrêter**, **Nettoyer** (conteneurs supprimés, dossiers
+  gardés), **Créer** → 0.9.24, Container Manager garde la main. Pour la 0.9.22, « Construire » avait sans doute été proposé parce que les conteneurs venaient
+  d'être supprimés (`down`). Corrigés : message de fin du script (mode Synology, et nouvelle série), guide d'installation (« Mettre à jour »), consignes de
+  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. Non publié.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
@@ -1182,7 +1188,7 @@ Par SSH sur le Synology (dossier `/volume1/simplyasso`, projet `simplyasso` ; ad
   `t=$(curl -fsS "https://ghcr.io/token?scope=repository:sieste68/simply-asso-web:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'); curl -fsS -H "Authorization: Bearer $t" "https://ghcr.io/v2/sieste68/simply-asso-web/tags/list?n=1000" | tr ',' '\n' | tail -3`
 - **Modifie** : rendre le projet à Container Manager (s'il ne peut plus l'arrêter ni le suivre) : sauvegarde, puis
   `cd /volume1/simplyasso && sudo docker compose -p simplyasso down` (conteneurs et réseau supprimés, **pas** les dossiers `config`, `donnees`,
-  `sauvegardes`), puis Container Manager, Projet, `simplyasso`, Action, **Construire**. Fait avec succès le 01/01/2027.
+  `sauvegardes`), puis Container Manager, Projet, `simplyasso`, Action, **Construire** (ou **Créer**). Fait avec succès le 01/01/2027.
 Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (script, `ls`, `ps`, `inspect`).
 
 ## Ordre de travail prévu

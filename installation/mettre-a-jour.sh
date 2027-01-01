@@ -3,8 +3,9 @@
 #
 # Télécharge la nouvelle version, puis recrée les conteneurs avec elle. Les données (dossiers config, donnees et
 # sauvegardes) ne sont jamais touchées : rien n'est supprimé. La base est mise à jour au démarrage, comme d'habitude.
-# Sur un Synology, il télécharge seulement : cliquez ensuite « Construire » dans Container Manager (des conteneurs
-# recréés en dehors de Container Manager ne peuvent plus y être arrêtés ni suivis).
+# Sur un Synology, il télécharge seulement : ensuite, dans Container Manager, Action « Arrêter », « Nettoyer », puis
+# « Créer » (des conteneurs recréés en dehors de Container Manager ne peuvent plus y être arrêtés ni suivis ; « Arrêter »
+# puis « Démarrer » relance l'ancienne version).
 #
 # Utilisation :
 #   - Synology : tâche planifiée DSM (voir le guide d'installation, « Mettre à jour »), commande
@@ -181,9 +182,10 @@ if [ "$TELECHARGER_SEULEMENT" = "oui" ]; then
   echo "Téléchargé : Simply Asso Web ${telechargee:-?} ($(date '+%d/%m/%Y %H:%M:%S')). Rien n'a encore été redémarré."
   if [ -n "$nouvelle_serie" ]; then
     echo "Nouvelle série : dans Container Manager, Projet, ${PROJET:-le projet}, arrêtez le projet, puis dans sa configuration"
-    echo "(fichier compose du projet), remplacez « \${VERSION:-${serie:-0}} » par « \${VERSION:-$nouvelle_serie} », enregistrez et cliquez « Construire »."
+    echo "(fichier compose du projet), remplacez « \${VERSION:-${serie:-0}} » par « \${VERSION:-$nouvelle_serie} », enregistrez, puis Action, « Nettoyer » et « Créer »."
   else
-    echo "Pour démarrer la nouvelle version : Container Manager, Projet, ${PROJET:-le projet}, Action, « Construire »."
+    echo "Pour démarrer la nouvelle version : Container Manager, Projet, ${PROJET:-le projet}, Action, « Arrêter »,"
+    echo "puis Action, « Nettoyer » (conteneurs supprimés, données gardées), puis Action, « Créer ». (« Démarrer » relancerait l'ancienne version.)"
   fi
   echo "Sur les ordinateurs où Simply Asso Web était ouvert, cliquez ensuite « Recharger » dans l'avis « Nouvelle version installée »."
   exit 0
