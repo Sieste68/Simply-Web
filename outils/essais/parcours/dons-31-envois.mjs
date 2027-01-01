@@ -2,6 +2,9 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
+
+// Dates du jour : les essais ne dépendent pas de l'année (jamais de date future)
+const AUJ = new Date().toLocaleDateString('sv-SE');
 // Faux serveur de messagerie : garde chaque message reçu
 const partis = [];
 const smtp = createServer((k) => { let t = '', d = false; const r = (x) => k.write(x + '\r\n'); k.on('error', () => {}); r('220 essai ESMTP');
@@ -137,7 +140,7 @@ try {
     const AN = new Date().getFullYear();
     await api('PUT', '/parametres/association', { Nom: 'Club Test', Adresse1: '1 rue du Test', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Email: '', SIRET: '73282932000074', APE: '' });
     await api('PUT', '/parametres/recus-fiscaux', { NumeroRNA: '', Pays: 'France', Objet: 'Yoga', TypeOrganisme: 'loi1901', TypeAutre: '', DateDecret: '', DatePublication: '', DateArrete: '', DateAgrement: '', Article200: true, Article978: false, Article238: false, SignataireNom: 'Jean Dupont', SignataireQualite: 'Président', DroitConfirme: true });
-    await api('POST', '/dons', { MembreUUID: null, Entreprise: false, Civilite: 'Madame', Nom: 'Martin', Prenom: 'Lucie', FormeJuridique: '', SIREN: '', Email: '', Adresse1: '3 rue Basse', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Pays: 'France', DateDuDon: '2026-02-01', Montant: 80, Nature: 'frais', Forme: 'manuel', Detail: '', TypePaiement: '', NumeroCheque: '', CodeImputation: '' });
+    await api('POST', '/dons', { MembreUUID: null, Entreprise: false, Civilite: 'Madame', Nom: 'Martin', Prenom: 'Lucie', FormeJuridique: '', SIREN: '', Email: '', Adresse1: '3 rue Basse', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Pays: 'France', DateDuDon: AUJ, Montant: 80, Nature: 'frais', Forme: 'manuel', Detail: '', TypePaiement: '', NumeroCheque: '', CodeImputation: '' });
     await page.reload();
     await rubrique('Dons');
     await l('MARTIN').getByRole('button', { name: 'Délivrer' }).click();
@@ -171,8 +174,8 @@ try {
   await etape('reçus annuels : un reçu pour deux dons, refus expliqué', async () => {
     const AN = new Date().getFullYear();
     const base = { MembreUUID: null, Entreprise: false, Civilite: 'Monsieur', Nom: 'Lefèvre', Prenom: 'Paul', FormeJuridique: '', SIREN: '', Email: '', Adresse1: '5 rue Neuve', Adresse2: '', CP: '67100', Ville: 'Strasbourg', Pays: 'France', Montant: 40, Nature: 'numeraire', Forme: 'manuel', Detail: '', TypePaiement: 'Virement', NumeroCheque: '', CodeImputation: 'DONS' };
-    await api('POST', '/dons', { ...base, DateDuDon: '2026-03-01' });
-    await api('POST', '/dons', { ...base, DateDuDon: '2026-05-01', Montant: 60 });
+    await api('POST', '/dons', { ...base, DateDuDon: AUJ });
+    await api('POST', '/dons', { ...base, DateDuDon: AUJ, Montant: 60 });
     await page.reload();
     await rubrique('Dons');
     await bouton('Reçus annuels').click();
@@ -276,7 +279,7 @@ try {
     assert.match(t, /Vingt tapis de yoga/);
   });
   await etape('envoi groupé des reçus par e-mail', async () => {
-    const base = { MembreUUID: null, Entreprise: false, Civilite: 'Monsieur', Prenom: 'Jean', FormeJuridique: '', SIREN: '', Adresse1: '1 rue Haute', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Pays: 'France', DateDuDon: '2026-04-01', Montant: 40, Nature: 'frais', Forme: 'manuel', Detail: '', TypePaiement: '', NumeroCheque: '', CodeImputation: '' };
+    const base = { MembreUUID: null, Entreprise: false, Civilite: 'Monsieur', Prenom: 'Jean', FormeJuridique: '', SIREN: '', Adresse1: '1 rue Haute', Adresse2: '', CP: '67000', Ville: 'Strasbourg', Pays: 'France', DateDuDon: AUJ, Montant: 40, Nature: 'frais', Forme: 'manuel', Detail: '', TypePaiement: '', NumeroCheque: '', CodeImputation: '' };
     const noms = [['Arnold', 'arnold@exemple.fr'], ['Bernard', 'bernard@exemple.fr'], ...Array.from({ length: 29 }, (_, i) => [`Essai${String(i).padStart(2, '0')}`, `essai${i}@exemple.fr`])];
     for (const [Nom, Email] of noms) {
       const d = await api('POST', '/dons', { ...base, Nom, Email }); await api('POST', `/dons/${d.PK_UUID}/recu`);

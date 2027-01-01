@@ -3,6 +3,12 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
+
+// Dates du jour : les essais ne dépendent pas de l'année (jamais de date future)
+const AUJ = new Date().toLocaleDateString('sv-SE');
+const AN = Number(AUJ.slice(0, 4));
+// Saison de septembre à août en cours (réglée plus loin)
+const SEPT = Number(AUJ.slice(5, 7)) >= 9 ? AN : AN - 1;
 const recus = [];
 const smtp = createServer((k) => { let t = '', d = false; const r = (x) => k.write(x + '\r\n'); k.on('error', () => {}); r('220 essai ESMTP');
   k.on('data', (m) => { t += m; for (;;) { const f = t.indexOf(d ? '\r\n.\r\n' : '\r\n'); if (f < 0) return; const l = t.slice(0, f); t = t.slice(f + (d ? 5 : 2));
@@ -47,7 +53,7 @@ try {
   const tot = page.getByRole('group', { name: 'Totaux TTC de la liste' });
   const euros = async (t) => { for (const x of t) await tot.getByText(eu(x), { exact: false }).first().waitFor(); };
   const f = await api('POST', '/factures', { MembreUUID: marc.PK_UUID, Type: 380, Lignes: [{ CodeActivite: '', Description: 'Yoga', Quantite: 1, MontantHT: 100, TauxTVA: 20, MotifTVA: '' }], Remise: 0, RemiseCalculee: 0, Remarque: '' });
-  await api('POST', `/factures/${f.PK_UUID}/reglements`, { Montant: 30, DateEmission: '2026-01-10', TypePaiement: 'Espèce', NumeroCheque: '', Banque: '', CodeImputation: 'COURS', CotisationSociale: false });
+  await api('POST', `/factures/${f.PK_UUID}/reglements`, { Montant: 30, DateEmission: AUJ, TypePaiement: 'Espèce', NumeroCheque: '', Banque: '', CodeImputation: 'COURS', CotisationSociale: false });
   await rubrique('Caisse');
   await etape('mouvement de facture : classer, ouvrir la facture', async () => {
     const r = l('Acompte (facture non émise)'); await r.waitFor();
@@ -120,7 +126,7 @@ try {
     const large = await page.locator('.ant-table-content, .ant-table-body').first().evaluate((e) => e.scrollWidth - e.clientWidth); assert.equal(large, 0, 'défilement horizontal');
   });
   await etape('corrections : période, impression, export', async () => {
-    for (let i = 0; i < 45; i++) { const { PK_UUID } = await api('POST', '/caisse', { Recette: false, DateEmission: '2026-02-01', Description: `Essai <b>${i}</b>`, MontantTTC: 10, MontantTVA: 0, TypePaiement: 'CB', NumeroCheque: '', CodeImputation: '', PieceNumero: '', CotisationSociale: false }); await api('POST', `/caisse/${PK_UUID}/retrait`, { Motif: 'Doublon' }); }
+    for (let i = 0; i < 45; i++) { const { PK_UUID } = await api('POST', '/caisse', { Recette: false, DateEmission: AUJ, Description: `Essai <b>${i}</b>`, MontantTTC: 10, MontantTVA: 0, TypePaiement: 'CB', NumeroCheque: '', CodeImputation: '', PieceNumero: '', CotisationSociale: false }); await api('POST', `/caisse/${PK_UUID}/retrait`, { Motif: 'Doublon' }); }
     const nb = (await api('GET', '/caisse/corrections')).length;
     await bouton('Corrections').click(); await fen.getByText(`${nb} corrections`).waitFor(); await vue('94-corrections');
     await bouton('Imprimer').click(); const f = page.frameLocator('#impression'); await f.getByText(`Corrections de la caisse (${nb})`).waitFor({ state: 'attached' });
@@ -147,7 +153,7 @@ try {
     await api('PUT', '/parametres/facturation', { ...(await api('GET', '/parametres/facturation')), IBAN: 'FR7630006000011234567890189' }).catch((e) => console.log('      facturation :', e.message.slice(0, 300)));
     const f2 = await api('POST', '/factures', { MembreUUID: marc.PK_UUID, Type: 380, Lignes: [{ CodeActivite: '', Description: 'Stage', Quantite: 1, MontantHT: 50, TauxTVA: 20, MotifTVA: '' }], Remise: 0, RemiseCalculee: 0, Remarque: '' });
     const emise = await api('POST', `/factures/${f2.PK_UUID}/emission`, { TTC: 60, SansEmail: true });
-    const payer = () => api('POST', `/factures/${f2.PK_UUID}/reglements`, { Montant: 60, DateEmission: '2026-03-10', TypePaiement: 'Chèque', NumeroCheque: '77', Banque: 'BNP', CodeImputation: '', CotisationSociale: false });
+    const payer = () => api('POST', `/factures/${f2.PK_UUID}/reglements`, { Montant: 60, DateEmission: AUJ, TypePaiement: 'Chèque', NumeroCheque: '77', Banque: 'BNP', CodeImputation: '', CotisationSociale: false });
     await payer(); assert.equal((await api('POST', `/factures/${f2.PK_UUID}/recu`)).QuittanceNumero, 1);
     await rubrique('Factures'); await rubrique('Caisse');
     await page.getByLabel(`Choisir ${emise.IDFacture}`).check(); await page.getByRole('button', { name: 'Vérifier (1)' }).click(); await fen.getByRole('button', { name: 'Vérifier' }).click();
@@ -161,7 +167,7 @@ try {
     const b64 = await page.evaluate(async (id) => { const r = await fetch(`/api/factures/${id}/recu`); const o = new Uint8Array(await r.arrayBuffer()); let s = ''; for (const x of o) s += String.fromCharCode(x); return btoa(s); }, f2.PK_UUID); writeFileSync('recu-c.pdf', Buffer.from(b64, 'base64'));
   });
   await etape('imputations : renommer, réunir', async () => {
-    for (const [an, code, r, m] of [[2023, 'Cours', true, 4200], [2023, 'Loyer', false, 1800], [2024, 'Cours', true, 5100.5], [2024, 'Loyer', false, 1850], [2024, 'Déplacements et hébergement des équipes', false, 4300], [2026, 'Buvette', true, 640], [2026, 'loyer', false, 1900], [2026, 'Yoga', true, 900]]) await api('POST', '/caisse', { Recette: r, DateEmission: `${an}-02-01`, Description: `${code} ${an}`, MontantTTC: m, MontantTVA: 0, TypePaiement: 'CB', NumeroCheque: '', CodeImputation: code, PieceNumero: '', CotisationSociale: false });
+    for (const [an, code, r, m] of [[AN - 4, 'Cours', true, 4200], [AN - 4, 'Loyer', false, 1800], [AN - 3, 'Cours', true, 5100.5], [AN - 3, 'Loyer', false, 1850], [AN - 3, 'Déplacements et hébergement des équipes', false, 4300], [AN - 1, 'Buvette', true, 640], [AN - 1, 'loyer', false, 1900], [AN - 1, 'Yoga', true, 900]]) await api('POST', '/caisse', { Recette: r, DateEmission: `${an}-02-01`, Description: `${code} ${an}`, MontantTTC: m, MontantTVA: 0, TypePaiement: 'CB', NumeroCheque: '', CodeImputation: code, PieceNumero: '', CotisationSociale: false });
     await rubrique('Factures'); await rubrique('Caisse'); await bouton('Imputations').click(); await fen.getByText('Buvette').waitFor(); await vue('95-imputations');
     await fen.getByRole('button', { name: 'Renommer Yoga' }).click(); await page.getByLabel('Nouveau code').fill('cours'); await page.getByText('Les codes seront réunis').waitFor(); await page.waitForTimeout(500); await vue('96-fusion');
     await page.getByRole('button', { name: 'Renommer', exact: true }).last().click(); await page.getByText('Renommages déjà faits').waitFor(); await page.getByLabel('Nouveau code').waitFor({ state: 'detached' });
@@ -171,9 +177,9 @@ try {
   });
   await etape('graphique', async () => {
     await vue('100-entete');
-    await bouton('Graphique').click(); await fen.getByRole('img', { name: /^2025 : Recettes 0,00/ }).waitFor(); await page.waitForTimeout(600); await fen.getByRole('img', { name: /^2024/ }).hover(); await page.locator('.ant-tooltip:visible').getByText(eu('5 100,50 €')).waitFor(); await page.waitForTimeout(900); assert.ok(await page.locator('.ant-tooltip:visible').count()); await vue('98-graphique');
+    await bouton('Graphique').click(); await fen.getByRole('img', { name: new RegExp(`^${AN - 2} : Recettes 0,00`) }).waitFor(); await page.waitForTimeout(600); await fen.getByRole('img', { name: new RegExp(`^${AN - 3}`) }).hover(); await page.locator('.ant-tooltip:visible').getByText(eu('5 100,50 €')).waitFor(); await page.waitForTimeout(900); assert.ok(await page.locator('.ant-tooltip:visible').count()); await vue('98-graphique');
     await fen.locator('.ant-segmented-item', { hasText: 'Par imputation' }).click(); await fen.getByRole('img', { name: /^Salle/ }).waitFor(); await page.mouse.move(5, 5); await page.waitForTimeout(400); await vue('99-graphique-codes');
-    await bouton('Imprimer').click(); const f = page.frameLocator('#impression'); await f.getByText(/par code d'imputation, 2022 à 2026|par code d'imputation, 2023 à 2026/).waitFor({ state: 'attached' });
+    await bouton('Imprimer').click(); const f = page.frameLocator('#impression'); await f.getByText(new RegExp(`par code d'imputation, (${AN - 4}|${AN - 3}) à ${AN}`)).waitFor({ state: 'attached' });
     const p2 = await ctx.newPage(); await p2.setContent(await page.locator('#impression').evaluate((e) => e.srcdoc)); await p2.pdf({ path: 'graphique.pdf', preferCSSPageSize: true }); await p2.close();
     await page.locator('.ant-modal-close').last().click(); await fen.waitFor({ state: 'hidden' });
     const large = await page.locator('.ant-table-content, .ant-table-body').first().evaluate((e) => e.scrollWidth - e.clientWidth); assert.equal(large, 0, 'défilement horizontal');
@@ -181,15 +187,15 @@ try {
   await etape('saison : réglage, graphiques caisse et factures, période', async () => {
     await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Options' }).click(); await choisir(page.getByLabel('Début de la saison de gestion'), '1er septembre'); await vue('101-saison'); await bouton('Enregistrer').click();
     for (let i = 0; i < 40 && (await api('GET', '/parametres/options')).DebutSaison !== 9; i++) await page.waitForTimeout(100);
-    await rubrique('Caisse'); await bouton('Graphique').click(); await fen.getByText('Par saison').waitFor(); await fen.getByRole('img', { name: /^2025-2026 : Recettes/ }).waitFor(); await page.waitForTimeout(500); await vue('102-caisse-saison');
+    await rubrique('Caisse'); await bouton('Graphique').click(); await fen.getByText('Par saison').waitFor(); await fen.getByRole('img', { name: new RegExp(`^${SEPT}-${SEPT + 1} : Recettes`) }).waitFor(); await page.waitForTimeout(500); await vue('102-caisse-saison');
     await page.locator('.ant-modal-close').last().click(); await fen.waitFor({ state: 'hidden' });
-    await page.getByPlaceholder('Du').click(); await page.getByText('Cette saison').click(); assert.equal(await page.getByPlaceholder('Du').inputValue(), '01/09/2026'); assert.equal(await page.getByPlaceholder('Au').inputValue(), '31/08/2027');
+    await page.getByPlaceholder('Du').click(); await page.getByText('Cette saison').click(); assert.equal(await page.getByPlaceholder('Du').inputValue(), `01/09/${SEPT}`); assert.equal(await page.getByPlaceholder('Au').inputValue(), `31/08/${SEPT + 1}`);
     await page.locator('.ant-picker-range').hover(); await page.locator('.ant-picker-clear').click();
     const f3 = await api('POST', '/factures', { MembreUUID: marc.PK_UUID, Type: 380, Lignes: [{ CodeActivite: 'YOGA', Description: 'Yoga', Quantite: 3, MontantHT: 100, TauxTVA: 20, MotifTVA: '' }], Remise: 10, RemiseCalculee: 0, Remarque: '' });
     await api('POST', `/factures/${f3.PK_UUID}/emission`, { TTC: 324, SansEmail: true });
-    await rubrique('Factures'); await bouton('Graphique').click(); await fen.getByRole('img', { name: eu('2026-2027 : Facturé 384,00 €, Payé 60,00 €, Reste à payer 324,00 €') }).waitFor(); await page.waitForTimeout(500); await vue('103-factures');
+    await rubrique('Factures'); await bouton('Graphique').click(); await fen.getByRole('img', { name: eu(`${SEPT}-${SEPT + 1} : Facturé 384,00 €, Payé 60,00 €, Reste à payer 324,00 €`) }).waitFor(); await page.waitForTimeout(500); await vue('103-factures');
     await fen.locator('.ant-segmented-item', { hasText: 'Par activité' }).click(); await fen.getByRole('img', { name: eu('YOGA : Facturé 324,00 €') }).waitFor(); await vue('104-factures-activites');
-    await bouton('Imprimer').click(); const f = page.frameLocator('#impression'); await f.getByText('Facturé TTC par activité, 2026-2027').waitFor({ state: 'attached' });
+    await bouton('Imprimer').click(); const f = page.frameLocator('#impression'); await f.getByText(`Facturé TTC par activité, ${SEPT}-${SEPT + 1}`).waitFor({ state: 'attached' });
     await page.locator('.ant-modal-close').last().click(); await fen.waitFor({ state: 'hidden' });
   });
   await etape('journal imprimé avec empreinte, clé des sceaux, code retrouvé', async () => {
