@@ -239,14 +239,15 @@ Préparation, une seule fois :
 
    Même remarque qu'à l'étape 3 : `/volume1/simplyasso` est l'emplacement du dossier, `simplyasso` après `--projet`
    le nom du projet dans Container Manager (identiques, sinon un second projet serait créé). Cochez aussi
-   **Envoyer les détails d'exécution par e-mail** si la messagerie du NAS est réglée : vous recevrez le compte rendu.
+   **Envoyer les détails d'exécution par e-mail** si la messagerie du NAS est réglée, et **décochez** l'option d'envoi
+   seulement lorsque le script se termine de manière anormale : vous recevrez le compte rendu à chaque exécution.
 4. **OK**, acceptez l'avertissement.
 
 À chaque nouvelle version :
 
 1. Faites une sauvegarde (**Paramètres**, **Sauvegardes**).
-2. **Planificateur de tâches**, sélectionnez la tâche, **Exécuter**. Comptez une minute, puis lisez le compte rendu par
-   **Action**, **Afficher le résultat** : « Téléchargé : Simply Asso Web x.y.z », « Déjà à jour » (rien à faire), ou
+2. **Planificateur de tâches**, sélectionnez la tâche, **Exécuter**. Comptez une minute, puis lisez le compte rendu
+   reçu par e-mail (étape 3 de la préparation) : « Téléchargé : Simply Asso Web x.y.z », « Déjà à jour » (rien à faire), ou
    la raison d'un arrêt (par exemple dossier chiffré non ouvert : rien n'a été fait).
 3. **Container Manager**, **Projet**, `simplyasso`, **Action**, **Construire**. La version téléchargée démarre, sans
    nouveau téléchargement ; la base est mise à jour au démarrage.
