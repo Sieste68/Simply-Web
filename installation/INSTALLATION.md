@@ -219,8 +219,10 @@ Avant la version 0.2, la base et les documents étaient gardés par Docker, hors
 Quand une nouvelle version est publiée, Simply Asso Web le signale à chaque administrateur qui se connecte
 (**Paramètres**, **Version** : version installée et dernière version publiée).
 
-**Le plus simple : le script de mise à jour**, préparé une fois, puis lancé d'un clic à chaque version. Il télécharge
-la nouvelle version et redémarre Simply Asso Web avec elle ; il ne supprime rien (les données restent dans le dossier).
+**Le plus simple : le script de mise à jour**, préparé une fois, puis lancé d'un clic à chaque version. Sur un Synology,
+il **télécharge** la nouvelle version ; vous la démarrez ensuite par **Construire** dans Container Manager (des
+conteneurs redémarrés en dehors de Container Manager ne pourraient plus y être arrêtés ni suivis). Il ne supprime rien
+(les données restent dans le dossier).
 
 Préparation, une seule fois :
 
@@ -240,17 +242,21 @@ Préparation, une seule fois :
    **Envoyer les détails d'exécution par e-mail** si la messagerie du NAS est réglée : vous recevrez le compte rendu.
 4. **OK**, acceptez l'avertissement.
 
-À chaque nouvelle version : faites d'abord une sauvegarde (**Paramètres**, **Sauvegardes**), puis **Planificateur de
-tâches**, sélectionnez la tâche, **Exécuter**. Comptez une à deux minutes ; le compte rendu (« Terminé : Simply Asso Web
-x.y.z fonctionne », ou la raison d'un arrêt) se lit par **Action**, **Afficher le résultat**. Vérifiez ensuite le numéro
-dans **Paramètres**, **Version** (étape 4 ci-dessous). Si le dossier chiffré n'est pas ouvert, le script s'arrête sans
-rien faire.
+À chaque nouvelle version :
 
-Le script installe la dernière version de la **série en cours** (par exemple la dernière 0.x). Quand une **nouvelle
-série** est publiée (par exemple 1.0.0), il ne l'installe pas seul : dans la tâche planifiée, il s'arrête sans rien
-modifier et le compte rendu l'indique. Après une sauvegarde, pour l'accepter, ajoutez ` --majeure` à la fin de la
-commande de la tâche, exécutez-la une fois, puis retirez-le. La série choisie est notée dans le fichier `.env` du
-dossier, pour que Container Manager la garde.
+1. Faites une sauvegarde (**Paramètres**, **Sauvegardes**).
+2. **Planificateur de tâches**, sélectionnez la tâche, **Exécuter**. Comptez une minute, puis lisez le compte rendu par
+   **Action**, **Afficher le résultat** : « Téléchargé : Simply Asso Web x.y.z », « Déjà à jour » (rien à faire), ou
+   la raison d'un arrêt (par exemple dossier chiffré non ouvert : rien n'a été fait).
+3. **Container Manager**, **Projet**, `simplyasso`, **Action**, **Construire**. La version téléchargée démarre, sans
+   nouveau téléchargement ; la base est mise à jour au démarrage.
+4. Vérifiez le numéro dans **Paramètres**, **Version** (étape 4 ci-dessous).
+
+Le script télécharge la dernière version de la **série en cours** (par exemple la dernière 0.x). Quand une **nouvelle
+série** est publiée (par exemple 1.0.0), il s'arrête sans rien télécharger et le compte rendu l'indique. Pour
+l'accepter, après une sauvegarde : ajoutez ` --majeure` à la fin de la commande de la tâche, exécutez-la une fois,
+puis retirez-le. Le compte rendu explique alors comment changer la série dans la configuration du projet de Container
+Manager (projet arrêté, remplacer `${VERSION:-0}` par `${VERSION:-1}`), avant **Construire**.
 
 > Script essayé sur un Synology (tâche planifiée) et sur Docker Desktop. En cas de souci, utilisez la méthode à la
 > main ci-dessous et signalez-le.

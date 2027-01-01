@@ -3,6 +3,8 @@
 #
 # Télécharge la nouvelle version, puis recrée les conteneurs avec elle. Les données (dossiers config, donnees et
 # sauvegardes) ne sont jamais touchées : rien n'est supprimé. La base est mise à jour au démarrage, comme d'habitude.
+# Sur un Synology, il télécharge seulement : cliquez ensuite « Construire » dans Container Manager (des conteneurs
+# recréés en dehors de Container Manager ne peuvent plus y être arrêtés ni suivis).
 #
 # Utilisation :
 #   - Synology : tâche planifiée DSM (voir le guide d'installation, « Mettre à jour »), commande
@@ -31,6 +33,8 @@ VERSION_VOULUE=""
 MAJEURE="non"
 # Effacer les anciennes images devenues inutiles, pour libérer de la place sur le disque (oui ou non).
 NETTOYER="non"
+# Télécharger seulement, sans redémarrer (oui, non, ou auto : oui sur un Synology).
+TELECHARGER_SEULEMENT="auto"
 # ---------------------------------------------------------------------------------------------------------------
 
 while [ $# -gt 0 ]; do
@@ -40,7 +44,8 @@ while [ $# -gt 0 ]; do
     --version) VERSION_VOULUE="${2:-}"; shift 2 ;;
     --nettoyer) NETTOYER="oui"; shift ;;
     --majeure) MAJEURE="oui"; shift ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    --telecharger-seulement) TELECHARGER_SEULEMENT="oui"; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Paramètre inconnu : $1 (voir : sh $0 --help)" >&2; exit 2 ;;
   esac
 done
@@ -84,6 +89,9 @@ else
   projet() { compose "$@"; }
 fi
 DEPOT="sieste68/simply-asso-web"
+if [ "$TELECHARGER_SEULEMENT" = "auto" ]; then
+  if [ -f /etc/synoinfo.conf ]; then TELECHARGER_SEULEMENT="oui"; else TELECHARGER_SEULEMENT="non"; fi
+fi
 
 # Dernière version publiée (x.y.z) d'après le registre public ; rien si le registre est injoignable
 derniere_publiee() {
@@ -139,7 +147,7 @@ else
         printf "Passer à la version %s ? (oui/non) " "$derniere"
         read -r reponse || reponse=""
       else
-        arret "nouvelle série $nouvelle disponible ($derniere). Pour l'installer, relancez avec --majeure (ou réglage MAJEURE=\"oui\")."
+        arret "nouvelle série $nouvelle disponible ($derniere). Pour la télécharger, relancez avec --majeure (ou réglage MAJEURE=\"oui\")."
       fi
       case "$reponse" in
         [oO] | [oO][uU][iI] | [yY] | [yY][eE][sS])
@@ -159,6 +167,27 @@ echo "  dossier : $DOSSIER (fichier $trouve)"
 echo "  projet  : ${PROJET:-nom choisi par Docker}"
 echo "  version : $choix"
 echo "  début   : $(date '+%d/%m/%Y %H:%M:%S')"
+
+if [ "$TELECHARGER_SEULEMENT" = "oui" ]; then
+  echo "1/1 Téléchargement de la nouvelle version…"
+  projet pull || arret "le téléchargement a échoué (connexion Internet ? pare-feu du NAS ?)."
+  image="$(projet config --images 2>/dev/null | grep "$DEPOT" | head -n 1)"
+  telechargee=""
+  [ -n "$image" ] && telechargee="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image" 2>/dev/null)"
+  if [ -n "$telechargee" ] && [ "$telechargee" = "${avant:-}" ]; then
+    echo "Déjà à jour : Simply Asso Web $telechargee est installé. Rien à faire ($(date '+%d/%m/%Y %H:%M:%S'))."
+    exit 0
+  fi
+  echo "Téléchargé : Simply Asso Web ${telechargee:-?} ($(date '+%d/%m/%Y %H:%M:%S')). Rien n'a encore été redémarré."
+  if [ -n "$nouvelle_serie" ]; then
+    echo "Nouvelle série : dans Container Manager, Projet, ${PROJET:-le projet}, arrêtez le projet, puis dans sa configuration"
+    echo "(fichier compose du projet), remplacez « \${VERSION:-${serie:-0}} » par « \${VERSION:-$nouvelle_serie} », enregistrez et cliquez « Construire »."
+  else
+    echo "Pour démarrer la nouvelle version : Container Manager, Projet, ${PROJET:-le projet}, Action, « Construire »."
+  fi
+  echo "Sur les ordinateurs où Simply Asso Web était ouvert, cliquez ensuite « Recharger » dans l'avis « Nouvelle version installée »."
+  exit 0
+fi
 
 echo "1/3 Téléchargement de la nouvelle version…"
 projet pull || arret "le téléchargement a échoué (connexion Internet ? pare-feu du NAS ?)."
