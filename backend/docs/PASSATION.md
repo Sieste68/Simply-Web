@@ -1101,7 +1101,10 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   (`FICHIERS_SITE` de `construire.mjs`) et consignes de Paramètres, Version mis à jour.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
-- Défaut connu, non corrigé : la liste des devis déborde de 45 px sur un écran de 390 px.
+- **Après la 0.9.20, non publié** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
+  composant `frontend/src/BarreFiltres.tsx` (`Segmented` dans un cadre qui défile), aussi utilisé par les membres (leur barre défilait déjà : pas de défaut, seulement
+  harmonisé). Dons : le tableau n'avait pas de `scroll` et élargissait la page de 372 px ; `scroll={{ x: 'max-content' }}` ajouté. Activités, factures, caisse, bureau
+  mesurés sans débordement. Parcours `devis.mjs` et `general.mjs` (« connexion sur petit écran ») contrôlent désormais ces débordements.
 
 ## Ordre de travail prévu
 1. ~~Base, Prisma, Utilisateurs~~
@@ -1119,7 +1122,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.20 (étiquette `v0.9.20` poussée), zip du site
+   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main) ; corrections téléphone (devis, dons) commitées mais **pas encore publiées** ; dernière image 0.9.20 (étiquette `v0.9.20` poussée), zip du site
    `dist/guide-simply-asso-web-0.9.20.zip` (15 pages, avec les scripts de mise à jour) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
