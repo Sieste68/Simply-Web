@@ -48,28 +48,35 @@ export class VerrousService {
         Signal: { lt: new Date(maintenant.getTime() - DUREE_VERROU_MS) },
       },
     });
-    // Deux onglets en même temps : un seul crée la ligne
-    await this.prisma.xVerrous.createMany({
-      data: [
-        {
-          Cle,
-          Onglet: onglet,
-          UtilisateurUUID: utilisateur.PK_UUID,
-          Initiales: utilisateur.Initiales,
-          Nom: `${utilisateur.Prenom} ${utilisateur.Nom}`.trim().slice(0, 80),
-          Depuis: maintenant,
-          Signal: maintenant,
-        },
-      ],
-      skipDuplicates: true,
-    });
-    const { count } = await this.prisma.xVerrous.updateMany({
-      where: { Cle, Onglet: onglet },
-      data: { Signal: maintenant },
-    });
+    // Deux essais : la fiche fermée puis rouverte aussitôt, sa libération peut effacer la ligne entre la
+    // création (sautée, la ligne existant encore) et le renouvellement ; la ligne est alors recréée
+    for (let essai = 0; essai < 2; essai++) {
+      // Deux onglets en même temps : un seul crée la ligne
+      await this.prisma.xVerrous.createMany({
+        data: [
+          {
+            Cle,
+            Onglet: onglet,
+            UtilisateurUUID: utilisateur.PK_UUID,
+            Initiales: utilisateur.Initiales,
+            Nom: `${utilisateur.Prenom} ${utilisateur.Nom}`.trim().slice(0, 80),
+            Depuis: maintenant,
+            Signal: maintenant,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      const { count } = await this.prisma.xVerrous.updateMany({
+        where: { Cle, Onglet: onglet },
+        data: { Signal: maintenant },
+      });
 
-    if (count > 0) {
-      return { Libre: true, Par: null };
+      if (count > 0) {
+        return { Libre: true, Par: null };
+      }
+
+      const Par = await this.detenteur(Cle);
+      if (Par) return { Libre: false, Par };
     }
 
     return { Libre: false, Par: await this.detenteur(Cle) };

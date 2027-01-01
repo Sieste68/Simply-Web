@@ -586,7 +586,8 @@ describe('Envois et sceaux (e2e)', () => {
       (
         await appel('post', '/caisse', {
           Recette: false,
-          DateEmission: `${AN}-03-10`,
+          // Aujourd'hui : un mouvement de caisse n'est jamais daté dans le futur
+          DateEmission: new Date().toLocaleDateString('sv-SE'),
           Description: 'Ballons',
           MontantTTC: 120,
           MontantTVA: 20,

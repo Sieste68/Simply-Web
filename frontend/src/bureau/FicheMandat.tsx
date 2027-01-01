@@ -444,10 +444,13 @@ export function FicheMandatFenetre({
           />
         )}
         {emargement && fiche && (
-          <FenetreEmargement
-            personnes={fiche.Personnes}
-            surFermeture={() => setEmargement(false)}
-          />
+          // Impression seule : permise même quand un autre tient la fiche
+          <ConfigProvider componentDisabled={false}>
+            <FenetreEmargement
+              personnes={fiche.Personnes}
+              surFermeture={() => setEmargement(false)}
+            />
+          </ConfigProvider>
         )}
         {ajout && fiche && (
           <AjoutPersonne

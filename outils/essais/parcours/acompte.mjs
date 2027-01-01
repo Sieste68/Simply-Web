@@ -47,9 +47,13 @@ try {
   await page.screenshot({ path: 'vues/acompte-3-deduite.png' });
   ok('choix enregistré : total déduit 60,00 €, avertissement « non payée »');
 
+  // Facture fermée d'abord : ouverte, son verrou refuserait l'émission par l'API (409)
+  const liberation = page.waitForResponse((r) => r.url().includes('/api/verrous/liberation'));
+  await page.keyboard.press('Escape');
+  await tiroir.waitFor({ state: 'hidden' });
+  await liberation;
   const emise = await api('POST', `/factures/${finale.PK_UUID}/emission`, { TTC: 199.45, SansEmail: false });
   assert.equal(emise.Reste, 139.45);
-  await page.keyboard.press('Escape');
   await page.reload();
   await page.getByRole('menuitem', { name: 'Factures' }).click();
   await page.getByRole('row').filter({ hasText: emise.IDFacture }).first().getByRole('button', { name: 'Afficher' }).click();

@@ -127,6 +127,18 @@ describe('Membres (e2e)', () => {
 
   describe('graphique', () => {
     it('compte nouveaux, départs et effectif par saison, sans prospects ni supprimés', async () => {
+      /** Saisons sans mouvement, de `debut` à l'année en cours : chaque saison jusqu'à aujourd'hui est présente. */
+      const sansMouvement = (debut: number, fin: number, Effectif: number) =>
+        Array.from({ length: Math.max(0, fin - debut + 1) }, (_, i) => ({
+          Annee: debut + i,
+          Nouveaux: 0,
+          Departs: 0,
+          Effectif,
+        }));
+      const maintenant = new Date();
+      const annee = maintenant.getFullYear();
+      // Saison de septembre à août : celle qui a commencé en septembre dernier
+      const saisonSeptembre = maintenant.getMonth() >= 8 ? annee : annee - 1;
       await get('/membres/totaux-saisons').expect(200, {
         DebutSaison: 1,
         Saisons: [],
@@ -163,6 +175,7 @@ describe('Membres (e2e)', () => {
           // Saison sans mouvement : présente, effectif inchangé
           { Annee: 2025, Nouveaux: 0, Departs: 1, Effectif: 1 },
           { Annee: 2026, Nouveaux: 1, Departs: 0, Effectif: 2 },
+          ...sansMouvement(2027, annee, 2),
         ],
         SansInscription: 1,
       });
@@ -178,7 +191,7 @@ describe('Membres (e2e)', () => {
         { Annee: 2023, Nouveaux: 2, Departs: 0, Effectif: 2 },
         { Annee: 2024, Nouveaux: 0, Departs: 1, Effectif: 1 },
         { Annee: 2025, Nouveaux: 1, Departs: 0, Effectif: 2 },
-        { Annee: 2026, Nouveaux: 0, Departs: 0, Effectif: 2 },
+        ...sansMouvement(2026, saisonSeptembre, 2),
       ]);
     });
   });
