@@ -4,10 +4,12 @@ import { echapper, imprimer } from './impression';
 /** Listes dont l'utilisateur choisit les colonnes (même nom côté serveur, `/preferences/colonnes/:liste`). */
 export type ListeColonnes =
   | 'membres'
+  | 'prospects'
   | 'factures'
   | 'activites'
   | 'caisse'
   | 'ecranMembres'
+  | 'ecranProspects'
   | 'ecranFactures'
   | 'ecranDevis'
   | 'ecranActivites'

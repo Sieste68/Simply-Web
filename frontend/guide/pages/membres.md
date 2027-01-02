@@ -34,10 +34,16 @@ Le bouton **Colonnes** choisit les colonnes de la liste : **Nom de famille**, **
 **Téléphone / e-mail**, **Téléphone**, **E-mail**, **Ville**, **Pays**, **Licence**, **Certificat médical**,
 **Assurance**, **Droit à l'image**, **Rattachement**, **Facturation à**, **Associé à**, **Groupes**,
 **Factures non payées** (nombre de factures émises non soldées et reste à payer, pour la fiche à qui elles sont
-adressées) et **Type de prospect**. Chaque colonne se trie par un clic sur son titre ; pour **Factures non payées**, le premier clic met les plus gros restes à payer en tête. Cochez-les, réglez leur ordre avec les flèches, puis
+adressées). Chaque colonne se trie par un clic sur son titre ; pour **Factures non payées**, le premier clic met les plus gros restes à payer en tête. Cochez-les, réglez leur ordre avec les flèches, puis
 **Appliquer**. Le nom reste toujours affiché, en premier. Votre choix est gardé pour la prochaine fois, pour
 vous seul ; **Colonnes par défaut** revient aux colonnes de départ
 (voir [Choisir et trier les colonnes d'une liste](demarrer.md#choisir-et-trier-les-colonnes-dune-liste)).
+
+L'onglet **Prospects** a ses propres colonnes et garde son propre choix : ni dates de naissance, d'inscription et
+de sortie, ni licence, certificat médical, assurance, droit à l'image ou **Associé à** (champs absents de la fiche
+d'un prospect), mais **Type de prospect**, **SIREN**, **SIRET** et **N° de TVA** ; **Facturation à** s'y appelle
+**Payeur**. Les onglets **Tous** et **Factures non payées**, qui mêlent membres et prospects, proposent toutes les
+colonnes.
 
 ### Anniversaires et fête du jour
 
@@ -239,8 +245,8 @@ Le bouton **Imprimer** propose :
 
 | Choix | Résultat |
 |---|---|
-| **Liste des membres** | Liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à l'image. |
-| **Liste avec colonnes au choix…** | Vous cochez les colonnes (29 au choix, dont **Groupes** et **Factures non payées**) et les ordonnez avec les flèches, puis **Imprimer** ou **Exporter**. Votre choix est gardé pour la prochaine fois. |
+| **Liste des membres** | Liste en paysage : adresse, téléphone et e-mail, licence, certificat médical, assurance, droit à l'image. Sur l'onglet **Prospects** : **Liste des prospects** (type de prospect, adresse, téléphone et e-mail, payeur). |
+| **Liste avec colonnes au choix…** | Vous cochez les colonnes (dont **Groupes** et **Factures non payées** ; celles des prospects à part, comme à l'écran) et les ordonnez avec les flèches, puis **Imprimer** ou **Exporter**. Votre choix est gardé pour la prochaine fois. |
 | **Annuaire avec photos** | Une carte par personne, deux par ligne. |
 | **Étiquettes d'adresses…** | Planches d'étiquettes autocollantes (voir ci-dessous). |
 

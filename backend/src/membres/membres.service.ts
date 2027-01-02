@@ -56,6 +56,9 @@ const CHAMPS_LISTE_ECRAN = {
   CM: true,
   Assurance: true,
   DroitImage: true,
+  SIREN: true,
+  SIRET: true,
+  NumTVA: true,
 } satisfies Prisma.MembresSelect;
 
 /** Adresse de courrier, pour la liste à l'écran. */

@@ -20,7 +20,7 @@ try {
   const id = (await api('POST', '/bureau', { DateDebut: '2023-06-10', DateFin: '2025-06-14', DateAG: '2023-06-10' })).PK_UUID;
   await page.getByRole('menuitem', { name: 'Bureau' }).click();
   await page.getByRole('row').filter({ hasText: '10/06/2023' }).getByRole('button', { name: 'Ouvrir' }).click();
-  const f = page.getByRole('dialog').filter({ hasText: 'Personnes' });
+  const f = page.getByRole('dialog').filter({ hasText: 'Dirigeants' });
   await f.waitFor();
   const fin = f.getByLabel('Fin du mandat');
   for (let i = 0; i < 50 && !(await fin.inputValue()); i++) await page.waitForTimeout(100);

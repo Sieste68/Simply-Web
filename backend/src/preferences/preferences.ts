@@ -1,11 +1,13 @@
 /** Listes dont l'impression et l'export ont des colonnes au choix (ListeStandard de 4D). */
 export const LISTES_COLONNES = [
   'membres',
+  'prospects',
   'factures',
   'activites',
   'caisse',
   // Colonnes affichées à l'écran
   'ecranMembres',
+  'ecranProspects',
   'ecranFactures',
   'ecranDevis',
   'ecranActivites',

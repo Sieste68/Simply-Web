@@ -25,6 +25,10 @@ export interface MembreListe {
   CM: boolean;
   Assurance: boolean;
   DroitImage: boolean;
+  SIREN: string;
+  /** Prospect seulement ; vide sinon. */
+  SIRET: string;
+  NumTVA: string;
   /** Adresse de courrier (celle du membre « Facturation à »). */
   Adresse: {
     Adresse1: string;
@@ -63,6 +67,7 @@ export interface MembreDetail {
   Civilite: boolean;
   SIREN: string;
   SIRET: string;
+  NumTVA: string;
   Actif: boolean;
   EstUnProspect: boolean;
   TypeProspect: string | null;

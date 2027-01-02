@@ -118,6 +118,30 @@ try {
   await page.screenshot({ path: 'vues/colonnes-ecran-liste.png' });
   ok('colonnes de la liste : choix appliqué, groupes affichés, choix gardé');
 
+  // Prospects : leurs propres colonnes et leur propre choix ; les membres gardent le leur
+  const onglet = (n) => page.locator('.ant-segmented-item', { hasText: n }).first().click();
+  await onglet('Prospects');
+  await page.waitForFunction(() => [...document.querySelectorAll('.ant-table-thead th')].some((th) => th.textContent.trim() === 'Type de prospect'));
+  assert.deepEqual(await titres(), ['Nom', 'État', 'Type de prospect', 'Téléphone / e-mail', 'Ville', 'Rattachement']);
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  assert.equal(await caseDe('Licence').count(), 0);
+  assert.equal(await caseDe('Date de naissance').count(), 0);
+  assert.equal(await caseDe('Associé à').count(), 0);
+  await caseDe('SIRET').check();
+  assert.equal(await caseDe('Payeur').count(), 1);
+  await col.getByRole('button', { name: 'Appliquer' }).click();
+  await col.waitFor({ state: 'hidden' });
+  assert.ok((await titres()).includes('SIRET'));
+  await onglet('Membres');
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  assert.deepEqual(await titres(), attendu);
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  assert.equal(await caseDe('Type de prospect').count(), 0);
+  assert.equal(await caseDe('SIRET').count(), 0);
+  assert.equal(await caseDe('Licence').count(), 1);
+  await page.keyboard.press('Escape'); await col.waitFor({ state: 'hidden' });
+  ok('prospects : colonnes et choix séparés des membres');
+
   // Tri par un clic sur l'en-tête : Nom décroissant au second clic, puis E-mail (vides en dernier)
   const premiere = async () => (await page.locator('.ant-table-tbody tr.ant-table-row').first().locator('td').first().innerText()).trim();
   const entete = (t) => page.locator('.ant-table-thead th').filter({ hasText: new RegExp(`^${t}$`) });

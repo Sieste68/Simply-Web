@@ -225,6 +225,7 @@ export const COLONNES_MEMBRES: ColonneMembre[] = [
   },
   { cle: 'SIREN', titre: 'SIREN', csv: (m) => m.SIREN },
   { cle: 'SIRET', titre: 'SIRET', csv: (m) => m.SIRET },
+  { cle: 'NumTVA', titre: 'N° de TVA', csv: (m) => m.NumTVA },
   {
     cle: 'Signature',
     titre: 'Signature',
@@ -232,6 +233,65 @@ export const COLONNES_MEMBRES: ColonneMembre[] = [
     csv: () => '',
     html: () => '<div class="signature"></div>',
   },
+];
+
+/**
+ * Membres et prospects (même table) ont chacun leurs colonnes (décision du 02/01/2027) : celles des champs masqués
+ * dans la fiche d'un prospect ne lui sont pas proposées, celles propres aux prospects ne le sont pas aux membres.
+ * Les listes mêlées (Tous, Factures non payées) gardent toutes les colonnes.
+ */
+export type Population = 'membres' | 'prospects' | 'tous';
+
+/** Colonnes sans objet pour un prospect : champs masqués dans sa fiche. */
+const HORS_PROSPECTS = new Set([
+  'Naissance',
+  'Inscription',
+  'Sortie',
+  'Licence',
+  'CM',
+  'Assurance',
+  'DroitImage',
+  'AssocieA',
+]);
+
+/** Colonnes propres aux prospects (champs effacés quand la fiche devient celle d'un membre). */
+const PROPRES_PROSPECTS = new Set(['TypeProspect', 'SIRET', 'NumTVA']);
+
+/** Colonnes proposées pour une population ; « Facturation à » s'appelle « Payeur » pour les prospects. */
+export function colonnesPour<C extends { cle: string; titre: string }>(
+  catalogue: C[],
+  population: Population,
+): C[] {
+  return catalogue
+    .filter((c) =>
+      population === 'prospects'
+        ? !HORS_PROSPECTS.has(c.cle)
+        : population === 'membres'
+          ? !PROPRES_PROSPECTS.has(c.cle)
+          : true,
+    )
+    .map((c) =>
+      population === 'prospects' && c.cle === 'FactureA'
+        ? { ...c, titre: 'Payeur' }
+        : c,
+    );
+}
+
+/** Population d'un filtre de la liste : Prospects, membres seuls, ou mêlés. */
+export function populationDuFiltre(filtre: string): Population {
+  if (filtre === 'entreprises') return 'prospects';
+  return ['membres', 'anciens', 'inactifs'].includes(filtre)
+    ? 'membres'
+    : 'tous';
+}
+
+/** Colonnes de la « Liste des prospects », et proposées tant que l'utilisateur n'a rien choisi. */
+export const COLONNES_DEFAUT_PROSPECTS = [
+  'Nom',
+  'TypeProspect',
+  'Adresse',
+  'TelEmail',
+  'FactureA',
 ];
 
 /** Colonnes de la « Liste des membres », et proposées tant que l'utilisateur n'a rien choisi. */

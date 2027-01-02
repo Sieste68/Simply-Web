@@ -19,7 +19,7 @@ Après une assemblée générale qui élit un nouveau bureau, cliquez sur **Nouv
 ### La fiche du mandat
 
 - **AG qui a élu ce bureau**, **Début du mandat**, **Fin du mandat**, **Description** ;
-- **Ajouter une personne** : un **Membre** (sans entreprise) et sa **Fonction**, choisie dans la liste (Président, Trésorier,
+- **Dirigeants** (leur nombre entre parenthèses, **Dirigeants (5)**) : **Ajouter une personne** : un **Membre** (sans entreprise) et sa **Fonction**, choisie dans la liste (Président, Trésorier,
   Secrétaire…) ou saisie librement. La fonction s'accorde à l'affichage (« Présidente ») ; **Retirer** une personne ;
 - **Déclaré le** et **Récépissé du** : suivi de la déclaration en préfecture (voir plus bas) ;
 - **Documents** : procès-verbaux, récépissés… (tout type de fichier, 20 Mo au plus). Le titre donne leur nombre,

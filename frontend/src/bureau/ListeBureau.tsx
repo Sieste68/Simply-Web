@@ -109,7 +109,7 @@ export function ListeBureau() {
     },
     {
       cle: 'Personnes',
-      titre: 'Personnes',
+      titre: 'Dirigeants',
       colonne: {
         sorter: trierPar<Mandat>((l) => l.NbPersonnes),
         dataIndex: 'NbPersonnes',

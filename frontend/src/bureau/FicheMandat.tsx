@@ -319,7 +319,9 @@ export function FicheMandatFenetre({
         <Divider />
         <Flex align="center" justify="space-between" gap={8} wrap>
           <Typography.Title level={2} style={{ fontSize: 18, margin: 0 }}>
-            Personnes
+            {fiche?.Personnes.length
+              ? `Dirigeants (${fiche.Personnes.length})`
+              : 'Dirigeants'}
           </Typography.Title>
           <Flex gap={8} wrap>
             <Button

@@ -109,6 +109,8 @@ describe('Préférences de colonnes (e2e)', () => {
       'factures',
       'activites',
       'ecranMembres',
+      'ecranProspects',
+      'prospects',
       'ecranCaisse',
       'ecranUtilisateurs',
     ]) {

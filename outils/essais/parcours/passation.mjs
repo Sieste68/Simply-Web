@@ -35,7 +35,7 @@ try {
     await d.getByText('Terminer le mandat précédent ce même jour (passation de pouvoir)').waitFor();
     await saisirDate(d, "Date de l'AG qui élit le nouveau bureau", '14/06/2025');
     await d.getByRole('button', { name: 'Créer le mandat' }).click();
-    const f = page.getByRole('dialog').filter({ hasText: 'Personnes' });
+    const f = page.getByRole('dialog').filter({ hasText: 'Dirigeants' });
     await f.waitFor();
     // Fiche chargée après l'ouverture
     for (let i = 0; i < 50 && !(await f.getByLabel('Début du mandat').inputValue()); i++) await page.waitForTimeout(100);
@@ -50,7 +50,7 @@ try {
 
   await etape('mandat vide : le début suit la date de l\'AG', async () => {
     await page.getByRole('button', { name: /vide/ }).click();
-    const f = page.getByRole('dialog').filter({ hasText: 'Personnes' });
+    const f = page.getByRole('dialog').filter({ hasText: 'Dirigeants' });
     await f.getByText('Le mandat précédent sans date de fin se terminera ce jour-là (passation de pouvoir).').waitFor();
     await saisirDate(f, 'AG qui a élu ce bureau', '20/06/2026');
     assert.equal(await f.getByLabel('Début du mandat').inputValue(), '20/06/2026');

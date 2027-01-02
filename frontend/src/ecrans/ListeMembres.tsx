@@ -30,7 +30,10 @@ import {
 import { FenetreEtiquettes } from '../membre/Etiquettes';
 import {
   COLONNES_DEFAUT,
+  COLONNES_DEFAUT_PROSPECTS,
   COLONNES_MEMBRES,
+  colonnesPour,
+  populationDuFiltre,
   exporterColonnes,
   exporterMembres,
   imprimerAnnuaire,
@@ -253,10 +256,21 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     },
   },
   texte('TypeProspect', 'Type de prospect', (l) => l.TypeProspect),
+  texte('SIREN', 'SIREN', (l) => l.SIREN),
+  texte('SIRET', 'SIRET', (l) => l.SIRET),
+  texte('NumTVA', 'N° de TVA', (l) => l.NumTVA),
 ];
 
 /** Colonnes de l'écran tant que l'utilisateur n'a rien choisi. */
 const ECRAN_DEFAUT = ['Etat', 'Contacts', 'Ville', 'Rattachement'];
+/** Colonnes de l'onglet Prospects tant que l'utilisateur n'a rien choisi. */
+const ECRAN_DEFAUT_PROSPECTS = [
+  'Etat',
+  'TypeProspect',
+  'Contacts',
+  'Ville',
+  'Rattachement',
+];
 
 export function ListeMembres() {
   const [filtre, setFiltre] = useState('membres');
@@ -277,7 +291,20 @@ export function ListeMembres() {
   const [publipostage, setPublipostage] = useState(false);
   const [choixColonnes, setChoixColonnes] = useState(false);
   const [etiquettes, setEtiquettes] = useState(false);
-  const ecran = useColonnesEcran('ecranMembres', COLONNES_ECRAN, ECRAN_DEFAUT);
+  // Colonnes et choix propres aux prospects ; membres seuls : sans les colonnes des prospects ; listes mêlées : toutes
+  const population = populationDuFiltre(filtre);
+  const ecranMembres = useColonnesEcran(
+    'ecranMembres',
+    colonnesPour(COLONNES_ECRAN, population === 'membres' ? 'membres' : 'tous'),
+    ECRAN_DEFAUT,
+  );
+  const ecranProspects = useColonnesEcran(
+    'ecranProspects',
+    colonnesPour(COLONNES_ECRAN, 'prospects'),
+    ECRAN_DEFAUT_PROSPECTS,
+  );
+  const ecran = population === 'prospects' ? ecranProspects : ecranMembres;
+  const nomListe = population === 'prospects' ? 'prospects' : 'membres';
   const { message } = App.useApp();
 
   /** Filtre, recherche et groupe de la liste affichée, tels que le serveur les attend. */
@@ -323,13 +350,20 @@ export function ListeMembres() {
         message.info('Aucune fiche dans cette liste');
         return;
       }
-      const titre = `${action === 'annuaire' ? 'Annuaire' : 'Liste'} des membres : ${description}`;
+      const titre = `${action === 'annuaire' ? 'Annuaire' : 'Liste'} des ${nomListe} : ${description}`;
       if (action === 'export')
         colonnes
           ? exporterColonnes(details, colonnes)
           : exporterMembres(details);
       else if (action === 'liste')
-        await imprimerListe(details, titre, colonnes);
+        await imprimerListe(
+          details,
+          titre,
+          colonnes ??
+            (population === 'prospects'
+              ? COLONNES_DEFAUT_PROSPECTS
+              : COLONNES_DEFAUT),
+        );
       else await imprimerAnnuaire(details, titre);
     } catch (e) {
       message.error(messageErreur(e));
@@ -400,7 +434,7 @@ export function ListeMembres() {
             trigger={['click']}
             menu={{
               items: [
-                { key: 'liste', label: 'Liste des membres' },
+                { key: 'liste', label: `Liste des ${nomListe}` },
                 { key: 'colonnes', label: 'Liste avec colonnes au choix…' },
                 { key: 'annuaire', label: 'Annuaire avec photos' },
                 { key: 'etiquettes', label: "Étiquettes d'adresses…" },
@@ -519,9 +553,13 @@ export function ListeMembres() {
       )}
       {choixColonnes && (
         <ChoixColonnes
-          liste="membres"
-          catalogue={COLONNES_MEMBRES}
-          defaut={COLONNES_DEFAUT}
+          liste={nomListe}
+          catalogue={colonnesPour(COLONNES_MEMBRES, population)}
+          defaut={
+            population === 'prospects'
+              ? COLONNES_DEFAUT_PROSPECTS
+              : COLONNES_DEFAUT
+          }
           surFermeture={() => setChoixColonnes(false)}
           surImprimer={(cles) => sortir('liste', cles)}
           surExporter={(cles) => sortir('export', cles)}

@@ -1162,7 +1162,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   « Arrêter » puis « Démarrer » relance les **mêmes** conteneurs (0.9.23). Ce qui a marché : Action, **Arrêter**, **Nettoyer** (conteneurs supprimés, dossiers
   gardés), **Créer** → 0.9.24, Container Manager garde la main. Pour la 0.9.22, « Construire » avait sans doute été proposé parce que les conteneurs venaient
   d'être supprimés (`down`). Corrigés : message de fin du script (mode Synology, et nouvelle série), guide d'installation (« Mettre à jour »), consignes de
-  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. **Confirmé avec la 0.9.25 (02/01/2027)** : script (téléchargement), puis Arrêter, Nettoyer, Créer ; « Arrêter » est **nécessaire** avant « Nettoyer ». Commit `129aa73e` ; script et guide : zip 0.9.24 refait avec eux ; écran Paramètres, Version : publié en **0.9.25** (02/01/2027).
+  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. **Confirmé avec la 0.9.25 (02/01/2027)** : script (téléchargement), puis Arrêter, Nettoyer, Créer ; « Arrêter » est **nécessaire** avant « Nettoyer ». **Avec la 0.9.26 (02/01/2027)** : « Nettoyer » puis « Créer » ont suffi, sans « Arrêter » ; consignes gardées (Arrêter, Nettoyer, Créer) en attendant la vérification à la prochaine mise à jour (voir « Questions en suspens »). Commit `129aa73e` ; script et guide : zip 0.9.24 refait avec eux ; écran Paramètres, Version : publié en **0.9.25** (02/01/2027).
 - **Fiche membre : onglets et payeurs** (02/01/2027, demandes de l'utilisateur ; publié en **0.9.25**) : liste « Payeur » / « Facturation à » / « Associé à » **triée**
   par nom affiché (`Identite.tsx`, `localeCompare` fr : `GET /membres` trie par nom, pas par dénomination). Onglet **Documents placé avant Devis** (et Factures)
   et libellé **« Documents (n) »** ; **« Factures (n) »** = factures restant à payer seulement (`NbFacturesAPayer` de `GET /membres/:id` : émises ou payées en
@@ -1191,6 +1191,15 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   « E-mail envoyé le JJ/MM/AAAA à HH:MM à … : « objet » (pièces jointes : …) » à la fin de `Commentaire`. Écran : bouton « Envoyer un e-mail » de chaque carte
   du Suivi contact (`membre/EnvoiInteraction.tsx`) ; `ZoneJustificatif` prend `limite` (texte de la taille). Tests : `test/envois.e2e-spec.ts` ; parcours
   `envois.mjs` (faux SMTP). Guide : Membres.
+- **Bureau : « Dirigeants (n) »** (02/01/2027, demande de l'utilisateur) : titre de la section des personnes du mandat et colonne de la liste (clé `Personnes` gardée).
+  Guide : Bureau ; parcours `datefin.mjs`, `passation.mjs`.
+- **Colonnes des membres et des prospects séparées** (02/01/2027, demande de l'utilisateur, option A : même table, colonnes propres) : `sortiesMembres.ts`
+  `colonnesPour(catalogue, population)`, `populationDuFiltre` (Prospects = `entreprises` ; `membres`, `anciens`, `inactifs` = membres ; Tous et Factures non payées = toutes).
+  Prospects : ni Naissance, Inscription, Sortie, Licence, CM, Assurance, DroitImage, AssocieA ; « Facturation à » titré **Payeur** ; choix gardés à part
+  (`ecranProspects`, `prospects` ajoutées à `LISTES_COLONNES` ; aucune migration), défauts `ECRAN_DEFAUT_PROSPECTS` (État, Type de prospect, Téléphone / e-mail, Ville,
+  Rattachement) et `COLONNES_DEFAUT_PROSPECTS` (impression « Liste des prospects »). Membres : ni Type de prospect, ni SIRET, ni N° de TVA (SIREN gardé). Choix existants
+  inchangés (clés inconnues ignorées). `GET /membres` renvoie aussi `SIREN`, `SIRET`, `NumTVA` ; colonne `NumTVA` ajoutée à l'impression et l'export au choix.
+  Tests : `test/preferences.e2e-spec.ts` ; parcours `groupes.mjs`. Guide : Membres.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
@@ -1243,5 +1252,6 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    Envoi sur GitHub : seulement quand l'utilisateur dit « pousse » (le contrôle automatique bloque sinon) ; étiquettes : demander à chaque fois.
 
 ## Questions en suspens
+- **Mise à jour sur Synology : « Arrêter » utile ?** 0.9.25 : « Arrêter » nécessaire avant « Nettoyer » ; 0.9.26 : « Nettoyer » puis « Créer » ont suffi. À vérifier à la prochaine mise à jour ; si « Arrêter » est inutile, le retirer du compte rendu du script (`installation/mettre-a-jour.sh`), du guide d'installation et de Paramètres, Version (`Version.tsx`). Un « Arrêter » de trop ne gêne pas.
 - `npm audit` : **0** depuis le 25/12/2026 (28 avant). `npm audit fix` sans `--force`, `@nestjs/mau` retiré (inutilisé), et `overrides` dans `backend/package.json` : `effect` 3.22.6 et `mysql2` 3.27.0
   (fixés par Prisma 7 en versions vulnérables), `glob` 14.0.9 et `minimatch` 11.0.10 sous `test-exclude` (jest). **À relire à chaque mise à jour de Prisma ou de jest** (retirer ceux devenus inutiles). Ne jamais lancer `npm audit fix --force`.
