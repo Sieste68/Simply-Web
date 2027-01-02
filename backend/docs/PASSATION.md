@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 01/01/2027, version publiée 0.9.24)
+# Simply Asso Web — passation (état au 02/01/2027, version publiée 0.9.25)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1028,7 +1028,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
-## Évolutions du 30/12/2026 au 01/01/2027 (0.9.12 à 0.9.24, demandes de l'utilisateur)
+## Évolutions du 30/12/2026 au 02/01/2027 (0.9.12 à 0.9.25, demandes de l'utilisateur)
 - **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
   `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
 - **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
@@ -1162,8 +1162,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   « Arrêter » puis « Démarrer » relance les **mêmes** conteneurs (0.9.23). Ce qui a marché : Action, **Arrêter**, **Nettoyer** (conteneurs supprimés, dossiers
   gardés), **Créer** → 0.9.24, Container Manager garde la main. Pour la 0.9.22, « Construire » avait sans doute été proposé parce que les conteneurs venaient
   d'être supprimés (`down`). Corrigés : message de fin du script (mode Synology, et nouvelle série), guide d'installation (« Mettre à jour »), consignes de
-  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. Commit `129aa73e` ; hors de l'image (textes du script et du guide), zip 0.9.24 refait avec eux.
-- **Fiche membre : onglets et payeurs** (02/01/2027, demandes de l'utilisateur ; non publié) : liste « Payeur » / « Facturation à » / « Associé à » **triée**
+  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. Commit `129aa73e` ; script et guide : zip 0.9.24 refait avec eux ; écran Paramètres, Version : publié en **0.9.25** (02/01/2027).
+- **Fiche membre : onglets et payeurs** (02/01/2027, demandes de l'utilisateur ; publié en **0.9.25**) : liste « Payeur » / « Facturation à » / « Associé à » **triée**
   par nom affiché (`Identite.tsx`, `localeCompare` fr : `GET /membres` trie par nom, pas par dénomination). Onglet **Documents placé avant Devis** (et Factures)
   et libellé **« Documents (n) »** ; **« Factures (n) »** = factures restant à payer seulement (`NbFacturesAPayer` de `GET /membres/:id` : émises ou payées en
   partie, hors avoirs, du « Facturation à », comme l'onglet et le filtre « Factures non payées ») ; rien d'affiché à 0 (`avecNombre`, `FenetreMembre.tsx`). Nombres
@@ -1203,7 +1203,7 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.24 le 01/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.25 le 02/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1213,8 +1213,8 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 01/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.24 (étiquette `v0.9.24` poussée ; téléphones d'outre-mer avec indicatif, convertis au premier démarrage, et carte approchée à l'étranger ; installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.22 a été installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
-   `dist/guide-simply-asso-web-0.9.24.zip` (15 pages, avec les scripts de mise à jour, consignes Nettoyer puis Créer, et les copies d'écran du 01/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   **Reprise de la discussion** (état du 02/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.25 (étiquette `v0.9.25` poussée ; payeurs triés, onglet Documents avant Devis avec son nombre, onglet Factures avec le nombre à payer ; la 0.9.24 (téléphones d'outre-mer avec indicatif, carte approchée à l'étranger) a été installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.22 a été installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
+   `dist/guide-simply-asso-web-0.9.25.zip` (15 pages, avec les scripts de mise à jour, consignes Nettoyer puis Créer, et les copies d'écran du 02/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
