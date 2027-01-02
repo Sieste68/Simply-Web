@@ -30,7 +30,8 @@ et la liste **Tous les groupes** n'affiche que les membres d'un groupe.
 ### Colonnes affichées
 
 Le bouton **Colonnes** choisit les colonnes de la liste : **Nom de famille**, **Prénom**, **Entreprise**,
-**Civilité**, **État**, les dates de **naissance**, d'**inscription** et de **sortie**, **Adresse**, **Code postal**,
+**Civilité**, **État**, les dates de **naissance**, d'**inscription** et de **sortie**, **Adresse** (rue, puis code postal et ville ;
+triée par ville), **Code postal**,
 **Téléphone / e-mail**, **Téléphone**, **E-mail**, **Ville**, **Pays**, **Licence**, **Certificat médical**,
 **Assurance**, **Droit à l'image**, **Rattachement**, **Facturation à**, **Associé à**, **Groupes**,
 **Factures non payées** (nombre de factures émises non soldées et reste à payer, pour la fiche à qui elles sont
@@ -155,7 +156,7 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 | **Devis** | Les devis de la personne qui paie (si le module Devis est activé). |
 | **Factures** | Les factures de la personne qui paie, avec le total en bas. Le nombre sur l'onglet, **Factures (2)**, est celui des factures **restant à payer** (entièrement ou en partie). |
 | **Bureau** | Les mandats où le membre a eu une fonction (si le module Bureau est activé). |
-| **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus) ; **Tout télécharger** réunit les pièces jointes de l'interaction en un fichier ZIP ; **Envoyer un e-mail** (voir ci-dessous). |
+| **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus) ; **Tout télécharger** réunit les pièces jointes de l'interaction en un fichier ZIP ; **Envoyer un e-mail** (voir ci-dessous). En bas, **E-mails envoyés (n)** liste tout ce qui a été envoyé à la personne (e-mails aux membres, convocations, factures, devis, reçus fiscaux, e-mails d'interaction), du plus récent au plus ancien : un clic sur la ligne montre le texte. |
 | **RIB** | Banque, IBAN et BIC, gardés **chiffrés**. Un seul RIB par fiche. |
 
 ### Envoyer un e-mail depuis une interaction
@@ -234,7 +235,7 @@ sans groupe coché, c'est la liste affichée) :
 - Les messages partent à un rythme régulier (une pause toutes les 30) pour ne pas être refusés par le serveur
   de messagerie. L'envoi continue sur le serveur même si la fenêtre est fermée ; **Arrêter après ce message** l'interrompt.
 - Si un message est refusé par le serveur de messagerie, les 50 adresses de ce message sont signalées en échec.
-- **Messages déjà envoyés** garde l'historique : **Voir** le message, ou **Reprendre l'objet et le texte** pour un nouvel envoi.
+- Chaque message envoyé se relit dans l'onglet **Suivi contact** de la fiche de chaque destinataire (**E-mails envoyés**).
   Les pièces jointes ne sont pas gardées.
 
 La messagerie de l'association doit être réglée (**Paramètres, Messagerie**).

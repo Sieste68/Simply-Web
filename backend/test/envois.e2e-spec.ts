@@ -469,6 +469,17 @@ describe('Envois et sceaux (e2e)', () => {
     expect((await appel('get', chemin).expect(200)).body.Envois).toHaveLength(
       1,
     );
+    // Visible aussi dans la liste des e-mails du Suivi contact
+    expect(
+      (await appel('get', `/membres/${id}/emails`).expect(200)).body,
+    ).toEqual([
+      expect.objectContaining({
+        Objet: 'Votre adhésion',
+        Origine: 'Interaction',
+        Adresse: 'marc@exemple.fr',
+        PiecesJointes: 2,
+      }),
+    ]);
 
     // Même nom déposé de nouveau, pièce d'une autre interaction : refus, rien ne part
     await envoyer([], 'Devis été.txt').expect(409);

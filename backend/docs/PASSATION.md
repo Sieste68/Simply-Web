@@ -1200,6 +1200,15 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   Rattachement) et `COLONNES_DEFAUT_PROSPECTS` (impression « Liste des prospects »). Membres : ni Type de prospect, ni SIRET, ni N° de TVA (SIREN gardé). Choix existants
   inchangés (clés inconnues ignorées). `GET /membres` renvoie aussi `SIREN`, `SIRET`, `NumTVA` ; colonne `NumTVA` ajoutée à l'impression et l'export au choix.
   Tests : `test/preferences.e2e-spec.ts` ; parcours `groupes.mjs`. Guide : Membres. Publié (avec « Dirigeants ») en **0.9.27**.
+- **Colonne « Adresse » de la liste des membres et des prospects** (02/01/2027, demande de l'utilisateur) : rue, complément, puis « code postal ville » ;
+  **tri sur la ville seule** (`ListeMembres.tsx`). Impression et export inchangés. Parcours `groupes.mjs` (adresses inventées). Guide : Membres.
+- **E-mails envoyés dans le Suivi contact** (02/01/2027, demande de l'utilisateur ; choix « section lue + retrait ») : `GET /membres/:id/emails`
+  (`membres/emails-membre.service.ts`) : messages dont la fiche est `Messages.MembreUUID` ou destinataire (`Destinataires.MembreUUID`), du plus récent au plus ancien,
+  avec objet, texte, pièces jointes (nombre), adresse, échec, **origine** tirée de `RefUUID` (facture ou avoir, devis, reçu fiscal, interaction, convocation ; sinon
+  « E-mail aux membres », ou « E-mail » pour un message de 4D adressé à la fiche). Lecture seule, aucune migration, messages passés compris. Écran : section
+  « E-mails envoyés (n) » en bas du Suivi contact (`membre/EmailsMembre.tsx`, texte au clic). **Historique retiré de la fenêtre « E-mail aux membres »** (plus de
+  « Voir » ni de « Reprendre l'objet et le texte ») ; routes `GET /publipostage` (`Historique`) et `GET /publipostage/:id` gardées (tests), inutilisées par l'écran.
+  Tests : `test/publipostage.e2e-spec.ts`, `test/envois.e2e-spec.ts` ; parcours `groupes.mjs`. Guide : Membres.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau

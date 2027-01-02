@@ -148,11 +148,16 @@ const COLONNES_ECRAN: ColonneEcran<MembreListe>[] = [
     cle: 'Adresse',
     titre: 'Adresse',
     colonne: {
-      sorter: trierPar<MembreListe>((l) => l.Adresse?.Adresse1),
+      // Adresse complète, plus lisible ; le tri se fait sur la ville seule (demande du 02/01/2027)
+      sorter: trierPar<MembreListe>((l) => l.Adresse?.Ville),
       render: (_, m) =>
-        [m.Adresse?.Adresse1, m.Adresse?.Adresse2]
+        [
+          m.Adresse?.Adresse1,
+          m.Adresse?.Adresse2,
+          [m.Adresse?.CP, m.Adresse?.Ville].filter(Boolean).join(' '),
+        ]
           .filter(Boolean)
-          .map((ligne) => <div key={ligne}>{ligne}</div>),
+          .map((ligne, i) => <div key={i}>{ligne}</div>),
     },
   },
   texte('CP', 'Code postal', (l) => l.Adresse?.CP),

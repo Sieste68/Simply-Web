@@ -9,6 +9,7 @@ import { AnniversairesService } from './anniversaires.service';
 import { ConversionTelephonesService } from './conversion-telephones.service';
 import { DocumentsFicheService } from './documents-fiche.service';
 import { DocumentsInteractionService } from './documents-interaction.service';
+import { EmailsMembreService } from './emails-membre.service';
 import { EnvoiInteractionService } from './envoi-interaction.service';
 import { FichiersMembreController } from './fichiers-membre.controller';
 import { GraphiqueMembresService } from './graphique-membres.service';
@@ -41,6 +42,7 @@ import { SuiviMembreController } from './suivi-membre.controller';
     PhotoService,
     DocumentsInteractionService,
     EnvoiInteractionService,
+    EmailsMembreService,
     DocumentsFicheService,
     ConversionTelephonesService,
     ImportMembresService,

@@ -21,6 +21,8 @@ import type {
   PreparationEnvoiInteraction,
 } from './envoi-interaction.service';
 import { EnvoiInteractionService } from './envoi-interaction.service';
+import type { EmailMembre } from './emails-membre.service';
+import { EmailsMembreService } from './emails-membre.service';
 import { InteractionDto } from './dto/interaction.dto';
 import { RibDto } from './dto/rib.dto';
 import type { Interaction } from './interactions.service';
@@ -38,7 +40,14 @@ export class SuiviMembreController {
     private readonly rib: RibService,
     private readonly interactions: InteractionsService,
     private readonly envoi: EnvoiInteractionService,
+    private readonly emails: EmailsMembreService,
   ) {}
+
+  /** E-mails envoyés à la fiche (e-mails aux membres, convocations, factures, devis, reçus, interactions). */
+  @Get('emails')
+  listerEmails(@Param('id') id: string): Promise<EmailMembre[]> {
+    return this.emails.lister(id);
+  }
 
   /** Message proposé (adresse, objet, texte signé), pièces jointes à cocher, envois déjà faits. */
   @Get('interactions/:idInteraction/envoi')

@@ -276,6 +276,34 @@ describe('Publipostage (e2e)', () => {
         { Nom: 'MARTIN Léo', Adresse: 'anne@exemple.fr', Echec: false },
       ],
     });
+    // Suivi contact de chaque fiche : l'e-mail reçu, texte compris (adresse partagée : la fiche le voit aussi)
+    const { body: recusLeo } = await appel(
+      'get',
+      `/membres/${leo}/emails`,
+    ).expect(200);
+    expect(recusLeo).toEqual([
+      expect.objectContaining({
+        Objet: 'Répétition',
+        Texte: 'Bonjour,\nRépétition jeudi.',
+        Origine: 'E-mail aux membres',
+        Adresse: 'anne@exemple.fr',
+        PiecesJointes: 1,
+        Envoye: true,
+        Echec: false,
+      }),
+    ]);
+    const { body: recusInes } = await appel(
+      'get',
+      `/membres/${ines}/emails`,
+    ).expect(200);
+    expect(recusInes).toEqual([
+      expect.objectContaining({ Adresse: 'ines@exemple.fr', PiecesJointes: 0 }),
+    ]);
+    expect(
+      (await appel('get', `/membres/${luc}/emails`).expect(200)).body,
+    ).toEqual([]);
+    await appel('get', `/membres/${'F'.repeat(32)}/emails`).expect(404);
+
     // Les messages d'un mandat ou d'une facture ne sont pas du publipostage
     const mandat = await prisma.messages.findFirstOrThrow();
     await prisma.messages.update({

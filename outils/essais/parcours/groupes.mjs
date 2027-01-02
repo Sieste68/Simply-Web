@@ -51,8 +51,11 @@ try {
   await api('PUT', '/parametres/messagerie', { Hote: '127.0.0.1', Port: portSmtp, Utilisateur: 'asso', MotDePasse: 'mdp', Expediteur: 'club@exemple.fr', NomExpediteur: 'Club Essai' });
   const anne = await membre({ Nom: 'Martin', Prenom: 'Anne', Civilite: false }, 'anne@exemple.fr');
   await membre({ Nom: 'Martin', Prenom: 'Léo', Regroupement: anne });
-  await membre({ Nom: 'Durand', Prenom: 'Luc' });
-  await membre({ Nom: 'Petit', Prenom: 'Inès', Civilite: false }, 'ines@exemple.fr');
+  const luc = await membre({ Nom: 'Durand', Prenom: 'Luc' });
+  const ines = await membre({ Nom: 'Petit', Prenom: 'Inès', Civilite: false }, 'ines@exemple.fr');
+  // Adresses inventées : Lyon avant Amiens dans l'ordre des noms, l'inverse dans celui des villes
+  await api('POST', `/membres/${luc}/adresses`, { Adresse1: '3 Rue Des Essais', Adresse2: '', CP: '69001', Ville: 'Lyon', Pays: 'France' });
+  await api('POST', `/membres/${ines}/adresses`, { Adresse1: '8 Place Du Test', Adresse2: 'Bâtiment B', CP: '80000', Ville: 'Amiens', Pays: 'France' });
   await membre({ Nom: 'Bernard', Prenom: 'Zoé', Civilite: false }, 'zoe@exemple.fr');
   await page.reload();
   await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
@@ -142,6 +145,30 @@ try {
   await page.keyboard.press('Escape'); await col.waitFor({ state: 'hidden' });
   ok('prospects : colonnes et choix séparés des membres');
 
+  // Colonne Adresse : rue, puis code postal et ville ; triée par la ville seule
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  await caseDe('Adresse').check();
+  await col.getByRole('button', { name: 'Appliquer' }).click();
+  await col.waitFor({ state: 'hidden' });
+  const ligneInes = page.getByRole('row').filter({ hasText: 'PETIT Inès' });
+  const cellule = ligneInes.locator('td').nth((await titres()).indexOf('Adresse'));
+  assert.deepEqual((await cellule.locator('div').allInnerTexts()).map((t) => t.trim()), ['8 Place Du Test', 'Bâtiment B', '80000 Amiens']);
+  await page.locator('.ant-table-thead th').filter({ hasText: /^Adresse$/ }).click();
+  const noms = async () => (await page.locator('.ant-table-tbody tr.ant-table-row td:first-child').allInnerTexts()).map((t) => t.trim());
+  const ordre = await noms();
+  assert.ok(ordre.indexOf('PETIT Inès') < ordre.indexOf('DURAND Luc'), ordre.join(', '));
+  await page.screenshot({ path: 'vues/colonne-adresse.png' });
+  // Retour à l'état attendu par la suite : colonne retirée, tri d'origine
+  await page.getByRole('button', { name: 'Colonnes', exact: true }).click();
+  await caseDe('Adresse').uncheck();
+  await col.getByRole('button', { name: 'Appliquer' }).click();
+  await col.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.getByRole('button', { name: 'MARTIN Anne' }).waitFor();
+  assert.deepEqual(await titres(), attendu);
+  ok('colonne Adresse : code postal et ville, tri par ville');
+
+
   // Tri par un clic sur l'en-tête : Nom décroissant au second clic, puis E-mail (vides en dernier)
   const premiere = async () => (await page.locator('.ant-table-tbody tr.ant-table-row').first().locator('td').first().innerText()).trim();
   const entete = (t) => page.locator('.ant-table-thead th').filter({ hasText: new RegExp(`^${t}$`) });
@@ -213,20 +240,12 @@ try {
   await pub.getByText(/Envoi terminé : 1 message parti sur 1/).waitFor({ timeout: 30000 });
   assert.deepEqual(recus.map((r) => r.rcpt), [['club@exemple.fr', 'anne@exemple.fr', 'ines@exemple.fr']]);
   assert.ok(recus[0].contenu.includes('partition.pdf'));
-  await pub.getByText('Messages déjà envoyés').waitFor();
+  // L'historique n'est plus dans la fenêtre : il est dans le Suivi contact de chaque fiche
+  assert.equal(await pub.getByText('Messages déjà envoyés').count(), 0);
   await page.screenshot({ path: 'vues/publipostage.png' });
-  ok('e-mail au groupe : 1 message groupé en copie cachée, pièce jointe, historique');
-
-  await pub.getByRole('button', { name: 'Voir' }).click();
-  const det = page.getByRole('dialog', { name: 'Répétition jeudi' });
-  await det.getByText('Répétition jeudi à 20 h.').waitFor();
-  await det.getByText('2 destinataires').waitFor();
-  await det.getByRole('button', { name: "Reprendre l'objet et le texte" }).click();
-  assert.equal(await pub.getByLabel('Objet').inputValue(), 'Répétition jeudi');
-  ok('message passé relu et repris');
+  ok('e-mail au groupe : 1 message groupé en copie cachée, pièce jointe');
 
   // Groupes cochés dans la fenêtre : remplacent la liste affichée
-  await det.getByRole('button', { name: 'Fermer' }).first().click().catch(() => {});
   await pub.getByLabel('Groupes').click();
   await page.getByTitle('Chorale', { exact: true }).click();
   await page.keyboard.press('Escape');
@@ -234,6 +253,20 @@ try {
   await pub.getByRole('cell', { name: 'MARTIN Anne' }).waitFor();
   await page.screenshot({ path: 'vues/publipostage-groupes.png' });
   ok('e-mail : groupe coché dans la fenêtre');
+
+  // Suivi contact de la fiche : l'e-mail reçu, texte au clic
+  await pub.getByRole('button', { name: 'Fermer', exact: true }).first().click();
+  await pub.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'MARTIN Anne' }).click();
+  await page.getByRole('tab', { name: 'Suivi contact' }).click();
+  await page.getByText('E-mails envoyés (1)').waitFor();
+  const ligne = page.getByRole('row').filter({ hasText: 'Répétition jeudi' });
+  await ligne.getByText('E-mail aux membres').waitFor();
+  await ligne.getByText('anne@exemple.fr').waitFor();
+  await ligne.click();
+  await page.getByText('Répétition jeudi à 20 h.', { exact: false }).waitFor();
+  await page.screenshot({ path: 'vues/suivi-emails.png' });
+  ok('e-mail reçu visible dans le Suivi contact de la fiche');
 
   assert.deepEqual(erreurs, []);
   ok('aucune erreur dans la page');

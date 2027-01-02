@@ -9,20 +9,13 @@ import {
   Modal,
   Select,
   Table,
-  Tag,
   Typography,
   Upload,
 } from 'antd';
 import type { UploadFile } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { appeler, messageErreur } from '../api';
-import {
-  ADRESSES_PAR_MESSAGE,
-  Avancement,
-  duree,
-  heure,
-} from '../bureau/Convocation';
-import { dateFr } from '../dates';
+import { ADRESSES_PAR_MESSAGE, Avancement, duree } from '../bureau/Convocation';
 import type { Groupe } from './Groupes';
 import { ICONES } from '../icones';
 
@@ -44,22 +37,6 @@ interface EtatEnvoi {
   PauseJusqua: string | null;
 }
 
-interface MessagePasse {
-  PK_UUID: string;
-  Date: string | null;
-  Heure: number | null;
-  Objet: string;
-  PiecesJointes: number;
-  Envoye: boolean;
-  Envoyes: number;
-  Echecs: number;
-}
-
-interface DetailMessage extends MessagePasse {
-  Texte: string;
-  Destinataires: { Nom: string; Adresse: string | null; Echec: boolean }[];
-}
-
 interface Preparation {
   MessagerieReglee: boolean;
   Association: string;
@@ -70,7 +47,6 @@ interface Preparation {
   Destinataires: Destinataire[];
   Messages: number;
   DureeSecondes: number;
-  Historique: MessagePasse[];
   Etat: EtatEnvoi;
 }
 
@@ -110,7 +86,6 @@ export function FenetrePublipostage({
   const [etat, setEtat] = useState<EtatEnvoi>();
   const [lancement, setLancement] = useState(false);
   const [maintenant, setMaintenant] = useState(Date.now());
-  const [detail, setDetail] = useState<DetailMessage>();
   const [coches, setCoches] = useState<string[]>([]);
   // Groupes cochés : leurs membres ; sinon la liste affichée
   const source: Record<string, string> = coches.length
@@ -247,11 +222,6 @@ export function FenetrePublipostage({
   const arreter = () =>
     appeler<EtatEnvoi>('POST', '/publipostage/arret')
       .then(setEtat)
-      .catch((e: unknown) => message.error(messageErreur(e)));
-
-  const ouvrir = (id: string) =>
-    appeler<DetailMessage>('GET', `/publipostage/${id}`)
-      .then(setDetail)
       .catch((e: unknown) => message.error(messageErreur(e)));
 
   return (
@@ -424,109 +394,6 @@ export function FenetrePublipostage({
           adresses des autres, et une famille qui partage une adresse ne le
           reçoit qu'une fois. Un message toutes les 3 s.
         </Typography.Paragraph>
-      )}
-      {prep && prep.Historique.length > 0 && (
-        <>
-          <Divider titlePlacement="start">Messages déjà envoyés</Divider>
-          <Table<MessagePasse>
-            rowKey="PK_UUID"
-            size="small"
-            dataSource={prep.Historique}
-            pagination={prep.Historique.length > 10 ? { pageSize: 10 } : false}
-            columns={[
-              {
-                title: 'Le',
-                render: (_, h) =>
-                  h.Date
-                    ? `${dateFr(h.Date)}${h.Heure !== null ? ` à ${heure(h.Heure)}` : ''}`
-                    : '',
-              },
-              {
-                title: 'Objet',
-                render: (_, h) => (
-                  <>
-                    {h.Objet}
-                    {!h.Envoye && (
-                      <Tag style={{ marginLeft: 8 }}>Non envoyé</Tag>
-                    )}
-                  </>
-                ),
-              },
-              { title: 'Pièces', dataIndex: 'PiecesJointes' },
-              { title: 'Envoyés', dataIndex: 'Envoyes' },
-              {
-                title: 'Échecs',
-                render: (_, h) =>
-                  h.Echecs ? <Tag color="red">{h.Echecs}</Tag> : 0,
-              },
-              {
-                title: '',
-                render: (_, h) => (
-                  <Button
-                    size="small"
-                    type="link"
-                    onClick={() => void ouvrir(h.PK_UUID)}
-                  >
-                    Voir
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        </>
-      )}
-      {detail && (
-        <Modal
-          open
-          title={detail.Objet || '(sans objet)'}
-          width={700}
-          onCancel={() => setDetail(undefined)}
-          footer={
-            <Flex justify="end" gap={8}>
-              <Button onClick={() => setDetail(undefined)}>Fermer</Button>
-              <Button
-                type="primary"
-                disabled={enCours}
-                onClick={() => {
-                  form.setFieldsValue({
-                    Objet: detail.Objet,
-                    Texte: detail.Texte,
-                  });
-                  setDetail(undefined);
-                  message.info(
-                    'Objet et texte repris : vérifiez-les avant d\u2019envoyer',
-                  );
-                }}
-              >
-                Reprendre l'objet et le texte
-              </Button>
-            </Flex>
-          }
-        >
-          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }}>
-            {detail.Texte}
-          </Typography.Paragraph>
-          <Divider titlePlacement="start">
-            {detail.Destinataires.length} destinataire
-            {detail.Destinataires.length > 1 ? 's' : ''}
-          </Divider>
-          <Table
-            rowKey={(d) => `${d.Nom}-${d.Adresse}`}
-            size="small"
-            dataSource={detail.Destinataires}
-            pagination={
-              detail.Destinataires.length > 20 ? { pageSize: 20 } : false
-            }
-            columns={[
-              { title: 'Nom', dataIndex: 'Nom' },
-              { title: 'Adresse', dataIndex: 'Adresse' },
-              {
-                title: '',
-                render: (_, d) => d.Echec && <Tag color="red">Échec</Tag>,
-              },
-            ]}
-          />
-        </Modal>
       )}
     </Modal>
   );

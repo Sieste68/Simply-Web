@@ -17,10 +17,11 @@ import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
 import type { Interaction } from '../types';
 import { Documents } from './Documents';
+import { EmailsMembre } from './EmailsMembre';
 import { EnvoiInteraction } from './EnvoiInteraction';
 import { FenetreSaisie } from './FenetreSaisie';
 
-/** Échanges avec le membre, et leurs pièces jointes. */
+/** Échanges avec le membre, leurs pièces jointes, et les e-mails qui lui ont été envoyés. */
 export function Suivi({ idMembre }: { idMembre: string }) {
   const { message } = App.useApp();
   const [interactions, setInteractions] = useState<Interaction[]>();
@@ -117,6 +118,7 @@ export function Suivi({ idMembre }: { idMembre: string }) {
           />
         </Card>
       ))}
+      <EmailsMembre idMembre={idMembre} version={version} />
       {edition && (
         <FenetreSaisie<Omit<Interaction, 'PK_UUID'>>
           titre={
