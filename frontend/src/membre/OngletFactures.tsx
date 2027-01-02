@@ -6,12 +6,21 @@ import { useFactures } from '../factures/useFactures';
 import { ICONES } from '../icones';
 import type { FicheMembre } from '../types';
 
-/** Factures du membre, ou de celui à qui il est facturé. */
-export function OngletFactures({ membre }: { membre: FicheMembre }) {
+/** Factures du membre, ou de celui à qui il est facturé. `surChangement` : après une écriture (nombre à payer de l'onglet). */
+export function OngletFactures({
+  membre,
+  surChangement,
+}: {
+  membre: FicheMembre;
+  surChangement?: () => void;
+}) {
   const [ouverte, setOuverte] = useState<{ id?: string }>();
-  const { factures, chargement, erreur, recharger } = useFactures({
-    membre: membre.PK_UUID,
-  });
+  const liste = useFactures({ membre: membre.PK_UUID });
+  const { factures, chargement, erreur } = liste;
+  const recharger = () => {
+    liste.recharger();
+    surChangement?.();
+  };
   const payeur =
     membre.FactureA && membre.FactureA.PK_UUID !== membre.PK_UUID
       ? membre.FactureA

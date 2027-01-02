@@ -267,6 +267,11 @@ try {
     const contrat = { name: 'contrat été.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('v1') };
     await docFiche.setInputFiles(contrat);
     await page.getByRole('link', { name: 'contrat été.docx' }).waitFor();
+    // Nombre de documents sur l'onglet, placé avant Devis et Factures
+    await page.getByRole('tab', { name: 'Documents (1)' }).waitFor();
+    const onglets = await page.locator('.ant-drawer .ant-tabs-tab').allTextContents();
+    const rang = (n) => onglets.findIndex((t) => t.startsWith(n));
+    assert.ok(rang('Documents') < rang('Factures') && (rang('Devis') < 0 || rang('Documents') < rang('Devis')), onglets.join(' | '));
     await docFiche.setInputFiles({ ...contrat, buffer: Buffer.from('v2') });
     await bouton('Remplacer').last().click();
     await page.getByText('Voulez-vous le remplacer ?').waitFor({ state: 'hidden' });
@@ -282,6 +287,7 @@ try {
     await lacherFiche(['plan.dwg', 'tarifs.xlsx']);
     await page.getByRole('link', { name: 'plan.dwg' }).waitFor();
     await page.getByRole('link', { name: 'tarifs.xlsx' }).waitFor();
+    await page.getByRole('tab', { name: 'Documents (3)' }).waitFor();
     await vue('11b-documents-prospect');
     await fermer();
     // Second prospect payé par le premier

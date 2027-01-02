@@ -27,6 +27,11 @@ import { Photo } from './Photo';
 import { Suivi } from './Suivi';
 
 /** Fiche complète d'un membre ; sans `id`, création d'un nouveau membre. */
+/** Libellé d'onglet suivi d'un nombre, s'il n'est pas nul : « Documents (3) ». */
+function avecNombre(libelle: string, nombre: number) {
+  return nombre > 0 ? `${libelle} (${nombre})` : libelle;
+}
+
 export function FenetreMembre({
   id,
   prospect,
@@ -213,6 +218,24 @@ export function FenetreMembre({
                       children: <OngletActivites idMembre={membre.PK_UUID} />,
                     },
                   ]),
+              // Prospects toujours ; membres selon l'option, ou s'ils ont déjà des documents
+              ...(membre.EstUnProspect ||
+              options?.DocumentsMembres ||
+              membre.NbDocuments > 0
+                ? [
+                    {
+                      key: 'documents',
+                      label: avecNombre('Documents', membre.NbDocuments),
+                      icon: ICONES.documents,
+                      children: (
+                        <OngletDocuments
+                          idMembre={membre.PK_UUID}
+                          surChangement={recharger}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
               ...(devisActif
                 ? [
                     {
@@ -225,9 +248,12 @@ export function FenetreMembre({
                 : []),
               {
                 key: 'factures',
-                label: 'Factures',
+                // Nombre de factures restant à payer, pas le total
+                label: avecNombre('Factures', membre.NbFacturesAPayer),
                 icon: ICONES.factures,
-                children: <OngletFactures membre={membre} />,
+                children: (
+                  <OngletFactures membre={membre} surChangement={recharger} />
+                ),
               },
               ...(options?.BureauActif
                 ? [
@@ -245,19 +271,6 @@ export function FenetreMembre({
                 icon: ICONES.suivi,
                 children: <Suivi idMembre={membre.PK_UUID} />,
               },
-              // Prospects toujours ; membres selon l'option, ou s'ils ont déjà des documents
-              ...(membre.EstUnProspect ||
-              options?.DocumentsMembres ||
-              membre.NbDocuments > 0
-                ? [
-                    {
-                      key: 'documents',
-                      label: 'Documents',
-                      icon: ICONES.documents,
-                      children: <OngletDocuments idMembre={membre.PK_UUID} />,
-                    },
-                  ]
-                : []),
               {
                 key: 'rib',
                 label: 'RIB',

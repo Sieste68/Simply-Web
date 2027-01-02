@@ -681,10 +681,15 @@ describe('Factures (e2e)', () => {
       };
 
       it('passe de « émise » à « payée », avec la caisse et sa TVA', async () => {
-        const { id } = await emise();
+        const { id, membreId } = await emise();
         const impayees = async () =>
           (await appel('get', '/factures?filtre=impayees').expect(200)).body;
+        // Nombre affiché sur l'onglet Factures de la fiche : factures restant à payer
+        const aPayer = async () =>
+          (await appel('get', `/membres/${membreId}`).expect(200)).body
+            .NbFacturesAPayer as number;
         expect(await impayees()).toMatchObject([{ Reste: TTC, Statut: 2 }]);
+        expect(await aPayer()).toBe(1);
         const un = await regler(id, 50, {
           TypePaiement: 'Chèque',
           NumeroCheque: ' 123 ',
@@ -714,10 +719,12 @@ describe('Factures (e2e)', () => {
           .expect(400)
           .expect((r) => expect(r.body.message).toContain('149,45'));
         expect(await impayees()).toHaveLength(1);
+        expect(await aPayer()).toBe(1);
         const deux = await regler(id, 149.45).expect(201);
         expect(deux.body).toMatchObject({ Statut: 4, Reste: 0 });
         expect(await sommeCaisse()).toEqual(['176.34', '23.11', '199.45']);
         expect(await impayees()).toHaveLength(0);
+        expect(await aPayer()).toBe(0);
         await regler(id, 1).expect(409);
         const codes = await appel('get', '/factures/imputations').expect(200);
         expect(codes.body).toEqual(['706']);

@@ -9,7 +9,14 @@ import { Documents } from './Documents';
  * Point central de documentation de la fiche : ses propres documents (ajout, téléchargement, suppression),
  * puis le rappel des pièces jointes de ses interactions, à gérer dans l'onglet Suivi contact.
  */
-export function OngletDocuments({ idMembre }: { idMembre: string }) {
+export function OngletDocuments({
+  idMembre,
+  surChangement,
+}: {
+  idMembre: string;
+  /** Après un ajout ou une suppression (nombre affiché sur l'onglet). */
+  surChangement?: () => void;
+}) {
   const { message } = App.useApp();
   const [interactions, setInteractions] = useState<InteractionAvecDocuments[]>(
     [],
@@ -39,7 +46,11 @@ export function OngletDocuments({ idMembre }: { idMembre: string }) {
         Documents propres à cette fiche, à glisser dans la zone ou à choisir ;
         toujours téléchargés.
       </Typography.Text>
-      <Documents chemin={`${chemin}/documents`} zone />
+      <Documents
+        chemin={`${chemin}/documents`}
+        zone
+        surChangement={surChangement}
+      />
       {interactions.length > 0 && (
         <>
           <Divider titlePlacement="start" plain>

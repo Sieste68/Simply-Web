@@ -145,11 +145,11 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 | Onglet | Contenu |
 |---|---|
 | **Activités** | Les activités et prestations auxquelles le membre est inscrit, avec sa présence (membres seulement). |
+| **Documents** | Point central de documentation de la fiche (voir ci-dessous) ; le nombre de documents est indiqué sur l'onglet : **Documents (3)**. Toujours sur la fiche d'un prospect ; sur celle d'un membre, si l'option est activée ou si la fiche a déjà des documents. |
 | **Devis** | Les devis de la personne qui paie (si le module Devis est activé). |
-| **Factures** | Les factures de la personne qui paie, avec le total en bas. |
+| **Factures** | Les factures de la personne qui paie, avec le total en bas. Le nombre sur l'onglet, **Factures (2)**, est celui des factures **restant à payer** (entièrement ou en partie). |
 | **Bureau** | Les mandats où le membre a eu une fonction (si le module Bureau est activé). |
 | **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus). |
-| **Documents** | Point central de documentation de la fiche (voir ci-dessous). Toujours sur la fiche d'un prospect ; sur celle d'un membre, si l'option est activée ou si la fiche a déjà des documents. |
 | **RIB** | Banque, IBAN et BIC, gardés **chiffrés**. Un seul RIB par fiche. |
 
 ### L'onglet Documents

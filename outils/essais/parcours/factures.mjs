@@ -291,7 +291,10 @@ try {
     const deborde = () => page.locator('.ant-table-content, .ant-table-body').last().evaluate((e) => e.scrollWidth - e.clientWidth);
     console.log('débordement liste', await deborde()); assert.ok(await deborde() <= 0);
     await rubrique('Membres'); await page.getByRole('cell', { name: 'SANSRIEN Luc', exact: true }).click();
-    await page.getByRole('tab', { name: 'Factures' }).click();
+    // Onglet : nombre de factures restant à payer
+    const ongletFactures = page.getByRole('tab', { name: 'Factures' });
+    console.log('onglet', await ongletFactures.textContent()); assert.match(await ongletFactures.textContent(), /^Factures \(\d+\)$/);
+    await ongletFactures.click();
     await tiroir.getByRole('button', { name: 'Régler' }).waitFor();
     console.log('débordement fiche membre', await deborde()); assert.ok(await deborde() <= 0); await page.waitForTimeout(300); await vue('51-membre-regler');
     await page.locator('.ant-drawer-close').click(); await ferme(); await rubrique('Factures');

@@ -117,7 +117,11 @@ export function Identite({
               value: m.PK_UUID,
               label: m.NomComplet,
               prospect: m.EstUnProspect,
-            })),
+            }))
+            // Ordre alphabétique du nom affiché (la liste vient triée par nom, pas par dénomination)
+            .sort((a, b) =>
+              a.label.localeCompare(b.label, 'fr', { sensitivity: 'base' }),
+            ),
         );
         setTypes(natures.map((value) => ({ value })));
       })

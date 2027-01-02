@@ -283,6 +283,8 @@ export type FicheMembre = DatesEnTexte<LigneFiche> & {
   NbFamille: number;
   /** Documents de la fiche elle-même (onglet Documents). */
   NbDocuments: number;
+  /** Factures émises pas encore soldées (hors avoirs) de l'onglet Factures : celles du « Facturation à ». */
+  NbFacturesAPayer: number;
   /** Le RIB lui-même n'est lu que par GET /membres/:id/rib. */
   RibEnregistre: boolean;
   /** Image lue par GET /membres/:id/photo ; sinon, l'interface affiche l'image par défaut. */
@@ -506,6 +508,7 @@ export class MembresService {
       Adresses,
       Contacts,
       NbDocuments,
+      NbFacturesAPayer,
     ] = await Promise.all([
       this.lien(membre.Regroupement),
       this.lien(membre.Famille),
@@ -533,6 +536,14 @@ export class MembresService {
       this.prisma.documents.count({
         where: { RefTable: TABLE_MEMBRES, RefUUID: id },
       }),
+      // Même choix de factures que l'onglet (GET /factures?membre=) et le filtre « Factures non payées »
+      this.prisma.factures.count({
+        where: {
+          MembreUUID: membre.Regroupement ?? id,
+          Statut: { in: [STATUT_EMISE, STATUT_PARTIEL] },
+          Type: { not: TYPE_AVOIR },
+        },
+      }),
     ]);
 
     return {
@@ -551,6 +562,7 @@ export class MembresService {
       Adresses,
       Contacts,
       NbDocuments,
+      NbFacturesAPayer,
     };
   }
 

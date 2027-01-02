@@ -1163,6 +1163,12 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   gardés), **Créer** → 0.9.24, Container Manager garde la main. Pour la 0.9.22, « Construire » avait sans doute été proposé parce que les conteneurs venaient
   d'être supprimés (`down`). Corrigés : message de fin du script (mode Synology, et nouvelle série), guide d'installation (« Mettre à jour »), consignes de
   Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. Commit `129aa73e` ; hors de l'image (textes du script et du guide), zip 0.9.24 refait avec eux.
+- **Fiche membre : onglets et payeurs** (02/01/2027, demandes de l'utilisateur ; non publié) : liste « Payeur » / « Facturation à » / « Associé à » **triée**
+  par nom affiché (`Identite.tsx`, `localeCompare` fr : `GET /membres` trie par nom, pas par dénomination). Onglet **Documents placé avant Devis** (et Factures)
+  et libellé **« Documents (n) »** ; **« Factures (n) »** = factures restant à payer seulement (`NbFacturesAPayer` de `GET /membres/:id` : émises ou payées en
+  partie, hors avoirs, du « Facturation à », comme l'onglet et le filtre « Factures non payées ») ; rien d'affiché à 0 (`avecNombre`, `FenetreMembre.tsx`). Nombres
+  relus après un ajout ou une suppression de document et après une écriture dans l'onglet Factures (`surChangement`). Tests : `test/factures.e2e-spec.ts` ;
+  parcours `general.mjs` (ordre, « Documents (1) » puis « (3) »), `factures.mjs`. Guide : Membres.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau

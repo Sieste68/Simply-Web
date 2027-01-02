@@ -145,6 +145,8 @@ export interface FicheMembre {
   NbFamille: number;
   /** Documents de la fiche elle-même (onglet Documents). */
   NbDocuments: number;
+  /** Factures émises pas encore soldées, hors avoirs (celles du « Facturation à »). */
+  NbFacturesAPayer: number;
   RibEnregistre: boolean;
   PhotoEnregistree: boolean;
   Adresses: Adresse[];
