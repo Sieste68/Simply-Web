@@ -1181,6 +1181,16 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   - Écran : bouton commun `frontend/src/ToutTelecharger.tsx` (lien `download`) : en haut de l'onglet Documents (s'il y a un document ou une pièce jointe),
     sur chaque carte du Suivi contact (`Documents` `archive`), dans la section Documents du mandat, dont le titre devient **« Documents (n) »**.
   - Tests : `archive.spec.ts`, `test/membres.e2e-spec.ts`, `test/bureau.e2e-spec.ts` (ZIP décompressé) ; parcours `general.mjs`, `bureau.mjs`. Guide : Membres, Bureau.
+- **E-mail depuis une interaction** (02/01/2027, demande de l'utilisateur ; décisions « comme recommandé » : adresse de la fiche, sinon « Associé à », sinon
+  « Facturation à », modifiable ; pièces jointes de l'interaction à cocher + fichiers glissés **enregistrés dans l'interaction** ; objet = sujet, texte signé ;
+  trace dans `Messages` et **ligne ajoutée au commentaire** ; copie cachée au choix ; non publié) : `membres/envoi-interaction.service.ts`, routes
+  `GET` et `POST /membres/:id/interactions/:idInteraction/envoi` (`suivi-membre.controller.ts` ; POST multipart `Destinataire`, `Objet`, `Texte`, `Documents` = liste
+  JSON, `CopieAssociation` oui/non, fichiers « pieces » ; `@Verrouillee('Membres')`). Refus **avant tout enregistrement** : copie sans adresse (400), pièce d'une
+  autre interaction (400), fichier déposé sous un nom déjà joint (409 « cochez-le »), plus de 10 Mo au total (400, `TAILLE_PIECES_MAX`). Puis fichiers enregistrés,
+  trace `Messages` (`RefUUID` = interaction, `NbPJ`) et `Destinataires`, **un seul essai** (502 : trace effacée, fichiers déposés gardés), `EnvoiRealise`, ligne
+  « E-mail envoyé le JJ/MM/AAAA à HH:MM à … : « objet » (pièces jointes : …) » à la fin de `Commentaire`. Écran : bouton « Envoyer un e-mail » de chaque carte
+  du Suivi contact (`membre/EnvoiInteraction.tsx`) ; `ZoneJustificatif` prend `limite` (texte de la taille). Tests : `test/envois.e2e-spec.ts` ; parcours
+  `envois.mjs` (faux SMTP). Guide : Membres.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau

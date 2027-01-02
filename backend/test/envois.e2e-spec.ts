@@ -105,6 +105,7 @@ describe('Envois et sceaux (e2e)', () => {
     await prisma.documents.deleteMany();
     await prisma.destinataires.deleteMany();
     await prisma.messages.deleteMany();
+    await prisma.interactions.deleteMany();
     await prisma.contacts.deleteMany();
     await prisma.adresses.deleteMany();
     // Les membres se référencent entre eux : liens retirés avant la suppression
@@ -383,6 +384,99 @@ describe('Envois et sceaux (e2e)', () => {
     expect(JSON.stringify(body)).not.toContain('mdp-smtp');
     expect(await prisma.messages.count()).toBe(0);
     expect(await prisma.destinataires.count()).toBe(0);
+  });
+
+  it('envoie un e-mail depuis une interaction, pièces jointes cochées et déposées', async () => {
+    const id = await preparer();
+    await reglerMessagerie();
+    await appel('post', `/membres/${id}/contacts`, {
+      Nature: 'Mail perso',
+      Coordonnee: 'marc@exemple.fr',
+      Principal: true,
+    }).expect(201);
+    const nouvelle = async (Sujet: string) =>
+      (
+        await appel('post', `/membres/${id}/interactions`, {
+          Quand: '2026-12-01',
+          Nature: 'Rendez-vous',
+          Sujet,
+          Commentaire: 'Premier échange',
+        }).expect(201)
+      ).body.PK_UUID as string;
+    const inter = await nouvelle('Adhésion');
+    const autre = await nouvelle('Autre');
+    const joindre = (idInter: string, nom: string) =>
+      http()
+        .post(`/membres/${id}/interactions/${idInter}/documents`)
+        .set('Cookie', cookie)
+        .attach('fichier', Buffer.from(`contenu ${nom}`), nom)
+        .expect(201)
+        .then((r) => r.body.PK_UUID as string);
+    const plan = await joindre(inter, 'plan.pdf');
+    const ailleurs = await joindre(autre, 'ailleurs.pdf');
+    const chemin = `/membres/${id}/interactions/${inter}/envoi`;
+
+    const { body: prep } = await appel('get', chemin).expect(200);
+    expect(prep).toMatchObject({
+      MessagerieReglee: true,
+      Destinataire: 'marc@exemple.fr',
+      Adresses: [{ Adresse: 'marc@exemple.fr', De: 'ÉLOI Marc' }],
+      Objet: 'Adhésion',
+      Documents: [expect.objectContaining({ PK_UUID: plan, Nom: 'plan' })],
+      EmailAssociation: 'club@exemple.fr',
+      Envois: [],
+    });
+    expect(prep.Texte).toMatch(/^Bonjour,\n[\s\S]*Club Test$/);
+
+    const envoyer = (documents: string[], fichier?: string) => {
+      const requete = http()
+        .post(chemin)
+        .set('Cookie', cookie)
+        .field('Destinataire', 'marc@exemple.fr')
+        .field('Objet', 'Votre adhésion')
+        .field('Texte', 'Bonjour Marc')
+        .field('Documents', JSON.stringify(documents))
+        .field('CopieAssociation', 'oui');
+      return fichier
+        ? requete.attach('pieces', Buffer.from('devis'), fichier)
+        : requete;
+    };
+
+    const { body: envois } = await envoyer([plan], 'devis été.txt').expect(201);
+    expect(envois).toMatchObject([
+      { Destinataire: 'marc@exemple.fr', Objet: 'Votre adhésion', NbPJ: 2 },
+    ]);
+    expect(smtp.messages).toHaveLength(1);
+    expect(smtp.messages[0].destinataires.sort()).toEqual([
+      'club@exemple.fr',
+      'marc@exemple.fr',
+    ]);
+    expect(smtp.messages[0].contenu).toContain('plan.pdf');
+    // Le fichier déposé est enregistré dans l'interaction ; l'envoi est noté dans son commentaire
+    const joints = await prisma.documents.findMany({
+      where: { RefUUID: inter },
+    });
+    expect(joints.map((d) => d.Nom + d.Extension).sort()).toEqual([
+      'devis été.txt',
+      'plan.pdf',
+    ]);
+    const { Commentaire } = await prisma.interactions.findUniqueOrThrow({
+      where: { PK_UUID: inter },
+    });
+    expect(Commentaire).toMatch(
+      /^Premier échange\n\nE-mail envoyé le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2} à marc@exemple\.fr : « Votre adhésion » \(pièces jointes : plan\.pdf, devis été\.txt\)$/,
+    );
+    expect((await appel('get', chemin).expect(200)).body.Envois).toHaveLength(
+      1,
+    );
+
+    // Même nom déposé de nouveau, pièce d'une autre interaction : refus, rien ne part
+    await envoyer([], 'Devis été.txt').expect(409);
+    await envoyer([ailleurs]).expect(400);
+    smtp.refuserAuth = true;
+    await envoyer([plan]).expect(502);
+    expect(smtp.messages).toHaveLength(1);
+    expect(await prisma.messages.count({ where: { RefUUID: inter } })).toBe(1);
   });
 
   describe('reçus fiscaux', () => {

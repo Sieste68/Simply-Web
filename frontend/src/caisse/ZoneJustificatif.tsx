@@ -10,12 +10,15 @@ export function ZoneJustificatif({
   multiple = false,
   envoi = false,
   tousTypes = false,
+  limite = '20 Mo au plus',
   surFichiers,
 }: {
   multiple?: boolean;
   envoi?: boolean;
   /** Vrai : tout type de fichier (documents d'un mandat) ; faux : PDF et images seulement. */
   tousTypes?: boolean;
+  /** Taille permise, dite à l'écran : « 20 Mo au plus » par défaut. */
+  limite?: string;
   /** Fichiers d'un format accepté, jamais une liste vide. */
   surFichiers: (fichiers: File[]) => void;
 }) {
@@ -83,8 +86,8 @@ export function ZoneJustificatif({
         </Upload>
         <Typography.Text type="secondary">
           ou {multiple ? 'glissez-les' : 'glissez-le'} ici.{' '}
-          {tousTypes ? 'Tout type de fichier' : 'PDF, JPEG, PNG ou WebP'}, 20 Mo
-          au plus.
+          {tousTypes ? 'Tout type de fichier' : 'PDF, JPEG, PNG ou WebP'},{' '}
+          {limite}.
         </Typography.Text>
       </Flex>
     </Upload.Dragger>

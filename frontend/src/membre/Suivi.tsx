@@ -17,6 +17,7 @@ import { appeler, messageErreur } from '../api';
 import { aujourdhui, ChampDate, dateFr } from '../dates';
 import type { Interaction } from '../types';
 import { Documents } from './Documents';
+import { EnvoiInteraction } from './EnvoiInteraction';
 import { FenetreSaisie } from './FenetreSaisie';
 
 /** Échanges avec le membre, et leurs pièces jointes. */
@@ -25,6 +26,8 @@ export function Suivi({ idMembre }: { idMembre: string }) {
   const [interactions, setInteractions] = useState<Interaction[]>();
   const [natures, setNatures] = useState<string[]>([]);
   const [edition, setEdition] = useState<Partial<Interaction>>();
+  // Changée après un envoi : les pièces jointes sont relues (fichiers déposés enregistrés)
+  const [version, setVersion] = useState(0);
   const chemin = `/membres/${idMembre}/interactions`;
 
   const charger = useCallback(async () => {
@@ -70,6 +73,15 @@ export function Suivi({ idMembre }: { idMembre: string }) {
           title={[dateFr(i.Quand), i.Nature].filter(Boolean).join(' · ')}
           extra={
             <>
+              <EnvoiInteraction
+                chemin={`${chemin}/${i.PK_UUID}`}
+                surEnvoi={() => {
+                  setVersion((v) => v + 1);
+                  void charger().catch((e: unknown) =>
+                    message.error(messageErreur(e)),
+                  );
+                }}
+              />
               <Button
                 icon={ICONES.modifier}
                 type="link"
@@ -98,7 +110,11 @@ export function Suivi({ idMembre }: { idMembre: string }) {
               {i.Commentaire}
             </Typography.Paragraph>
           )}
-          <Documents chemin={`${chemin}/${i.PK_UUID}/documents`} archive />
+          <Documents
+            key={version}
+            chemin={`${chemin}/${i.PK_UUID}/documents`}
+            archive
+          />
         </Card>
       ))}
       {edition && (

@@ -176,6 +176,39 @@ try {
     // Le petit écran qui suit se contrôle sur l'onglet Messagerie (où finissait l'étape précédente)
     await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Messagerie' }).click(); await page.getByLabel('Signature des e-mails').waitFor();
   });
+  await etape('e-mail depuis une interaction : fichier déposé, envoi noté', async () => {
+    await api('POST', `/membres/${marc.PK_UUID}/contacts`, { Nature: 'Mail perso', Coordonnee: 'marc@exemple.fr', Principal: true });
+    await api('POST', `/membres/${marc.PK_UUID}/interactions`, { Quand: `${an}-01-01`, Nature: 'Rendez-vous', Sujet: 'Inscription', Commentaire: 'Premier contact' });
+    await rubrique('Membres'); await page.getByRole('cell', { name: 'ÉLOI Marc', exact: true }).click();
+    await page.getByRole('tab', { name: 'Suivi contact' }).click();
+    await tiroir.getByRole('button', { name: 'Envoyer un e-mail' }).click();
+    const fen = page.getByRole('dialog', { name: 'Envoyer un e-mail' });
+    assert.equal(await fen.getByLabel('Adresse e-mail').inputValue(), 'marc@exemple.fr');
+    assert.equal(await fen.getByLabel('Objet').inputValue(), 'Inscription');
+    assert.match(await fen.getByRole('textbox', { name: 'Message' }).inputValue(), /^Bonjour,/);
+    await fen.locator('input[type=file]').last().setInputFiles({ name: 'bulletin été.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 essai') });
+    await fen.getByText('bulletin été.pdf').waitFor();
+    await fen.getByText('1 pièce jointe.').waitFor();
+    await page.waitForTimeout(300); await vue('80-envoi-interaction');
+    rcpt.length = 0;
+    await fen.getByRole('button', { name: 'Envoyer le message' }).click(); await fen.waitFor({ state: 'hidden' });
+    assert.deepEqual(rcpt.map((x) => /<(.*)>/.exec(x)[1]), ['marc@exemple.fr']);
+    assert.match(recus.at(-1), /bulletin/);
+    // Fichier enregistré dans l'interaction, envoi noté dans son commentaire
+    await tiroir.getByRole('link', { name: 'bulletin été.pdf' }).waitFor();
+    await tiroir.getByText(/E-mail envoyé le .* à marc@exemple\.fr : « Inscription » \(pièces jointes : bulletin été\.pdf\)/).waitFor();
+    // Même fichier déposé de nouveau : refusé, rien ne part
+    await tiroir.getByRole('button', { name: 'Envoyer un e-mail' }).click();
+    await fen.getByText('Déjà envoyé depuis cette interaction').waitFor();
+    await fen.locator('input[type=file]').last().setInputFiles({ name: 'bulletin été.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 essai') });
+    rcpt.length = 0;
+    await fen.getByRole('button', { name: 'Envoyer le message' }).click();
+    await fen.getByText(/est déjà joint à l'interaction : cochez-le/).waitFor();
+    assert.equal(rcpt.length, 0);
+    await fen.getByRole('button', { name: 'Cancel' }).or(fen.getByRole('button', { name: 'Annuler' })).click(); await fen.waitFor({ state: 'hidden' });
+    await page.locator('.ant-drawer-close').click(); await ferme();
+    await rubrique('Paramètres'); await page.getByRole('tab', { name: 'Messagerie' }).click(); await page.getByLabel('Signature des e-mails').waitFor();
+  });
   await etape('petit écran', async () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.waitForTimeout(300); await vue('75-sceaux-telephone');

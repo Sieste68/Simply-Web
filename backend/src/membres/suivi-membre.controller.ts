@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,7 +9,18 @@ import {
   Param,
   Post,
   Put,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { PIECES_MAX, RECEPTION_PIECES } from '../messagerie/envoi-serie.regles';
+import type { PieceRecue } from '../messagerie/envoi-serie.service';
+import { EnvoiInteractionDto } from './dto/envoi-interaction.dto';
+import type {
+  EnvoiInteraction,
+  PreparationEnvoiInteraction,
+} from './envoi-interaction.service';
+import { EnvoiInteractionService } from './envoi-interaction.service';
 import { InteractionDto } from './dto/interaction.dto';
 import { RibDto } from './dto/rib.dto';
 import type { Interaction } from './interactions.service';
@@ -25,7 +37,47 @@ export class SuiviMembreController {
   constructor(
     private readonly rib: RibService,
     private readonly interactions: InteractionsService,
+    private readonly envoi: EnvoiInteractionService,
   ) {}
+
+  /** Message proposé (adresse, objet, texte signé), pièces jointes à cocher, envois déjà faits. */
+  @Get('interactions/:idInteraction/envoi')
+  preparerEnvoi(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+  ): Promise<PreparationEnvoiInteraction> {
+    return this.envoi.preparer(id, idInteraction);
+  }
+
+  /**
+   * E-mail à la personne ; nouveaux fichiers : champ multipart « pieces » (10 fichiers, 10 Mo au total avec les pièces
+   * cochées), enregistrés aussi dans l'interaction.
+   */
+  @Verrouillee('Membres')
+  @Post('interactions/:idInteraction/envoi')
+  @UseInterceptors(FilesInterceptor('pieces', PIECES_MAX, RECEPTION_PIECES))
+  envoyer(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+    @Body() dto: EnvoiInteractionDto,
+    @UploadedFiles() pieces: PieceRecue[] = [],
+  ): Promise<EnvoiInteraction[]> {
+    return this.envoi.envoyer(
+      id,
+      idInteraction,
+      {
+        Destinataire: dto.Destinataire,
+        Objet: dto.Objet,
+        Texte: dto.Texte,
+        Documents: lireIdentifiants(dto.Documents),
+        CopieAssociation:
+          dto.CopieAssociation === undefined
+            ? undefined
+            : dto.CopieAssociation === 'oui',
+      },
+      pieces,
+    );
+  }
 
   /** RIB en clair : seulement à l'ouverture du cadenas, jamais gardé en cache. */
   @Get('rib')
@@ -81,4 +133,25 @@ export class SuiviMembreController {
   ): Promise<void> {
     return this.interactions.supprimer(id, idInteraction);
   }
+}
+
+/** Liste JSON d'identifiants (32 hex majuscules) ; absente : aucun. */
+function lireIdentifiants(texte?: string): string[] {
+  if (!texte) return [];
+  let liste: unknown;
+
+  try {
+    liste = JSON.parse(texte);
+  } catch {
+    liste = null;
+  }
+
+  if (
+    !Array.isArray(liste) ||
+    !liste.every((e) => typeof e === 'string' && /^[0-9A-F]{32}$/.test(e))
+  ) {
+    throw new BadRequestException('Documents : liste d’identifiants attendue');
+  }
+
+  return liste as string[];
 }

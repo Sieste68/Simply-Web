@@ -149,8 +149,22 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 | **Devis** | Les devis de la personne qui paie (si le module Devis est activé). |
 | **Factures** | Les factures de la personne qui paie, avec le total en bas. Le nombre sur l'onglet, **Factures (2)**, est celui des factures **restant à payer** (entièrement ou en partie). |
 | **Bureau** | Les mandats où le membre a eu une fonction (si le module Bureau est activé). |
-| **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus) ; **Tout télécharger** réunit les pièces jointes de l'interaction en un fichier ZIP. |
+| **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus) ; **Tout télécharger** réunit les pièces jointes de l'interaction en un fichier ZIP ; **Envoyer un e-mail** (voir ci-dessous). |
 | **RIB** | Banque, IBAN et BIC, gardés **chiffrés**. Un seul RIB par fiche. |
+
+### Envoyer un e-mail depuis une interaction
+
+Sur chaque interaction du **Suivi contact**, **Envoyer un e-mail** ouvre un message à relire :
+
+- **Adresse e-mail** : celle de la fiche, à défaut celle de la personne **Associé à**, sinon celle de **Facturation à** ;
+  les autres adresses connues sont proposées, et l'adresse peut être saisie à la main.
+- **Objet** : le sujet de l'interaction ; **Message** : « Bonjour, », puis la signature de l'association.
+- **Pièces jointes de l'interaction à joindre** : cochez celles à envoyer. **Autres fichiers** : glissez-en d'autres ;
+  ils sont aussi **enregistrés dans l'interaction**. 10 Mo au total au plus.
+- **Copie cachée à l'association**, comme pour les factures.
+
+L'envoi est noté à la fin du commentaire de l'interaction (date, heure, adresse, objet, pièces jointes), et rappelé
+à la prochaine ouverture de la fenêtre. La messagerie doit être réglée (Paramètres, Messagerie).
 
 ### L'onglet Documents
 
