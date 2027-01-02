@@ -1210,6 +1210,8 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   « Voir » ni de « Reprendre l'objet et le texte ») ; routes `GET /publipostage` (`Historique`) et `GET /publipostage/:id` gardées (tests), inutilisées par l'écran.
   Tests : `test/publipostage.e2e-spec.ts`, `test/envois.e2e-spec.ts` ; parcours `groupes.mjs`. Guide : Membres. Publié (avec la colonne Adresse) en **0.9.28** ;
   copies d'écran du guide refaites deux fois le même jour (seconde série : écrans inchangés, valeurs tirées au hasard), zip du site refait avec elles.
+  Troisième essai, sans aucun changement de code : 10 images différentes par les seules valeurs tirées au hasard (licences, heures) ; **images
+  commitées remises** (décision de l'utilisateur). À retenir : ne refaire les copies d'écran qu'après un changement d'écran.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
