@@ -242,6 +242,11 @@ try {
     ]);
     await fen.getByRole('link', { name: 'PV AG 2024.pdf' }).waitFor();
     await fen.getByRole('link', { name: 'Récépissé.docx' }).waitFor();
+    // Nombre dans le titre, et un ZIP de tous les documents
+    await fen.getByRole('heading', { name: 'Documents (2)' }).waitFor();
+    const attenteZip = page.waitForEvent('download');
+    await fen.getByRole('link', { name: 'Tout télécharger' }).click();
+    assert.equal((await attenteZip).suggestedFilename(), 'Documents du mandat 2024-09-01.zip');
     const href = await fen.getByRole('link', { name: 'PV AG 2024.pdf' }).getAttribute('href');
     const r = await page.request.get('http://localhost:5199' + href);
     assert.equal(r.headers()['content-type'], 'application/pdf');
@@ -249,6 +254,7 @@ try {
     await fen.getByRole('button', { name: 'Supprimer Récépissé.docx' }).click();
     await page.locator('.ant-popconfirm').getByRole('button', { name: 'Supprimer' }).click();
     await fen.getByRole('link', { name: 'Récépissé.docx' }).waitFor({ state: 'detached' });
+    await fen.getByRole('heading', { name: 'Documents (1)' }).waitFor();
     await fen.locator('.ant-modal-footer').getByRole('button', { name: 'Fermer' }).click();
     // Mandat avec un document : suppression refusée
     await page.getByRole('row', { name: /01\/09\/2024/ }).getByRole('button', { name: 'Supprimer' }).click();

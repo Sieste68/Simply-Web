@@ -90,6 +90,13 @@ export class FichiersMembreController {
     return this.documentsFiche.ajouter(id, fichier, remplacer === 'true');
   }
 
+  /** Documents de la fiche et pièces jointes des interactions, en un ZIP. */
+  @Get('documents-archive')
+  @Header('Cache-Control', 'no-store')
+  archiveFiche(@Param('id') id: string): Promise<StreamableFile> {
+    return this.documentsFiche.archive(id);
+  }
+
   /** Toujours téléchargé, jamais affiché, comme les pièces jointes des interactions. */
   @Get('documents/:idDocument')
   @Header('Cache-Control', 'no-store')
@@ -138,6 +145,16 @@ export class FichiersMembreController {
       fichier,
       remplacer === 'true',
     );
+  }
+
+  /** Pièces jointes de l'interaction, en un ZIP. */
+  @Get('interactions/:idInteraction/documents-archive')
+  @Header('Cache-Control', 'no-store')
+  archive(
+    @Param('id') id: string,
+    @Param('idInteraction') idInteraction: string,
+  ): Promise<StreamableFile> {
+    return this.documents.archive(id, idInteraction);
   }
 
   /** Toujours téléchargé, jamais affiché : un document piégé ne s'exécute pas dans l'application. */

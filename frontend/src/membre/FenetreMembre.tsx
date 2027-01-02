@@ -230,6 +230,7 @@ export function FenetreMembre({
                       children: (
                         <OngletDocuments
                           idMembre={membre.PK_UUID}
+                          nbDocuments={membre.NbDocuments}
                           surChangement={recharger}
                         />
                       ),

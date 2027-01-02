@@ -4,20 +4,24 @@ import { appeler, envoyerFichier, ErreurApi, messageErreur } from '../api';
 import { ZoneJustificatif } from '../caisse/ZoneJustificatif';
 import { ICONES } from '../icones';
 import type { DocumentJoint } from '../types';
+import { ToutTelecharger } from '../ToutTelecharger';
 
 /**
  * Documents rangés sous `chemin` (liste, ajout, téléchargement, suppression) : pièces jointes d'une interaction,
  * documents de la fiche. Toujours téléchargés, jamais ouverts dans l'application. `surChangement` : après un ajout ou une suppression.
  * `zone` : zone où glisser un ou plusieurs fichiers, avec le bouton (onglet Documents) ; sinon, petit bouton seul (carte d'une interaction).
+ * `archive` : bouton « Tout télécharger » (un ZIP) dès qu'il y a un document.
  */
 export function Documents({
   chemin,
   surChangement,
   zone = false,
+  archive = false,
 }: {
   chemin: string;
   surChangement?: () => void;
   zone?: boolean;
+  archive?: boolean;
 }) {
   const { message, modal } = App.useApp();
   const [documents, setDocuments] = useState<DocumentJoint[]>([]);
@@ -106,17 +110,22 @@ export function Documents({
           />
         </div>
       ) : (
-        <Upload
-          showUploadList={false}
-          beforeUpload={(fichier) => {
-            void ajouter(fichier);
-            return false;
-          }}
-        >
-          <Button icon={ICONES.joindre} size="small" loading={envoi}>
-            Joindre un document
-          </Button>
-        </Upload>
+        <Flex gap={8} wrap>
+          <Upload
+            showUploadList={false}
+            beforeUpload={(fichier) => {
+              void ajouter(fichier);
+              return false;
+            }}
+          >
+            <Button icon={ICONES.joindre} size="small" loading={envoi}>
+              Joindre un document
+            </Button>
+          </Upload>
+          {archive && documents.length > 0 && (
+            <ToutTelecharger chemin={chemin} petit />
+          )}
+        </Flex>
       )}
     </Flex>
   );

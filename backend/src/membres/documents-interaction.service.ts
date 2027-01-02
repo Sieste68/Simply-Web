@@ -4,11 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { archiveZip, nomSur } from '../fichiers/archive';
 import { decouperNom } from '../fichiers/fichiers.regles';
 import type { FichierRecu } from '../fichiers/fichiers.service';
 import { FichiersService } from '../fichiers/fichiers.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
+import { ecrireDate } from './membres.regles';
 import { InteractionsService } from './interactions.service';
 
 /** Numéro de la table Interactions dans 4D (Documents.RefTable). */
@@ -38,6 +40,33 @@ export class DocumentsInteractionService {
       select: CHAMPS,
       orderBy: [{ Nom: 'asc' }, { PK_UUID: 'asc' }],
     });
+  }
+
+  /** Toutes les pièces jointes de l'interaction en un ZIP. */
+  async archive(id: string, idInteraction: string) {
+    await this.interactions.exiger(id, idInteraction);
+    const interaction = await this.prisma.interactions.findUniqueOrThrow({
+      where: { PK_UUID: idInteraction },
+      select: { Quand: true, Nature: true, Sujet: true },
+    });
+    const documents = await this.prisma.documents.findMany({
+      where: { RefUUID: idInteraction },
+      select: { Nom: true, Extension: true, Doc: true },
+      orderBy: [{ Nom: 'asc' }, { PK_UUID: 'asc' }],
+    });
+    const titre = [
+      interaction.Quand && ecrireDate(interaction.Quand),
+      interaction.Sujet || interaction.Nature,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return archiveZip(
+      `Pièces jointes - ${titre || 'interaction'}`,
+      documents.map((d) => ({
+        chemin: nomSur(d.Nom + d.Extension),
+        lire: () => this.fichiers.lire(d.Doc ?? ''),
+      })),
+    );
   }
 
   /** Un document du même nom n'est remplacé que si c'est demandé (question posée par 4D). */

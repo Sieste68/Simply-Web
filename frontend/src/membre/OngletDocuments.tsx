@@ -4,6 +4,7 @@ import { appeler, messageErreur } from '../api';
 import { dateFr } from '../dates';
 import type { InteractionAvecDocuments } from '../types';
 import { Documents } from './Documents';
+import { ToutTelecharger } from '../ToutTelecharger';
 
 /**
  * Point central de documentation de la fiche : ses propres documents (ajout, téléchargement, suppression),
@@ -11,9 +12,12 @@ import { Documents } from './Documents';
  */
 export function OngletDocuments({
   idMembre,
+  nbDocuments,
   surChangement,
 }: {
   idMembre: string;
+  /** Documents de la fiche (les pièces jointes des interactions sont comptées ici). */
+  nbDocuments: number;
   /** Après un ajout ou une suppression (nombre affiché sur l'onglet). */
   surChangement?: () => void;
 }) {
@@ -42,10 +46,16 @@ export function OngletDocuments({
 
   return (
     <Flex vertical gap={12}>
-      <Typography.Text type="secondary">
-        Documents propres à cette fiche, à glisser dans la zone ou à choisir ;
-        toujours téléchargés.
-      </Typography.Text>
+      <Flex align="center" justify="space-between" gap={8} wrap>
+        <Typography.Text type="secondary">
+          Documents propres à cette fiche, à glisser dans la zone ou à choisir ;
+          toujours téléchargés.
+        </Typography.Text>
+        {/* Un ZIP : documents de la fiche, et pièces jointes des interactions rangées par interaction */}
+        {(nbDocuments > 0 || interactions.length > 0) && (
+          <ToutTelecharger chemin={`${chemin}/documents`} />
+        )}
+      </Flex>
       <Documents
         chemin={`${chemin}/documents`}
         zone

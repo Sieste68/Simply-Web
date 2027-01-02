@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
 import { ConversionTelephonesService } from '../src/membres/conversion-telephones.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { unzipSync } from 'fflate';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
 const url = process.env.DATABASE_URL_TEST ?? '';
@@ -18,6 +19,26 @@ if (!url || !new URL(url).pathname.endsWith('_test')) {
   throw new Error(
     'DATABASE_URL_TEST doit désigner une base dont le nom finit par _test',
   );
+}
+
+/** Réponse binaire (ZIP) lue en entier, puis décompressée : nom de chaque fichier → contenu. */
+function lireZip(requete: import('supertest').Test) {
+  return requete
+    .buffer(true)
+    .parse((res, fin) => {
+      const morceaux: Buffer[] = [];
+      res.on('data', (m: Buffer) => morceaux.push(m));
+      res.on('end', () => fin(null, Buffer.concat(morceaux)));
+    })
+    .expect(200)
+    .then((r) => ({
+      en_tetes: r.headers,
+      fichiers: Object.fromEntries(
+        Object.entries(unzipSync(new Uint8Array(r.body as Buffer))).map(
+          ([nom, contenu]) => [nom, Buffer.from(contenu).toString()],
+        ),
+      ),
+    }));
 }
 
 describe('Membres (e2e)', () => {
@@ -1590,8 +1611,35 @@ describe('Membres (e2e)', () => {
         },
       ]);
 
+      // Tous les documents en un ZIP : ceux de la fiche, puis chaque interaction dans son dossier
+      const zip = await lireZip(
+        http()
+          .get(`/membres/${PK_UUID}/documents-archive`)
+          .set('Cookie', cookie),
+      );
+      expect(zip.en_tetes['content-type']).toBe('application/zip');
+      expect(zip.en_tetes['content-disposition']).toMatch(
+        /^attachment; filename\*=UTF-8''Documents%20-%20/,
+      );
+      expect(Object.keys(zip.fichiers).sort()).toEqual([
+        'Interactions/2024-01-01 S/plan.png',
+        'brochure.pdf',
+        'contrat été.docx',
+      ]);
+      expect(zip.fichiers['contrat été.docx']).toBe('v2');
+      const zipInter = await lireZip(
+        http()
+          .get(
+            `/membres/${PK_UUID}/interactions/${inter.PK_UUID}/documents-archive`,
+          )
+          .set('Cookie', cookie),
+      );
+      expect(Object.keys(zipInter.fichiers)).toEqual(['plan.png']);
+
       // Un document d'une autre fiche, ou d'une interaction, n'est pas atteint par cette route
       const autre = await creer({ Nom: 'B' });
+      // Aucun document : rien à télécharger
+      await get(`/membres/${autre.PK_UUID}/documents-archive`).expect(404);
       await get(
         `/membres/${autre.PK_UUID}/documents/${liste[0].PK_UUID}`,
       ).expect(404);

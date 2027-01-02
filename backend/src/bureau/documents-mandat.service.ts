@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { archiveZip, nomSur } from '../fichiers/archive';
 import { decouperNom, typeJustificatif } from '../fichiers/fichiers.regles';
 import type { FichierRecu } from '../fichiers/fichiers.service';
 import { FichiersService } from '../fichiers/fichiers.service';
@@ -110,6 +111,32 @@ export class DocumentsMandatService {
       type: typeJustificatif(contenu)?.type,
       contenu,
     };
+  }
+
+  /** Tous les documents du mandat en un ZIP, nommé d'après son début. */
+  async archive(id: string) {
+    const mandat = await this.prisma.cA.findUnique({
+      where: { PK_UUID: id },
+      select: { DateDebut: true },
+    });
+
+    if (!mandat) {
+      throw new NotFoundException('Mandat introuvable');
+    }
+
+    const documents = await this.prisma.documents.findMany({
+      where: { RefTable: TABLE_DOCUMENTS_MANDAT, RefUUID: id },
+      select: { Nom: true, Extension: true, Doc: true },
+      orderBy: [{ Nom: 'asc' }, { PK_UUID: 'asc' }],
+    });
+    const debut = mandat.DateDebut?.toISOString().slice(0, 10);
+    return archiveZip(
+      debut ? `Documents du mandat ${debut}` : 'Documents du mandat',
+      documents.map((d) => ({
+        chemin: nomSur(d.Nom + d.Extension),
+        lire: () => this.fichiers.lire(d.Doc ?? ''),
+      })),
+    );
   }
 
   /** La confirmation est à faire par l'interface ; le fichier est effacé après la base. */

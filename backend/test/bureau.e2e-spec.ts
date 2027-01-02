@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module';
 import { configurerApplication } from '../src/configurer-application';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { nouvelUuid } from '../src/utilisateurs/utilisateurs.regles';
+import { unzipSync } from 'fflate';
 
 // Ces tests VIDENT des tables : base dédiée obligatoire, dont le nom finit par _test
 const url = process.env.DATABASE_URL_TEST ?? '';
@@ -45,6 +46,26 @@ interface Fiche {
   EtatDeclaration: string;
   Echeance: string | null;
   Personnes: Personne[];
+}
+
+/** Réponse binaire (ZIP) lue en entier, puis décompressée : nom de chaque fichier → contenu. */
+function lireZip(requete: import('supertest').Test) {
+  return requete
+    .buffer(true)
+    .parse((res, fin) => {
+      const morceaux: Buffer[] = [];
+      res.on('data', (m: Buffer) => morceaux.push(m));
+      res.on('end', () => fin(null, Buffer.concat(morceaux)));
+    })
+    .expect(200)
+    .then((r) => ({
+      en_tetes: r.headers,
+      fichiers: Object.fromEntries(
+        Object.entries(unzipSync(new Uint8Array(r.body as Buffer))).map(
+          ([nom, contenu]) => [nom, Buffer.from(contenu).toString()],
+        ),
+      ),
+    }));
 }
 
 describe('Bureau (e2e)', () => {
@@ -567,8 +588,22 @@ describe('Bureau (e2e)', () => {
     expect(telecharge.headers['content-type']).toBe('application/octet-stream');
     expect(telecharge.headers['content-disposition']).toMatch(/^attachment/);
 
+    // Tous les documents en un ZIP, nommé d'après le début du mandat ; noms identiques numérotés
+    const zip = await lireZip(
+      http().get(`/bureau/${id}/documents-archive`).set('Cookie', cookie),
+    );
+    expect(zip.en_tetes['content-disposition']).toBe(
+      "attachment; filename*=UTF-8''Documents%20du%20mandat%202025-01-01.zip",
+    );
+    expect(Object.keys(zip.fichiers).sort()).toEqual([
+      'PV AG.docx',
+      'PV AG.pdf',
+      'pv ag (2).pdf',
+    ]);
+
     // Un autre mandat ne donne pas accès à ces documents
     const autre = await mandat({ DateDebut: '2020-01-01' });
+    await agir('get', `/${autre.PK_UUID}/documents-archive`).expect(404);
     await agir('get', `/${autre.PK_UUID}/documents/${pv.PK_UUID}`).expect(404);
     await http()
       .post(`/bureau/${nouvelUuid()}/documents`)

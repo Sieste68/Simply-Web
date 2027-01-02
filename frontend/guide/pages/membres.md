@@ -149,7 +149,7 @@ Les adresses appartiennent à la personne de **Facturation à** et sont partagé
 | **Devis** | Les devis de la personne qui paie (si le module Devis est activé). |
 | **Factures** | Les factures de la personne qui paie, avec le total en bas. Le nombre sur l'onglet, **Factures (2)**, est celui des factures **restant à payer** (entièrement ou en partie). |
 | **Bureau** | Les mandats où le membre a eu une fonction (si le module Bureau est activé). |
-| **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus). |
+| **Suivi contact** | Les échanges avec la personne : **Ajouter une interaction** (date, nature, sujet, commentaire), puis **Joindre un document** (20 Mo au plus) ; **Tout télécharger** réunit les pièces jointes de l'interaction en un fichier ZIP. |
 | **RIB** | Banque, IBAN et BIC, gardés **chiffrés**. Un seul RIB par fiche. |
 
 ### L'onglet Documents
@@ -159,6 +159,9 @@ dans la zone en pointillés, ou cliquez sur **Choisir des fichiers**. Tous les t
 20 Mo au plus chacun. Un clic sur son nom le **télécharge** (il ne s'ouvre jamais dans
 Simply Asso Web). Un document du même nom n'est remplacé qu'après confirmation. Comme le reste de la fiche, l'onglet
 ne se modifie pas pendant qu'un autre utilisateur a la fiche ouverte.
+
+**Tout télécharger** réunit en un seul fichier ZIP les documents de la fiche et les pièces jointes des interactions
+(un dossier par interaction, nommé par sa date et son sujet).
 
 En dessous, **Pièces jointes des interactions** rappelle, pour les retrouver au même endroit, les documents joints aux
 échanges de l'onglet **Suivi contact** ; ils se gèrent dans cet onglet.

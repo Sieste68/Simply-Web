@@ -4,13 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { EntreeArchive } from '../fichiers/archive';
+import { archiveZip, nomSur } from '../fichiers/archive';
 import { decouperNom } from '../fichiers/fichiers.regles';
 import type { FichierRecu } from '../fichiers/fichiers.service';
 import { FichiersService } from '../fichiers/fichiers.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { nouvelUuid } from '../utilisateurs/utilisateurs.regles';
 import type { DocumentJoint } from './documents-interaction.service';
-import { ecrireDate, TABLE_MEMBRES } from './membres.regles';
+import { ecrireDate, nomComplet, TABLE_MEMBRES } from './membres.regles';
 import { MembresService } from './membres.service';
 
 const CHAMPS = { PK_UUID: true, Nom: true, Extension: true } as const;
@@ -65,6 +67,49 @@ export class DocumentsFicheService {
         ? []
         : [{ ...i, Quand: i.Quand && ecrireDate(i.Quand), Documents }];
     });
+  }
+
+  /**
+   * Tous les documents de l'onglet en un ZIP : ceux de la fiche à la racine, puis les pièces jointes de chaque
+   * interaction dans « Interactions/AAAA-MM-JJ Sujet ».
+   */
+  async archive(id: string) {
+    const membre = await this.membres.exiger(id);
+    const propres = await this.prisma.documents.findMany({
+      where: { RefTable: TABLE_MEMBRES, RefUUID: id },
+      select: { Nom: true, Extension: true, Doc: true },
+      orderBy: ORDRE,
+    });
+    const interactions = await this.prisma.interactions.findMany({
+      where: { MembreUUID: id },
+      select: { PK_UUID: true, Quand: true, Nature: true, Sujet: true },
+      orderBy: [{ Quand: 'desc' }, { PK_UUID: 'asc' }],
+    });
+    const joints = await this.prisma.documents.findMany({
+      where: { RefUUID: { in: interactions.map((i) => i.PK_UUID) } },
+      select: { Nom: true, Extension: true, Doc: true, RefUUID: true },
+      orderBy: ORDRE,
+    });
+    const entree = (
+      dossier: string,
+      d: { Nom: string; Extension: string; Doc: string | null },
+    ): EntreeArchive => ({
+      chemin: dossier + nomSur(d.Nom + d.Extension),
+      lire: () => this.fichiers.lire(d.Doc ?? ''),
+    });
+    const entrees = [
+      ...propres.map((d) => entree('', d)),
+      ...interactions.flatMap((i) => {
+        const titre = [i.Quand && ecrireDate(i.Quand), i.Sujet || i.Nature]
+          .filter(Boolean)
+          .join(' ');
+        const dossier = `Interactions/${nomSur(titre || 'Interaction')}/`;
+        return joints
+          .filter((d) => d.RefUUID === i.PK_UUID)
+          .map((d) => entree(dossier, d));
+      }),
+    ];
+    return archiveZip(`Documents - ${nomComplet(membre)}`, entrees);
   }
 
   /** Un document du même nom n'est remplacé que si c'est demandé, comme pour les interactions. */

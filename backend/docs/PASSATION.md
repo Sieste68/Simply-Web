@@ -1162,13 +1162,25 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   « Arrêter » puis « Démarrer » relance les **mêmes** conteneurs (0.9.23). Ce qui a marché : Action, **Arrêter**, **Nettoyer** (conteneurs supprimés, dossiers
   gardés), **Créer** → 0.9.24, Container Manager garde la main. Pour la 0.9.22, « Construire » avait sans doute été proposé parce que les conteneurs venaient
   d'être supprimés (`down`). Corrigés : message de fin du script (mode Synology, et nouvelle série), guide d'installation (« Mettre à jour »), consignes de
-  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. Commit `129aa73e` ; script et guide : zip 0.9.24 refait avec eux ; écran Paramètres, Version : publié en **0.9.25** (02/01/2027).
+  Paramètres, Version (`Version.tsx`). Libellés « Nettoyer » et « Créer » : ceux vus par l'utilisateur. **Confirmé avec la 0.9.25 (02/01/2027)** : script (téléchargement), puis Arrêter, Nettoyer, Créer ; « Arrêter » est **nécessaire** avant « Nettoyer ». Commit `129aa73e` ; script et guide : zip 0.9.24 refait avec eux ; écran Paramètres, Version : publié en **0.9.25** (02/01/2027).
 - **Fiche membre : onglets et payeurs** (02/01/2027, demandes de l'utilisateur ; publié en **0.9.25**) : liste « Payeur » / « Facturation à » / « Associé à » **triée**
   par nom affiché (`Identite.tsx`, `localeCompare` fr : `GET /membres` trie par nom, pas par dénomination). Onglet **Documents placé avant Devis** (et Factures)
   et libellé **« Documents (n) »** ; **« Factures (n) »** = factures restant à payer seulement (`NbFacturesAPayer` de `GET /membres/:id` : émises ou payées en
   partie, hors avoirs, du « Facturation à », comme l'onglet et le filtre « Factures non payées ») ; rien d'affiché à 0 (`avecNombre`, `FenetreMembre.tsx`). Nombres
   relus après un ajout ou une suppression de document et après une écriture dans l'onglet Factures (`surChangement`). Tests : `test/factures.e2e-spec.ts` ;
   parcours `general.mjs` (ordre, « Documents (1) » puis « (3) »), `factures.mjs`. Guide : Membres.
+- **« Tout télécharger » (ZIP) et nombre de documents du mandat** (02/01/2027, demandes de l'utilisateur ; choix : onglet Documents de la fiche, documents du
+  mandat, pièces jointes de chaque interaction — pas les justificatifs de caisse ; nombre au Bureau : titre de la section seulement ; non publié) :
+  - `fichiers/archive.ts` (`archiveZip`, `nomSur`, `nomsUniques`) : ZIP **envoyé au fur et à mesure**, fichiers lus un à un, **sans compression** (`fflate`
+    `ZipPassThrough` ; `fflate` 0.8.4 ajouté en dépendance directe, déjà présent par pdfkit) ; noms en UTF-8 (drapeau 11, lu par l'Utilitaire d'archive de macOS et
+    par Python ; le vieil `unzip` en ligne de commande affiche mal les accents) ; caractères interdits remplacés ; même nom dans un dossier → « nom (2) » (casse
+    ignorée) ; fichier absent du disque → « Fichiers absents.txt » ; aucun document : 404.
+  - Routes (lecture, tous) : `GET /membres/:id/documents-archive` (« Documents - Nom.zip » : documents de la fiche à la racine, pièces jointes dans
+    `Interactions/AAAA-MM-JJ Sujet/`), `GET /membres/:id/interactions/:idInteraction/documents-archive` (« Pièces jointes - AAAA-MM-JJ Sujet.zip »),
+    `GET /bureau/:id/documents-archive` (« Documents du mandat AAAA-MM-JJ.zip »). Convention : route de la liste + `-archive`.
+  - Écran : bouton commun `frontend/src/ToutTelecharger.tsx` (lien `download`) : en haut de l'onglet Documents (s'il y a un document ou une pièce jointe),
+    sur chaque carte du Suivi contact (`Documents` `archive`), dans la section Documents du mandat, dont le titre devient **« Documents (n) »**.
+  - Tests : `archive.spec.ts`, `test/membres.e2e-spec.ts`, `test/bureau.e2e-spec.ts` (ZIP décompressé) ; parcours `general.mjs`, `bureau.mjs`. Guide : Membres, Bureau.
 - Parcours `plateforme.mjs` : se lance avec `PLATEFORME_HTTP_PERMIS=oui` (sinon 400 « doit commencer par https:// » : normal).
 - Parcours : `lancer.sh` copie `frontend/src` sans nettoyer ; un fichier renommé reste dans la copie (supprimer l'ancien à la main dans `$TRAVAIL/interface/src`).
 - **0.9.21** (01/01/2027, commits `900eea8d` et `b6f8cb93`) : téléphone (390 px). Devis : la barre des filtres débordait de 45 px ; nouveau
@@ -1213,7 +1225,7 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 02/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.25 (étiquette `v0.9.25` poussée ; payeurs triés, onglet Documents avant Devis avec son nombre, onglet Factures avec le nombre à payer ; la 0.9.24 (téléphones d'outre-mer avec indicatif, carte approchée à l'étranger) a été installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.22 a été installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
+   **Reprise de la discussion** (état du 02/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.25 (étiquette `v0.9.25` poussée ; payeurs triés, onglet Documents avant Devis avec son nombre, onglet Factures avec le nombre à payer ; installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.24 (téléphones d'outre-mer avec indicatif, carte approchée à l'étranger) a été installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.22 a été installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
    `dist/guide-simply-asso-web-0.9.25.zip` (15 pages, avec les scripts de mise à jour, consignes Nettoyer puis Créer, et les copies d'écran du 02/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;

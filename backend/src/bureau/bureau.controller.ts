@@ -156,6 +156,13 @@ export class BureauController {
     return this.documents.ajouter(id, fichier);
   }
 
+  /** Tous les documents du mandat, en un ZIP. */
+  @Get(':id/documents-archive')
+  @Header('Cache-Control', 'no-store')
+  archiveDocuments(@Param('id') id: string): Promise<StreamableFile> {
+    return this.documents.archive(id);
+  }
+
   /** PDF et images affichés dans le navigateur (reconnus à leur contenu) ; autres fichiers téléchargés. */
   @Get(':id/documents/:idDocument')
   @Header('Cache-Control', 'no-store')

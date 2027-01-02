@@ -98,7 +98,7 @@ export function Suivi({ idMembre }: { idMembre: string }) {
               {i.Commentaire}
             </Typography.Paragraph>
           )}
-          <Documents chemin={`${chemin}/${i.PK_UUID}/documents`} />
+          <Documents chemin={`${chemin}/${i.PK_UUID}/documents`} archive />
         </Card>
       ))}
       {edition && (

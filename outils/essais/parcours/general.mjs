@@ -239,6 +239,10 @@ try {
     await page.getByRole('link', { name: 'reçu été.txt' }).click();
     const recu = await attente;
     assert.equal(recu.suggestedFilename().normalize('NFC'), 'reçu été.txt');
+    // Pièces jointes de l'interaction en un ZIP
+    const attenteZipSuivi = page.waitForEvent('download');
+    await page.locator('.ant-drawer .ant-card').getByRole('link', { name: 'Tout télécharger' }).first().click();
+    assert.match((await attenteZipSuivi).suggestedFilename().normalize('NFC'), /^Pièces jointes - .*Demande de renseignements\.zip$/);
     await vue('11-suivi');
     // Membre, option non activée, aucun document : pas d'onglet Documents
     assert.equal(await page.getByRole('tab', { name: 'Documents' }).count(), 0);
@@ -288,6 +292,10 @@ try {
     await page.getByRole('link', { name: 'plan.dwg' }).waitFor();
     await page.getByRole('link', { name: 'tarifs.xlsx' }).waitFor();
     await page.getByRole('tab', { name: 'Documents (3)' }).waitFor();
+    // Tous les documents de l'onglet en un ZIP
+    const attenteZip = page.waitForEvent('download');
+    await page.locator('.ant-drawer').getByRole('link', { name: 'Tout télécharger' }).click();
+    assert.match((await attenteZip).suggestedFilename().normalize('NFC'), /^Documents - ACME.*\.zip$/);
     await vue('11b-documents-prospect');
     await fermer();
     // Second prospect payé par le premier

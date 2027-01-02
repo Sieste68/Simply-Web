@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { appeler, envoyerFichier, messageErreur } from '../api';
 import { ZoneJustificatif } from '../caisse/ZoneJustificatif';
 import { ICONES } from '../icones';
+import { ToutTelecharger } from '../ToutTelecharger';
 import type { DocumentJoint } from '../types';
 
 /**
@@ -49,9 +50,12 @@ export function DocumentsMandat({ mandat }: { mandat: string }) {
 
   return (
     <>
-      <Typography.Title level={2} style={{ fontSize: 18, marginBlock: 0 }}>
-        Documents
-      </Typography.Title>
+      <Flex align="center" justify="space-between" gap={8} wrap>
+        <Typography.Title level={2} style={{ fontSize: 18, marginBlock: 0 }}>
+          {documents?.length ? `Documents (${documents.length})` : 'Documents'}
+        </Typography.Title>
+        {!!documents?.length && <ToutTelecharger chemin={chemin} />}
+      </Flex>
       <Typography.Paragraph type="secondary" style={{ marginBlock: 8 }}>
         Procès-verbal de l'assemblée, récépissé de la déclaration, statuts…
       </Typography.Paragraph>
