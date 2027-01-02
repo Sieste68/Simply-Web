@@ -1,4 +1,4 @@
-# Simply Asso Web — passation (état au 02/01/2027, version publiée 0.9.25)
+# Simply Asso Web — passation (état au 02/01/2027, version publiée 0.9.26)
 
 Migration de **Simply Asso** (base 4D 20.5, ORDA, monoposte) vers une application web
 installée chez chaque association. Nommée **Simply Asso Web** à l'écran et dans les PDF depuis le 21/12/2026 ;
@@ -1028,7 +1028,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   après un redémarrage avec « Monter au démarrage », absence de menu Volume dans Container Manager, sauvegardes lentes sur eCryptfs. QNAP : chiffrement non décrit.
 - Post-it : réglages masqués tant que le module n'existe pas, puis analyse du 4D et module après les points ci-dessus (**fait**, voir Module Post-it).
 
-## Évolutions du 30/12/2026 au 02/01/2027 (0.9.12 à 0.9.25, demandes de l'utilisateur)
+## Évolutions du 30/12/2026 au 02/01/2027 (0.9.12 à 0.9.26, demandes de l'utilisateur)
 - **Prospects** (0.9.12) : ni « Associé à » ni onglet Activités ; « Facturation à » affiché sous le nom **Payeur** (prospects seuls ; `Identite.tsx`, liste « Payeur : ») ;
   `membres.service.ts` `sansLiensProspect` : `Famille` vidée, `Regroupement` gardé.
 - **Lettres types** : ajout **Information générale** (`MailInformation`, facultatif dans le DTO, absent = inchangé ; texte proposé de l'e-mail aux membres, signé) ;
@@ -1170,7 +1170,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   relus après un ajout ou une suppression de document et après une écriture dans l'onglet Factures (`surChangement`). Tests : `test/factures.e2e-spec.ts` ;
   parcours `general.mjs` (ordre, « Documents (1) » puis « (3) »), `factures.mjs`. Guide : Membres.
 - **« Tout télécharger » (ZIP) et nombre de documents du mandat** (02/01/2027, demandes de l'utilisateur ; choix : onglet Documents de la fiche, documents du
-  mandat, pièces jointes de chaque interaction — pas les justificatifs de caisse ; nombre au Bureau : titre de la section seulement ; non publié) :
+  mandat, pièces jointes de chaque interaction — pas les justificatifs de caisse ; nombre au Bureau : titre de la section seulement ; publié en **0.9.26**) :
   - `fichiers/archive.ts` (`archiveZip`, `nomSur`, `nomsUniques`) : ZIP **envoyé au fur et à mesure**, fichiers lus un à un, **sans compression** (`fflate`
     `ZipPassThrough` ; `fflate` 0.8.4 ajouté en dépendance directe, déjà présent par pdfkit) ; noms en UTF-8 (drapeau 11, lu par l'Utilitaire d'archive de macOS et
     par Python ; le vieil `unzip` en ligne de commande affiche mal les accents) ; caractères interdits remplacés ; même nom dans un dossier → « nom (2) » (casse
@@ -1183,7 +1183,7 @@ dossier, dépôt Git et conteneur gardent l'ancien nom « Simply Web » (renomma
   - Tests : `archive.spec.ts`, `test/membres.e2e-spec.ts`, `test/bureau.e2e-spec.ts` (ZIP décompressé) ; parcours `general.mjs`, `bureau.mjs`. Guide : Membres, Bureau.
 - **E-mail depuis une interaction** (02/01/2027, demande de l'utilisateur ; décisions « comme recommandé » : adresse de la fiche, sinon « Associé à », sinon
   « Facturation à », modifiable ; pièces jointes de l'interaction à cocher + fichiers glissés **enregistrés dans l'interaction** ; objet = sujet, texte signé ;
-  trace dans `Messages` et **ligne ajoutée au commentaire** ; copie cachée au choix ; non publié) : `membres/envoi-interaction.service.ts`, routes
+  trace dans `Messages` et **ligne ajoutée au commentaire** ; copie cachée au choix ; publié en **0.9.26**) : `membres/envoi-interaction.service.ts`, routes
   `GET` et `POST /membres/:id/interactions/:idInteraction/envoi` (`suivi-membre.controller.ts` ; POST multipart `Destinataire`, `Objet`, `Texte`, `Documents` = liste
   JSON, `CopieAssociation` oui/non, fichiers « pieces » ; `@Verrouillee('Membres')`). Refus **avant tout enregistrement** : copie sans adresse (400), pièce d'une
   autre interaction (400), fichier déposé sous un nom déjà joint (409 « cochez-le »), plus de 10 Mo au total (400, `TAILLE_PIECES_MAX`). Puis fichiers enregistrés,
@@ -1225,7 +1225,7 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
 3. ~~Assistant de première ouverture~~ (fait le 25/12/2026, `docs/ANALYSE_ASSISTANT.md`) + ~~Paramètres~~.
 4. ~~Membres~~ → ~~Activités/Participations~~ → ~~Factures/Caisse/Acomptes/Factur-X~~ → ~~Devis~~ → ~~Dons/CERFA~~ → ~~Bureau, Post-it, Clôture~~.
 5. ~~Interface React + Ant Design~~ ; ~~guide d'utilisation~~ (deux éditions, zip du site : `sh outils/guide/site.sh`).
-6. ~~Distribution Docker~~ (publiée, 0.9.25 le 02/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
+6. ~~Distribution Docker~~ (publiée, 0.9.26 le 02/01/2027 ; installation Windows confirmée sur un PC), ~~licence~~, ~~sauvegardes~~ ; 7. ~~Reprise des données 4D~~ (faite sur le NAS de l'utilisateur).
 8. **En attente** (28/12/2026) :
    - réponses du **comptable** et du **juriste** : documents de questions préparés le 27/12/2026 dans Claude Docs (privés, à partager par l'utilisateur :
      comptable https://claude.ai/artifact/59qkG4ieoLfNN5stGMRo1r, juriste https://claude.ai/artifact/1WgJBQ4CPyx6atpdDiJQNS) ; les corrections viendront après
@@ -1235,8 +1235,8 @@ Essayées sur Docker Desktop (formats) ou sur le Synology de l'utilisateur (scri
    - essais sur matériel absent : QNAP, restauration volumineuse par le relais du NAS ; PC Windows : redémarrage (Docker Desktop lancé seul, Simply Asso Web répond).
    Petites améliorations possibles : avoir partiel (après l'avis du comptable), autoliquidation (client assujetti de l'UE).
    Publication officielle : guide sur GitHub Pages dans un **dépôt public à part**, seulement sur demande (le dépôt du code reste privé).
-   **Reprise de la discussion** (état du 02/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.25 (étiquette `v0.9.25` poussée ; payeurs triés, onglet Documents avant Devis avec son nombre, onglet Factures avec le nombre à payer ; installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.24 (téléphones d'outre-mer avec indicatif, carte approchée à l'étranger) a été installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.22 a été installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
-   `dist/guide-simply-asso-web-0.9.25.zip` (15 pages, avec les scripts de mise à jour, consignes Nettoyer puis Créer, et les copies d'écran du 02/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
+   **Reprise de la discussion** (état du 02/01/2027) : tout est commité et poussé (main = origin/main), dernière image 0.9.26 (étiquette `v0.9.26` poussée ; « Tout télécharger » en ZIP, nombre de documents du mandat, e-mail depuis une interaction ; 0.9.25 : payeurs triés, onglet Documents avant Devis avec son nombre, onglet Factures avec le nombre à payer ; installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.24 (téléphones d'outre-mer avec indicatif, carte approchée à l'étranger) a été installée sur le Synology de l'utilisateur par le script puis Arrêter, Nettoyer, Créer ; la 0.9.22 a été installée sur le Synology de l'utilisateur par le script puis Construire, Container Manager garde la main), zip du site
+   `dist/guide-simply-asso-web-0.9.26.zip` (15 pages, avec les scripts de mise à jour, consignes Nettoyer puis Créer, et les copies d'écran du 02/01/2027) refait (celui de la 0.9.9 avait été **déposé sur le site de QualiSoft et essayé par l'utilisateur**). Décisions récentes : ne **pas** renommer le produit en « Simply Asso » (reste « Simply Asso Web ») ; caisse présentée comme « aide au suivi ».
    Rien n'est en cours de développement (évolutions des 30 et 31/12/2026 terminées) : on reprend dès qu'une réponse (comptable, juriste) ou une décision (caisse, plateforme) arrive.
    Habitudes : publier = `sh docker/publier.sh x.y.z`, puis pousser l'étiquette (demander) et refaire le zip (`sh outils/guide/site.sh x.y.z`, supprimer l'ancien) ;
    **`git add` fichier par fichier, jamais `git add -A`** (le fichier personnel `outils/Simply Asso Web` contient un jeton GitHub ; ignoré par Git), puis `python3 outils/essais/secrets.py` avant chaque commit.
